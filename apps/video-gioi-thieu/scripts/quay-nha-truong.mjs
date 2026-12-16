@@ -18,7 +18,7 @@ function thamSo(ten, macDinh) {
 const QUAN_TRI = thamSo('quan-tri', 'http://localhost:8081').replace(/\/$/, '');
 const HOC_TAP = thamSo('hoc-tap', 'http://localhost:8082').replace(/\/$/, '');
 // Địa chỉ tải app in trên phiếu mẫu, giống phiếu thật của máy chủ (App:MobileAppDownloadUrl).
-const TAI_APP = 'https://github.com/Nho2708/FE_Cultural_Heritage-/releases/latest/download/diviet.apk';
+const TAI_APP = 'https://github.com/Nho2708/FE_Cultural_Heritage/releases/latest/download/diviet.apk';
 const CHI = thamSo('chi', '').split(',').filter(Boolean); // lọc theo tiền tố tên ảnh khi chạy lại một phần
 const TK = JSON.parse(fs.readFileSync(path.join(thuMucScript, 'tai-khoan.local.json'), 'utf8'));
 
