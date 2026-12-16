@@ -184,7 +184,7 @@ export function ResourceItem({ resource, autoLoadModel = false, className }: Res
   return (
     <figure className={cn('flex min-w-0 flex-col gap-2', className)} data-loai-hoc-lieu={resource.type}>
       {media}
-      <figcaption className="type-body-s text-on-surface-variant">
+      <figcaption className="type-body-s text-on-surface-variant break-words">
         <span className="font-medium text-on-surface">{resource.title}</span>
         {clip && <span> · {clip}</span>}
         {resource.credit && <span className="block">Nguồn: {resource.credit}</span>}
