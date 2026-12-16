@@ -21,6 +21,7 @@
     "./embed": "./src/embed/index.ts",
     "./heritage-text": "./src/heritageText.ts",
     "./model3d": "./src/model3d/index.ts",
+    "./resource": "./src/resource/index.ts",
     "./lesson": "./src/lesson/index.ts",
     "./lesson-data": "./src/lesson/lessonData.ts",
     "./theme": "./src/theme/index.ts",

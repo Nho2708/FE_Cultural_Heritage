@@ -1,5 +1,6 @@
 import type { ApiClient } from './client';
 import type { AiQuota } from './lessons';
+import type { LearningResource, StudentResource } from './resources';
 import type { Paged } from './types';
 
 // Luồng Ngân hàng câu hỏi theo dạng, AI sinh câu: kiểu dữ liệu và lớp gọi API (khu giáo viên của web quản trị). JSON camelCase,
@@ -62,6 +63,8 @@ export interface SaveQuestionBody {
   blanks?: QuestionBlank[];
   distractors?: string[];
   statements?: QuestionStatement[];
+  /** Học liệu của câu theo thứ tự hiển thị (tối đa 3). Khi sửa: không gửi là giữ nguyên, mảng rỗng là gỡ hết. */
+  resourceIds?: number[];
 }
 
 export interface QuestionImage {
@@ -104,6 +107,8 @@ export interface QuestionRow {
   isMine: boolean;
   isHidden: boolean;
   quizCount: number;
+  /** Số học liệu gắn vào câu; vắng ở máy chủ cũ. */
+  resourceCount?: number;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -142,6 +147,8 @@ export interface QuestionDetail {
   reviewedBy: number | null;
   reviewedAt: string | null;
   quizCount: number;
+  /** Học liệu của câu theo thứ tự (tối đa 3); vắng ở máy chủ cũ. */
+  resources?: LearningResource[];
   access: QuestionAccess;
   createdAt: string | null;
   updatedAt: string | null;
@@ -220,6 +227,8 @@ export interface QuestionPreview {
   blankCount: number;
   wordBank: string[];
   statements: string[];
+  /** Học liệu như học sinh thấy (chỉ có khi xem trước câu đã lưu). */
+  resources?: StudentResource[];
 }
 
 export interface ValidateQuestionResult {

@@ -17,6 +17,7 @@ export * from './planLessons';
 export * from './messages';
 export * from './model3d';
 export * from './questions';
+export * from './resources';
 export * from './quizzes';
 export * from './validation/classroom';
 export * from './validation/fields';

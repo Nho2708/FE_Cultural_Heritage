@@ -12,6 +12,7 @@ import {
   emptyDraft,
   fieldError,
   syncBlanks,
+  toStudentResource,
   type QuestionDraft,
 } from '@dsvhvn/dung-chung';
 import { ApiError, errorMessage, type QuestionDetail, type QuestionDifficulty, type QuestionType, type ValidateQuestionResult } from '@dsvhvn/dung-chung/api';
@@ -20,6 +21,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { questionsApi } from '../../lib/api/questionEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
+import { ResourcePicker } from '../resource/ResourcePicker';
 import { AnswerFields } from './QuestionAnswerFields';
 import { HeritageSelect } from './QuestionPickers';
 import { QuestionPreviewCard, ReviewStatusBadge } from './QuestionBits';
@@ -59,6 +61,7 @@ const SHOWN_KEYS = [
   'steps',
   'statements',
   'blanks',
+  'resourceIds',
 ];
 
 function isShown(key: string) {
@@ -288,6 +291,19 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 }}
               />
 
+              {draft.resources !== null && (
+                <ResourcePicker
+                  title="Học liệu của câu hỏi"
+                  target="câu hỏi"
+                  heritages={draft.heritageId === null ? [] : [{ id: draft.heritageId, name: draft.heritageName || null }]}
+                  value={draft.resources}
+                  readOnly={readOnly}
+                  error={fieldError(errors, 'resourceIds')}
+                  hint="Ảnh, âm thanh, video hoặc mô hình 3D của di sản của câu, hoặc tệp thầy cô tải lên. Học sinh thấy học liệu ngay trên câu hỏi; đổi di sản thì học liệu lấy từ di sản cũ phải gỡ."
+                  onChange={(resources) => edit({ ...draft, resources })}
+                />
+              )}
+
               <AnswerFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
 
               <TextAreaField
@@ -315,6 +331,7 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
             {checked?.preview ? (
               <QuestionPreviewCard
                 preview={checked.preview}
+                resources={draft.resources?.map(toStudentResource).filter((r) => r !== null)}
                 selectedIndex={pick}
                 onSelectOption={checked.preview.options.length > 0 && checked.isValid ? setPick : undefined}
               />

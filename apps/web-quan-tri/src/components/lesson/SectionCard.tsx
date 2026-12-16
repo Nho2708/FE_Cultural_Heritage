@@ -5,6 +5,8 @@ import { creditLine, type SectionState } from './lessonForm';
 import { isRewritable } from './rewriteSection';
 import { SectionRewrite } from './SectionRewrite';
 import { fileUrl } from '../../lib/fileUrl';
+import { ResourcePicker } from '../resource/ResourcePicker';
+import type { ResourceHeritage } from '../resource/ResourceDialog';
 
 // Một phần nội dung của bài trên màn hình Soạn bài học. Mỗi loại phần có ô nhập riêng theo khung của cấp: bước câu chuyện (cấp 1:
 // đoạn truyện, câu ngắn kèm hình, hình bắt buộc), hình và chú thích, đoạn văn, mốc thời gian (năm, nối với sự kiện của di sản),
@@ -21,6 +23,10 @@ interface SectionCardProps {
   error?: string;
   events: LessonEventOption[];
   images: LessonImageOption[];
+  /** Các di sản của bài: nguồn học liệu của phần. */
+  heritages: ResourceHeritage[];
+  /** Lỗi của máy chủ cho học liệu của phần (`sections[i].resourceIds`). */
+  resourceError?: string;
   onChange: (patch: Partial<SectionState>) => void;
   onMove: (delta: -1 | 1) => void;
   onRemove: () => void;
@@ -79,7 +85,7 @@ function ImageBlock({
 }
 
 export function SectionCard(props: SectionCardProps) {
-  const { section, ordinal, position, total, frame, readOnly, error, events, onChange, onMove, onRemove, onPickImage, rewrite } = props;
+  const { section, ordinal, position, total, frame, readOnly, error, events, heritages, resourceError, onChange, onMove, onRemove, onPickImage, rewrite } = props;
   const outside = !frame.allowedTypes.includes(section.type);
   const words = countLessonWords(section.body);
   const label = LESSON_SECTION_LABEL[section.type];
@@ -265,6 +271,21 @@ export function SectionCard(props: SectionCardProps) {
           />
         )}
       </div>
+
+      {!outside && (!readOnly || section.resources.length > 0) && (
+        <div className="mt-3">
+          <ResourcePicker
+            title={`Học liệu của ${heading.toLowerCase()}`}
+            target="phần bài học"
+            heritages={heritages}
+            value={section.resources}
+            readOnly={readOnly}
+            error={resourceError}
+            hint="Ảnh, âm thanh, video hoặc mô hình 3D của các di sản trong bài, hoặc tệp thầy cô tải lên. Học sinh thấy học liệu ngay dưới phần này."
+            onChange={(resources) => onChange({ resources })}
+          />
+        </div>
+      )}
 
       {rewrite && !readOnly && !outside && isRewritable(section.type) && (
         <SectionRewrite

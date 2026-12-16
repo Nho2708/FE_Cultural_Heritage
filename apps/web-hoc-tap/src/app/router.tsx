@@ -8,6 +8,7 @@ import { EmbedLayout } from '../embed/EmbedLayout';
 import { EmbedIntroVideoPage } from '../embed/EmbedIntroVideoPage';
 import { EmbedMapPage } from '../embed/EmbedMapPage';
 import { EmbedModelPage } from '../embed/EmbedModelPage';
+import { EmbedResourcePage } from '../embed/EmbedResourcePage';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage';
 import { NotFoundPage, RouteErrorPage } from '../pages/errors/ErrorPages';
 import { GuestHistoryPage } from '../pages/GuestHistoryPage';
@@ -89,6 +90,7 @@ export const routes: RouteObject[] = [
           { path: 'nhung/video-gioi-thieu', element: <EmbedIntroVideoPage /> },
           { path: 'nhung/3d/:slug', element: <EmbedModelPage /> },
           { path: 'nhung/chi-duong/:slug', element: <EmbedDirectionsPage /> },
+          { path: 'nhung/hoc-lieu', element: <EmbedResourcePage /> },
         ],
       },
     ],

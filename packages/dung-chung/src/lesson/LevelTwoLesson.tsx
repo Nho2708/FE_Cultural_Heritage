@@ -6,6 +6,7 @@ import { useLessonLinks } from './lessonLinks';
 import { HeritageLinks, LessonFigure, QuizList } from './LessonParts';
 import { ReadAloud } from './ReadAloud';
 import { usePrefetchMainContent } from './readAloudPrefetch';
+import { ResourceList } from '../resource/ResourceView';
 
 // Bài học — bố cục cấp 2 (khối 6-9): đầu bài có ảnh lớn, ba bước chuyển qua lại tự do bằng tab (Đọc bài · Dòng thời gian của bài ·
 // Bài kiểm tra), cột bên phải liệt kê bài kiểm tra kèm trạng thái với riêng em. Bài đọc có hình kèm chú thích, ý chính đóng khung,
@@ -84,11 +85,15 @@ export function LevelTwoLesson({ lesson }: { lesson: StudentLesson }) {
                   <ReadAloud text={lesson.summary} label="Nghe bài đọc" className="flex flex-col gap-4 type-body-m text-on-surface" />
                   {body.map((section, index) =>
                     section.type === 'IMAGE' ? (
-                      <LessonFigure key={index} url={section.imageUrl} caption={section.body} image={section.image} />
+                      <div key={index} className="flex flex-col gap-3">
+                        <LessonFigure url={section.imageUrl} caption={section.body} image={section.image} />
+                        <ResourceList resources={section.resources} label="Học liệu của phần" />
+                      </div>
                     ) : (
                       <div key={index} className="flex flex-col gap-3 type-body-m text-on-surface">
                         {section.title && <h3 className="type-h3">{section.title}</h3>}
                         <ReadAloud text={section.body} label="Nghe phần này" className="flex flex-col gap-4" />
+                        <ResourceList resources={section.resources} label={section.title ? `Học liệu của phần ${section.title}` : 'Học liệu của phần'} />
                       </div>
                     ),
                   )}
@@ -132,6 +137,7 @@ export function LevelTwoLesson({ lesson }: { lesson: StudentLesson }) {
                           <span aria-hidden="true" className="absolute top-1.5 -left-[27px] size-3 rounded-full bg-primary" />
                           <p className="type-h4 text-primary">{m.milestoneLabel ?? m.milestoneYear}</p>
                           <p className="mt-1 type-body-m text-on-surface">{m.body}</p>
+                          <ResourceList resources={m.resources} label="Học liệu của mốc" className="mt-3" />
                         </li>
                       ))}
                     </ol>

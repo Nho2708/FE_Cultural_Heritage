@@ -23,6 +23,8 @@ export { QUESTION_ENDPOINTS, createQuestionsApi } from './questions';
 export type * from './quizzes';
 export { QUIZ_ENDPOINTS, createQuizzesApi } from './quizzes';
 export type * from './attempts';
+export type * from './resources';
+export { RESOURCE_ENDPOINTS, createResourcesApi, resourceUploadForm } from './resources';
 export { ATTEMPT_ENDPOINTS, createAttemptsApi } from './attempts';
 export type * from './recommendations';
 export { RECOMMENDATION_ENDPOINTS, createClassRecommendationsApi, createStudentRecommendationsApi } from './recommendations';

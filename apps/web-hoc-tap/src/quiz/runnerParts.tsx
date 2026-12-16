@@ -2,6 +2,7 @@ import { CLOCK_WARNING_SECONDS, cn, formatClock, hasAnswer } from '@dsvhvn/dung-
 import type { AttemptQuestion, QuestionSubmission, StudentAttempt } from '@dsvhvn/dung-chung/api';
 import { Button, Icon, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
 import { AutoReadSwitch, SpeakButton, useAutoRead, useAutoSpeak, useSpeech } from '@dsvhvn/dung-chung/lesson';
+import { ResourceList } from '@dsvhvn/dung-chung/resource';
 import type { ReactNode } from 'react';
 import { speechOf } from './speech';
 import { QuestionInput, type QuizLevel } from './QuestionInput';
@@ -74,6 +75,7 @@ export function QuestionCard({ question, index, total, level, answer, onChange, 
           <PassageBox question={question} />
         </div>
       )}
+      <ResourceList resources={question.resources} label={`Học liệu của câu ${index + 1}`} className="mt-4" />
       {sentence ? (
         <h2 className="mt-4 type-label text-on-surface-variant">Điền từ vào chỗ trống</h2>
       ) : (

@@ -121,6 +121,9 @@ export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, o
                     <td className="px-2 py-3 type-mono-label">{index + 1}</td>
                     <td className="max-w-[380px] px-2 py-3">
                       <p className="text-on-surface">{q.content}</p>
+                      {(q.resources?.length ?? 0) > 0 && (
+                        <p className="mt-1 type-body-s text-on-surface-variant">Kèm {q.resources!.map((r) => r.title).join(', ')}</p>
+                      )}
                       {!q.isUsable && (
                         <p role="alert" className="mt-2 flex items-start gap-2 type-body-s text-on-danger-container">
                           <Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />

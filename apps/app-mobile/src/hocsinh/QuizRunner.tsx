@@ -13,6 +13,7 @@ import { useAutoRead } from './autoRead';
 import { ReadAloud } from './LessonParts';
 import { PracticeRunner } from './levelOne/PracticeRunner';
 import { QuestionInput, type QuizLevel } from './QuestionInput';
+import { ResourceList } from './Resources';
 import { useQuizAttempt, type QuizAttemptSession, type SaveStatus } from './useQuizAttempt';
 
 // Màn hình làm bài toàn màn hình. Ba bố cục riêng theo cấp học của lớp, học sinh không chọn: cấp 1 là bài chơi dạng luyện tập (kiểm từng câu, cho thử lại,
@@ -133,6 +134,7 @@ function QuestionCard({ question, index, total, level, answer, onChange, readAlo
         </View>
         {inlinePassage ? <Passage question={question} /> : null}
         {question.imageUrl ? <Photo url={question.imageUrl} width={960} height={level === 1 ? 220 : 170} style={{ borderRadius: theme.radius.card }} /> : null}
+        <ResourceList key={`hoc-lieu-${question.questionId}`} resources={question.resources} />
         {!fill ? (
           <Txt variant="question" style={level === 1 ? { fontSize: theme.text.questionSize, lineHeight: theme.text.questionLineHeight } : undefined}>
             {question.content}

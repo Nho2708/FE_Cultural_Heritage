@@ -1,5 +1,6 @@
 import { DIFFICULTY_LABEL, REVIEW_STATUS_LABEL, levelRangeLabel } from '@dsvhvn/dung-chung';
-import type { QuestionDifficulty, QuestionPreview, QuestionReviewStatus } from '@dsvhvn/dung-chung/api';
+import type { QuestionDifficulty, QuestionPreview, QuestionReviewStatus, StudentResource } from '@dsvhvn/dung-chung/api';
+import { ResourceList } from '@dsvhvn/dung-chung/resource';
 import { Badge, type BadgeTone } from '@dsvhvn/dung-chung/ui';
 import { fileUrl } from '../../lib/fileUrl';
 
@@ -35,8 +36,11 @@ export function QuestionPreviewCard({
   preview,
   selectedIndex,
   onSelectOption,
+  resources,
 }: {
   preview: QuestionPreview;
+  /** Học liệu của câu đang soạn (chưa lưu); không có thì lấy học liệu trong bản xem trước của máy chủ. */
+  resources?: StudentResource[];
   /** Phương án đang chọn khi chấm thử. */
   selectedIndex?: number | null;
   /** Có thì các phương án bấm được để chấm thử đáp án. */
@@ -56,6 +60,7 @@ export function QuestionPreviewCard({
           {preview.passageSource && <footer className="mt-1 type-body-s text-on-surface-variant">Nguồn: {preview.passageSource}</footer>}
         </blockquote>
       )}
+      <ResourceList resources={resources ?? preview.resources} label="Học liệu của câu" className="mt-3" />
       <p className={`mt-3 text-on-surface ${text}`}>{preview.content}</p>
       <div className="mt-2">
         <Picture url={preview.imageUrl} />

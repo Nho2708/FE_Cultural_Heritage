@@ -2,6 +2,7 @@ import type { NotifyClassResult } from './notifications';
 import type { ApiClient } from './client';
 import type { ContentStatus } from './heritage';
 import type { QuestionDifficulty, QuestionRow, QuestionType } from './questions';
+import type { StudentResource } from './resources';
 import type { LessonAssignmentBrief } from './teachingPlans';
 import type { Paged, SchoolLevel } from './types';
 
@@ -74,6 +75,8 @@ export interface QuizQuestion {
   levelMax: number;
   isUsable: boolean;
   unusableReason: string | null;
+  /** Học liệu của câu như học sinh sẽ thấy; vắng ở máy chủ cũ. */
+  resources?: StudentResource[];
 }
 
 export interface QuizReadiness {

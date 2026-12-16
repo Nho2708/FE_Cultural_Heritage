@@ -4,6 +4,7 @@ import type {
   LessonDetail,
   LessonDraft,
   LessonFrame,
+  LearningResource,
   LessonImageCredit,
   LessonSection,
   LessonSectionInput,
@@ -28,6 +29,8 @@ export interface SectionState {
   milestoneYear: string;
   eventId: number | null;
   sourceCitation: string;
+  /** Học liệu của phần theo thứ tự (tối đa 3); gửi lại mỗi lần lưu vì máy chủ dựng lại các phần. */
+  resources: LearningResource[];
 }
 
 export interface LessonFormState {
@@ -51,6 +54,7 @@ export function sectionOf(section: LessonSection): SectionState {
     milestoneYear: section.milestoneYear === null ? '' : String(section.milestoneYear),
     eventId: section.eventId,
     sourceCitation: section.sourceCitation ?? '',
+    resources: section.resources ? [...section.resources] : [],
   };
 }
 
@@ -74,7 +78,7 @@ export function applyDraft(state: LessonFormState, draft: LessonDraft): LessonFo
 }
 
 export function newSection(type: LessonSectionType): SectionState {
-  return { key: nextKey(), type, title: '', body: '', imageUrl: '', image: null, milestoneYear: '', eventId: null, sourceCitation: '' };
+  return { key: nextKey(), type, title: '', body: '', imageUrl: '', image: null, milestoneYear: '', eventId: null, sourceCitation: '', resources: [] };
 }
 
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
@@ -89,6 +93,7 @@ export function sectionInput(section: SectionState): LessonSectionInput {
     milestoneYear: section.type === 'MILESTONE' && year !== '' && Number.isInteger(Number(year)) ? Number(year) : null,
     eventId: section.type === 'MILESTONE' ? section.eventId : null,
     sourceCitation: orNull(section.sourceCitation),
+    resourceIds: section.resources.map((r) => r.id),
   };
 }
 

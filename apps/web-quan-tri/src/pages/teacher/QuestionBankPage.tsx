@@ -326,7 +326,10 @@ export default function QuestionBankPage() {
                       <button type="button" className="text-left font-medium text-link hover:underline" onClick={() => setDialog({ kind: 'form', id: row.id })}>
                         {row.content}
                       </button>
-                      <p className="type-body-s text-on-surface-variant">{row.heritageName}</p>
+                      <p className="type-body-s text-on-surface-variant">
+                        {row.heritageName}
+                        {(row.resourceCount ?? 0) > 0 && ` · ${row.resourceCount} học liệu`}
+                      </p>
                     </Td>
                     <Td className="whitespace-nowrap">{row.typeName}</Td>
                     <Td>

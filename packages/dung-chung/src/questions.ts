@@ -6,6 +6,7 @@ import type {
   QuestionTypeInfo,
   SaveQuestionBody,
 } from './api/questions';
+import type { LearningResource } from './api/resources';
 
 // Logic thuần của Ngân hàng câu hỏi: nhãn, bảng dạng câu theo cấp, trạng thái biểu mẫu soạn câu và đổi qua lại với nội dung
 // gửi lên máy chủ. Quy tắc cấu trúc do máy chủ kiểm (xem `validate`); ở đây chỉ dựng khung và đếm để biểu mẫu gọn gàng.
@@ -128,6 +129,10 @@ export interface QuestionDraft {
   /** Từ gây nhiễu, cách nhau bằng dấu chấm phẩy. */
   distractors: string;
   statements: StatementDraft[];
+  /**
+   * Học liệu của câu theo thứ tự (tối đa 3). Null khi câu mở từ máy chủ cũ không trả học liệu: khi đó không gửi `resourceIds` để máy chủ giữ nguyên.
+   */
+  resources: LearningResource[] | null;
 }
 
 export const SEPARATOR = ';';
@@ -181,6 +186,7 @@ export function emptyDraft(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft 
     passageSource: '',
     answerIsTrue: true,
     distractors: '',
+    resources: [],
     ...structureOf(type),
   };
 }
@@ -195,6 +201,7 @@ export function changeDraftType(draft: QuestionDraft, type: QuestionType): Quest
     heritageName: draft.heritageName,
     explanation: draft.explanation,
     difficultyLevel: draft.difficultyLevel,
+    resources: draft.resources,
     content: type === 'FILL_BLANK' || draft.questionType === 'FILL_BLANK' ? '' : draft.content,
   };
 }
@@ -239,6 +246,7 @@ export function draftFromDetail(detail: QuestionDetail): QuestionDraft {
     blanks: detail.blanks.length ? detail.blanks.map((b) => ({ accepted: b.accepted.join(`${SEPARATOR} `) })) : fresh.blanks,
     distractors: detail.distractors.join(`${SEPARATOR} `),
     statements: detail.statements.length ? detail.statements.map((s) => ({ text: str(s.text), isTrue: s.isTrue })) : fresh.statements,
+    resources: detail.resources ? [...detail.resources] : null,
   };
 }
 
@@ -255,6 +263,7 @@ export function draftToBody(draft: QuestionDraft): SaveQuestionBody {
     levelMin: draft.levelMin,
     levelMax: draft.levelMax,
   };
+  if (draft.resources) body.resourceIds = draft.resources.map((r) => r.id);
   switch (draft.questionType) {
     case 'SINGLE_CHOICE':
       body.options = draft.options.map((o) => ({ content: blankToNull(o.content), imageUrl: null, isCorrect: o.isCorrect }));

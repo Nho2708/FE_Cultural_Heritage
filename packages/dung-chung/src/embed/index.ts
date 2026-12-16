@@ -1,5 +1,6 @@
 import type { DiscoveryFilter, HeritagePeriod, LanguageCode } from '../api/discovery';
 import type { HeritageType, RecognitionLevel } from '../api/heritage';
+import type { StudentResource } from '../api/resources';
 import { parseLanguage } from '../i18n/languages';
 
 // Hợp đồng giữa app mobile và các trang nhúng của web học tập (bản đồ, trình xem 3D, video giới thiệu, chỉ đường). App mở trang nhúng trong WebView và hai bên nói chuyện
@@ -14,6 +15,8 @@ export const EMBED_PATHS = {
   introVideo: '/nhung/video-gioi-thieu',
   model: (slug: string) => `/nhung/3d/${encodeURIComponent(slug)}`,
   directions: (slug: string) => `/nhung/chi-duong/${encodeURIComponent(slug)}`,
+  /** Một video hay mô hình 3D của câu hỏi, phần bài học (app không phát video, không vẽ 3D trực tiếp). */
+  resource: '/nhung/hoc-lieu',
 } as const;
 
 /** Tên tham số trên địa chỉ trang nhúng. */
@@ -213,4 +216,63 @@ export function originOf(url: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Tên tham số của trang học liệu nhúng. */
+export const EMBED_RESOURCE_PARAM = {
+  type: 'loai',
+  src: 'tep',
+  poster: 'anh',
+  start: 'tu',
+  end: 'den',
+  orbit: 'goc',
+  title: 'ten',
+  alt: 'mo-ta',
+} as const;
+
+/** Học liệu trang nhúng vẽ được: video phát trực tiếp và mô hình 3D. */
+export type EmbedResource = Pick<StudentResource, 'type' | 'url' | 'posterUrl' | 'startSecond' | 'endSecond' | 'cameraOrbit' | 'title' | 'altText'>;
+
+const httpUrl = (value: string | null): string | null => (value && /^https?:\/\//i.test(value) ? value : null);
+const seconds = (value: string | null): number | null => {
+  if (value === null || !/^\d{1,6}$/.test(value)) return null;
+  return Number(value);
+};
+
+/**
+ * Địa chỉ trang học liệu nhúng (video hoặc mô hình 3D) cho app mở trong WebView: đường dẫn tệp đã đổi sang địa chỉ đầy đủ (`url`, `posterUrl`), đoạn phát,
+ * góc nhìn, tiêu đề, chữ thay thế. Trang không gọi API nào.
+ */
+export function embedResourceUrl(baseUrl: string, resource: EmbedResource): string {
+  const params = new URLSearchParams();
+  params.set(EMBED_RESOURCE_PARAM.type, resource.type);
+  params.set(EMBED_RESOURCE_PARAM.src, resource.url);
+  if (resource.posterUrl) params.set(EMBED_RESOURCE_PARAM.poster, resource.posterUrl);
+  if (resource.startSecond !== null && resource.startSecond !== undefined) params.set(EMBED_RESOURCE_PARAM.start, String(resource.startSecond));
+  if (resource.endSecond !== null && resource.endSecond !== undefined) params.set(EMBED_RESOURCE_PARAM.end, String(resource.endSecond));
+  if (resource.cameraOrbit) params.set(EMBED_RESOURCE_PARAM.orbit, resource.cameraOrbit);
+  params.set(EMBED_RESOURCE_PARAM.title, resource.title);
+  if (resource.altText) params.set(EMBED_RESOURCE_PARAM.alt, resource.altText);
+  return `${baseUrl.replace(/\/+$/, '')}${EMBED_PATHS.resource}?${params.toString()}`;
+}
+
+/** Đọc lại học liệu từ địa chỉ trang nhúng (phía trang web). Loại không phải video, 3D hoặc tệp không phải http, https thì trả null. */
+export function readEmbedResourceParams(params: URLSearchParams): StudentResource | null {
+  const type = params.get(EMBED_RESOURCE_PARAM.type);
+  const url = httpUrl(params.get(EMBED_RESOURCE_PARAM.src));
+  if ((type !== 'VIDEO' && type !== 'MODEL_3D') || !url) return null;
+  const title = params.get(EMBED_RESOURCE_PARAM.title)?.trim().slice(0, 255) || (type === 'VIDEO' ? 'Video' : 'Mô hình 3D');
+  return {
+    id: 0,
+    type,
+    url,
+    posterUrl: httpUrl(params.get(EMBED_RESOURCE_PARAM.poster)),
+    altText: params.get(EMBED_RESOURCE_PARAM.alt)?.slice(0, 500) ?? null,
+    startSecond: type === 'VIDEO' ? seconds(params.get(EMBED_RESOURCE_PARAM.start)) : null,
+    endSecond: type === 'VIDEO' ? seconds(params.get(EMBED_RESOURCE_PARAM.end)) : null,
+    cameraOrbit: type === 'MODEL_3D' ? (params.get(EMBED_RESOURCE_PARAM.orbit)?.slice(0, 64) ?? null) : null,
+    title,
+    credit: null,
+    embed: false,
+  };
 }

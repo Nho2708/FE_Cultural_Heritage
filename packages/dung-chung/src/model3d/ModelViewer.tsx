@@ -37,6 +37,10 @@ export interface ModelViewerProps {
   className?: string;
   /** Lớp của khối ngoài cùng (khung xem cùng dòng gợi ý và nút đặt lại); trang nhúng dùng để khung xem lấp phần chiều cao còn lại thay vì đoán trước chiều cao của chữ. */
   rootClassName?: string;
+  /** Góc nhìn ban đầu theo cú pháp `camera-orbit` (giáo viên chọn cho học liệu); nút đặt lại quay về góc này. Trống là góc mặc định. */
+  cameraOrbit?: string | null;
+  /** Tự xoay chậm sau vài giây (mặc định có, trừ khi người dùng muốn giảm chuyển động). Học liệu tắt để giữ đúng góc giáo viên chọn. */
+  autoRotate?: boolean;
 }
 
 /** Các thành phần của `<model-viewer>` mà trình xem dùng. */
@@ -70,12 +74,21 @@ declare module 'react' {
   }
 }
 
-/** Trình xem 3D. Đổi `src` thì dựng lại từ đầu (tiến trình, trạng thái tải, góc nhìn). */
-export function ModelViewer(props: ModelViewerProps) {
-  return <Viewer key={props.src} {...props} />;
+/** Lệch góc quay ngang 0,001 độ (góc ghi bằng `auto` hay radian thì giữ nguyên các phần khác). */
+function nudgeOrbit(orbit: string): string {
+  const [theta = 'auto', ...rest] = orbit.split(' ');
+  const match = /^(-?\d+(?:\.\d+)?)deg$/.exec(theta);
+  const nudged = match ? `${Number(match[1]) + 0.001}deg` : theta === 'auto' ? '0.001deg' : theta;
+  return [nudged, ...rest].join(' ');
 }
 
-function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress, className, rootClassName }: ModelViewerProps) {
+/** Trình xem 3D. Đổi `src` hay góc nhìn ban đầu thì dựng lại từ đầu (tiến trình, trạng thái tải, góc nhìn). */
+export function ModelViewer(props: ModelViewerProps) {
+  return <Viewer key={`${props.src}|${props.cameraOrbit ?? ''}`} {...props} />;
+}
+
+function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress, className, rootClassName, cameraOrbit, autoRotate: rotate = true }: ModelViewerProps) {
+  const homeOrbit = cameraOrbit?.trim() || HOME_ORBIT;
   const [defined, setDefined] = useState(false);
   const [unsupported] = useState(() => !supportsWebGL());
   const [loadFailed, setLoadFailed] = useState(false);
@@ -148,12 +161,12 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
     setElement(node);
   }, []);
 
-  /** Về góc nhìn ban đầu. Đặt cùng một chuỗi hai lần liên tiếp thì thư viện không đổi gì nên xen kẽ hai giá trị lệch nhau 0,001 độ. */
+  /** Về góc nhìn ban đầu. Đặt cùng một chuỗi hai lần liên tiếp thì thư viện không đổi gì nên xen kẽ góc gốc với góc lệch 0,001 độ. */
   const resetView = () => {
     const target = elementRef.current;
     if (!target) return;
     resets.current += 1;
-    target.cameraOrbit = `${(resets.current % 2) * 0.001}deg 75deg 105%`;
+    target.cameraOrbit = resets.current % 2 === 1 ? nudgeOrbit(homeOrbit) : homeOrbit;
     target.cameraTarget = 'auto auto auto';
     target.fieldOfView = 'auto';
   };
@@ -161,7 +174,7 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
   if (failure) return <>{fallback}</>;
 
   const percent = Math.round(progress * 100);
-  const autoRotate = !prefersReducedMotion();
+  const autoRotate = rotate && !prefersReducedMotion();
 
   return (
     <div className={cn('flex flex-col gap-3', rootClassName)}>
@@ -176,7 +189,7 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
             touch-action="pan-y"
             interaction-prompt="none"
             shadow-intensity="1"
-            camera-orbit={HOME_ORBIT}
+            camera-orbit={homeOrbit}
             auto-rotate={autoRotate ? true : undefined}
             auto-rotate-delay={autoRotate ? '4000' : undefined}
             style={VIEWER_STYLE}

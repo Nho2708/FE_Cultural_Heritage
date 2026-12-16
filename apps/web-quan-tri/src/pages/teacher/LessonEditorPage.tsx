@@ -191,6 +191,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const busy = saving || publishing || composing || archiveBusy;
   const hasContent = form.summary.trim() !== '' || form.sections.length > 0;
   const publishedHeritages = lesson.heritages.filter((h) => h.status === 'PUBLISHED').length;
+  const resourceHeritages = lesson.heritages.filter((h) => h.status === 'PUBLISHED').map((h) => ({ id: h.id, name: h.name }));
   const words = mainWordCount(form, frame);
   const wordsOutside = words > 0 && (words < frame.minWords || words > frame.maxWords);
   const planOk = lesson.aiQuota.hasEffectivePlan;
@@ -581,6 +582,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                         error={errorsBySection.get(index)}
                         events={events}
                         images={images}
+                        heritages={resourceHeritages}
                         onChange={(patch) => setSection(section.key, patch)}
                         onMove={(delta) => setForm({ ...form, sections: moveItem(form.sections, index, delta) })}
                         onRemove={() => setForm({ ...form, sections: form.sections.filter((s) => s.key !== section.key) })}

@@ -1,6 +1,7 @@
 import type { CurriculumTopicRef } from './curriculum';
 import type { ContentStatus, HeritageType } from './heritage';
 import type { QuestionDifficulty } from './questions';
+import type { LearningResource, StudentResource } from './resources';
 import type { AssignedLesson, LessonAssignmentBrief } from './teachingPlans';
 import type { SchoolLevel } from './types';
 
@@ -108,6 +109,8 @@ export interface LessonSection {
   eventId: number | null;
   sourceCitation: string | null;
   sortOrder: number;
+  /** Học liệu của phần theo thứ tự (tối đa 3); vắng ở máy chủ cũ và ở bản nháp AI. */
+  resources?: LearningResource[];
 }
 
 /** Khung nội dung của cấp: khoảng số từ, ba mức độ dài, loại phần dùng được. */
@@ -202,6 +205,8 @@ export interface LessonSectionInput {
   milestoneYear: number | null;
   eventId: number | null;
   sourceCitation: string | null;
+  /** Học liệu của phần theo thứ tự (tối đa 3); phần dựng lại mỗi lần lưu nên phải gửi lại mỗi lần, trống là không có. */
+  resourceIds?: number[];
 }
 
 /** Lưu bài: trường null thì máy chủ giữ nguyên, có giá trị thì thay toàn bộ. */
@@ -445,6 +450,8 @@ export interface StudentSection {
   eventId: number | null;
   sourceCitation: string | null;
   sortOrder: number;
+  /** Học liệu của phần theo thứ tự; vắng ở máy chủ cũ. */
+  resources?: StudentResource[];
 }
 
 export type StudentQuizState = 'NOT_OPEN' | 'OPEN' | 'IN_PROGRESS' | 'SUBMITTED' | 'CLOSED';

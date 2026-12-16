@@ -85,6 +85,7 @@ export const queryKeys = {
   questionCounts: ['teacher', 'questions', 'counts'] as const,
   questionTypes: ['teacher', 'questions', 'types'] as const,
   questionDetail: (id: number) => ['teacher', 'questions', 'detail', id] as const,
+  resourceSources: (heritageId: number) => ['teacher', 'resources', 'sources', heritageId] as const,
   questionQuota: (lessonId: number) => ['teacher', 'questions', 'quota', lessonId] as const,
   /** Ảnh trong thư viện của một di sản (để chọn hình cho câu hỏi). */
   heritageImages: (heritageId: number) => ['teacher', 'heritage-images', heritageId] as const,

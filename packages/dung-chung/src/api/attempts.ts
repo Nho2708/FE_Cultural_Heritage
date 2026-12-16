@@ -2,6 +2,7 @@ import type { ApiClient } from './client';
 import type { HeritageType } from './heritage';
 import type { StudentQuizState } from './lessons';
 import type { QuestionPreviewOption, QuestionSubmission, QuestionType } from './questions';
+import type { StudentResource } from './resources';
 import type { Paged } from './types';
 
 // Luồng Học tập của học sinh theo cấp: kiểu dữ liệu và lớp gọi API làm bài kiểm tra (web học tập và app mobile dùng chung).
@@ -54,6 +55,8 @@ export interface AttemptQuestion {
   answer: QuestionSubmission | null;
   /** Cấp 1: em đã kiểm câu này ít nhất một lần (lần đầu đã được chốt để chấm). Cấp khác luôn false. */
   checked: boolean;
+  /** Học liệu của câu theo thứ tự (ảnh, âm thanh, video, mô hình 3D); vắng ở máy chủ cũ. */
+  resources?: StudentResource[];
 }
 
 export interface StudentAttempt {
