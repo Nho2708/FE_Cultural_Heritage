@@ -116,7 +116,7 @@ function PickLessonDialog({ onClose }: { onClose: () => void }) {
           label="Bài học"
           value={lessonId}
           onChange={(e) => setLessonId(e.target.value)}
-          options={[{ value: '', label: 'Chọn bài học' }, ...items.map((l) => ({ value: String(l.id), label: `${l.title ?? 'Bài học chưa có tiêu đề'} · lớp ${l.className}` }))]}
+          options={[{ value: '', label: 'Chọn bài học' }, ...items.map((l) => ({ value: String(l.id), label: `${l.title ?? 'Bài học chưa có tiêu đề'} · khối ${l.grade}` }))]}
         />
       )}
     </Modal>

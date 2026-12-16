@@ -1,4 +1,4 @@
-import { ApiError } from '@dsvhvn/dung-chung/api';
+import { ApiError, isLessonGateError } from '@dsvhvn/dung-chung/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -77,7 +77,8 @@ export default function LessonScreen() {
       <View style={ui.center}>
         <Txt style={ui.centerText}>{message}</Txt>
         <Button label={t('hs.lesson.backHome')} variant="secondary" onPress={() => router.replace('/(hoc-sinh)/hoc')} style={ui.centerButton} />
-        {!(lesson.error instanceof ApiError && lesson.error.status === 404) ? <Button label={t('hs.common.retry')} variant="ghost" onPress={() => void lesson.refetch()} style={ui.centerButton} /> : null}
+        {/* Mã sai hoặc bài chưa mở cho em (cần học xong bài trước, chưa tới giờ mở): thử lại ngay không giúp gì nên không có nút. */}
+        {!(lesson.error instanceof ApiError && lesson.error.status === 404) && !isLessonGateError(lesson.error) ? <Button label={t('hs.common.retry')} variant="ghost" onPress={() => void lesson.refetch()} style={ui.centerButton} /> : null}
       </View>
     );
   }

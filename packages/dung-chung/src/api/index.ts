@@ -11,6 +11,7 @@ export type * from './heritage';
 export type * from './billing';
 export type * from './classroom';
 export type * from './lessons';
+export type * from './teachingPlans';
 export type * from './curriculum';
 export type * from './gradeSubjects';
 export type * from './schoolYears';

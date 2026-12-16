@@ -2,6 +2,7 @@ import {
   createDiscoveryApi,
   type AiQuota,
   type CreateLessonBody,
+  type DuplicateLessonBody,
   type DuplicateLessonResult,
   type LessonDetail,
   type LessonDraft,
@@ -20,14 +21,16 @@ import {
 } from '@dsvhvn/dung-chung/api';
 import { apiClient, apiRequest } from './client';
 
-// Endpoint của luồng Bài học cho lớp theo cấp (khu giáo viên). Giáo viên chỉ thấy và sửa bài do mình tạo ở lớp của mình; bài của
-// người khác trả 404. Cấp của bài là cấp của lớp nên không có tham số cấp. Mỗi lần gọi AI là một lượt trong hạn mức của trường.
+// Endpoint của luồng Bài học theo môn của khối (khu giáo viên). Giáo viên chỉ thấy và sửa bài do mình tạo ở trường mình; bài của
+// người khác trả 404. Bài soạn cho một môn của một khối (cấp của bài là cấp của khối) rồi giao cho nhiều lớp ở teachingPlanEndpoints.
+// Mỗi lần gọi AI là một lượt trong hạn mức của trường.
 
 export const lessonsApi = {
   list: (filter: LessonListFilter) =>
     apiRequest<Paged<LessonRow>>('/teacher/lessons', {
       query: {
         classId: filter.classId === '' ? undefined : filter.classId,
+        gradeSubjectId: filter.gradeSubjectId === '' ? undefined : filter.gradeSubjectId,
         status: filter.status || undefined,
         heritageType: filter.heritageType || undefined,
         difficulty: filter.difficulty || undefined,
@@ -37,7 +40,7 @@ export const lessonsApi = {
       },
     }),
 
-  /** Tạo bài nháp cho một lớp với 1-10 di sản đã xuất bản. Cần gói hiệu lực. */
+  /** Tạo bài nháp cho một môn của khối với 1-10 di sản đã xuất bản (chủ đề chương trình tùy chọn). Cần gói hiệu lực. Bài chưa giao lớp nào. */
   create: (body: CreateLessonBody) => apiRequest<LessonDetail>('/teacher/lessons', { method: 'POST', body }),
 
   get: (lessonId: number) => apiRequest<LessonDetail>(`/teacher/lessons/${lessonId}`),
@@ -48,17 +51,26 @@ export const lessonsApi = {
   /** Xóa mềm bài chưa có bài kiểm tra. */
   remove: (lessonId: number) => apiRequest<null>(`/teacher/lessons/${lessonId}`, { method: 'DELETE' }),
 
-  /** Lần đầu sinh mã bài học; xuất bản lại giữ nguyên mã. */
+  /** Xuất bản không tự sinh mã: mã bài học thuộc từng lớp được giao (hộp "Giao cho lớp"). */
   publish: (lessonId: number) => apiRequest<PublishLessonResult>(`/teacher/lessons/${lessonId}/publish`, { method: 'POST' }),
-  /** Gửi thông báo cho cả lớp về bài đã xuất bản; lời nhắn để trống thì dùng câu mặc định. */
-  notifyClass: (lessonId: number, message: string | null) =>
-    apiRequest<NotifyClassResult>(`/teacher/lessons/${lessonId}/notify-class`, { method: 'POST', body: { message } }),
+  /**
+   * Gửi thông báo cho một lớp đã được giao bài; lời nhắn để trống thì dùng câu mặc định. `classId` để trống được khi bài chỉ giao
+   * đúng một lớp mình dạy. Bài giao nhiều lớp thì dùng `assignmentsApi.notify` theo từng lần giao.
+   */
+  notifyClass: (lessonId: number, message: string | null, classId?: number | null) =>
+    apiRequest<NotifyClassResult>(`/teacher/lessons/${lessonId}/notify-class`, {
+      method: 'POST',
+      body: classId ? { message, classId } : { message },
+    }),
 
   archive: (lessonId: number) => apiRequest<LessonDetail>(`/teacher/lessons/${lessonId}/archive`, { method: 'POST' }),
 
-  /** `includeQuizzes`: chép kèm mọi bài kiểm tra chưa xóa thành bản nháp (bỏ giờ mở, giờ đóng, câu ẩn và câu không hợp cấp lớp đích). */
-  duplicate: (lessonId: number, targetClassId: number, includeQuizzes = false) =>
-    apiRequest<DuplicateLessonResult>(`/teacher/lessons/${lessonId}/duplicate`, { method: 'POST', body: { targetClassId, includeQuizzes } }),
+  /**
+   * Nhân bản thành bài Nháp mới chưa giao lớp nào cho môn của khối `gradeSubjectId` (để trống là cùng môn của khối với bài gốc).
+   * `includeQuizzes`: chép kèm mọi bài kiểm tra chưa xóa thành bản nháp (bỏ giờ mở, giờ đóng, câu ẩn và câu không hợp cấp của khối đích).
+   */
+  duplicate: (lessonId: number, body: DuplicateLessonBody) =>
+    apiRequest<DuplicateLessonResult>(`/teacher/lessons/${lessonId}/duplicate`, { method: 'POST', body }),
 
   /** Ảnh và sự kiện của các di sản của bài, để chọn hình và mốc thời gian. */
   materials: (lessonId: number) => apiRequest<LessonMaterials>(`/teacher/lessons/${lessonId}/materials`),

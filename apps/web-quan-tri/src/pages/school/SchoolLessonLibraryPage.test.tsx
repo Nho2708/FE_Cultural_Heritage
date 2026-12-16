@@ -8,7 +8,7 @@ import { envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { libraryDetailOf, libraryItemOf } from '../../test/lessonFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 
-// Thư viện bài mẫu của quản trị trường: cùng danh sách và bản xem trước với giáo viên nhưng chỉ đọc (không "Dùng cho lớp…"), không gọi
+// Thư viện bài mẫu của quản trị trường: cùng danh sách và bản xem trước với giáo viên nhưng chỉ đọc (không "Dùng bài mẫu…"), không gọi
 // hạn mức hay chủ đề chương trình của giáo viên; bộ lọc chỉ có cấp 2, cấp 3 và khối 6-12.
 
 function pageOf(items: LessonLibraryItem[]) {
@@ -43,7 +43,7 @@ describe('Thư viện bài mẫu của quản trị trường', () => {
     expect(within(cards[0]!).getByText('Cấp 2 · Khối 7')).toBeInTheDocument();
     expect(within(cards[0]!).getByText(/3 lượt dùng/)).toBeInTheDocument();
     expect(within(cards[0]!).getByRole('button', { name: 'Xem trước "Ngọ Môn và Kinh thành Huế"' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Dùng .* cho lớp/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dùng bài mẫu/ })).not.toBeInTheDocument();
     expect(calls.some((c) => c.path.startsWith('/teacher/'))).toBe(false);
   });
 
@@ -77,7 +77,7 @@ describe('Thư viện bài mẫu của quản trị trường', () => {
     expect(calls.some((c) => c.path.startsWith('/teacher/'))).toBe(false);
   });
 
-  it('Xem trước mở bài như học sinh thấy, chỉ đọc, không có nút dùng cho lớp', async () => {
+  it('Xem trước mở bài như học sinh thấy, chỉ đọc, không có nút dùng bài mẫu', async () => {
     signInAs('ORG_ADMIN');
     const calls = api([libraryItemOf(1, { title: 'Ngọ Môn và Kinh thành Huế' })], (call) =>
       call.path === '/org/lesson-library/1' ? envelope(200, { data: libraryDetailOf(1) }) : undefined,
@@ -89,7 +89,7 @@ describe('Thư viện bài mẫu của quản trị trường', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Xem trước bài mẫu: Ngọ Môn và Kinh thành Huế' });
     expect(await within(dialog).findByText(/Bài của Trần Văn Bình, Trường THCS Nguyễn Du/)).toBeInTheDocument();
     expect(within(dialog).getByText('Nội dung bài mẫu.')).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /Dùng cho lớp/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Dùng bài mẫu/ })).not.toBeInTheDocument();
     expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(0);
   });
 

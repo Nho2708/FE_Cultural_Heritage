@@ -32,8 +32,9 @@ import { queryKeys } from '../../lib/api/queryKeys';
 import { quizzesApi } from '../../lib/api/quizEndpoints';
 import { PAGE_SIZE, slugMap, useListParams } from '../../lib/listParams';
 
-// Bài kiểm tra của tôi — giáo viên. Mọi bài kiểm tra thầy cô tạo: tên (kèm số câu và thời gian làm), bài học, lớp (của bài học), trạng
-// thái (Nháp, Đang phát hành, Đã đóng), giờ mở và đóng, số đã nộp trên sĩ số. Lọc theo trạng thái, bài học, lớp và từ khóa; bộ lọc nằm
+// Bài kiểm tra của tôi — giáo viên. Mọi bài kiểm tra thầy cô tạo: tên (kèm số câu và thời gian làm), bài học, các lớp đã được giao bài học,
+// trạng thái (Nháp, Đang phát hành, Đã đóng), giờ mở và đóng, số đã nộp trên sĩ số (mọi lớp đã giao). Lọc theo trạng thái, bài học, lớp đã giao
+// và từ khóa; bộ lọc nằm
 // trên URL. Thao tác trên dòng: sao chép = Nhân bản (bản Nháp mới trong cùng bài học, không chép giờ mở và đóng), ổ khóa = Đóng (hỏi
 // xác nhận, không mở lại được), biểu đồ = Kết quả, bút = Soạn, thùng rác = Xóa bài Nháp. Bài kiểm tra có mã riêng (sinh khi phát hành lần đầu).
 // Trường hết gói thì "Tạo bài kiểm tra" và "Nhân bản" bị khóa.
@@ -44,9 +45,21 @@ const STATUS_OPTIONS = [
   ...QUIZ_STATUSES.map((s) => ({ value: STATUS_SLUG.toSlug(s), label: QUIZ_STATUS_LABEL[s] })),
 ];
 
+/** Lớp đã được giao bài học của bài kiểm tra; máy chủ cũ không có `classes` thì lấy lớp duy nhất. */
+function classesOf(row: QuizRow): Array<{ classId: number; className: string | null }> {
+  if (row.classes) return row.classes;
+  return row.classId ? [{ classId: row.classId, className: row.className }] : [];
+}
+
+function classNamesOf(row: QuizRow): string {
+  const list = classesOf(row);
+  return list.length === 0 ? 'Chưa giao lớp nào' : list.map((c) => c.className).join(', ');
+}
+
 function summaryOf(total: number, rows: QuizRow[]) {
   const count = (status: QuizStatus) => rows.filter((r) => r.status === status).length;
-  const parts = [`${total} bài kiểm tra${rows.length > 0 ? ` ở ${new Set(rows.map((r) => r.classId)).size} lớp` : ''}`];
+  const classIds = new Set(rows.flatMap((r) => classesOf(r).map((c) => c.classId)));
+  const parts = [`${total} bài kiểm tra${classIds.size > 0 ? ` ở ${classIds.size} lớp` : ''}`];
   if (rows.length === total) parts.push(`${count('PUBLISHED')} đang phát hành`, `${count('DRAFT')} nháp`, `${count('CLOSED')} đã đóng`);
   return parts.join(' · ');
 }
@@ -171,13 +184,13 @@ export default function QuizzesPage() {
           value={lessonParam}
           options={[
             { value: '', label: 'Tất cả bài học' },
-            ...(lessons.data?.items ?? []).map((l) => ({ value: String(l.id), label: `${l.title ?? 'Bài học chưa có tiêu đề'} · lớp ${l.className}` })),
+            ...(lessons.data?.items ?? []).map((l) => ({ value: String(l.id), label: `${l.title ?? 'Bài học chưa có tiêu đề'} · khối ${l.grade}` })),
           ]}
           onChange={(e) => update({ 'bai-hoc': e.target.value })}
           containerClassName="dsvmd:w-72"
         />
         <SelectField
-          label="Lớp"
+          label="Lớp đã giao"
           value={classParam}
           options={[{ value: '', label: 'Tất cả lớp' }, ...(classes.data?.items ?? []).map((c) => ({ value: String(c.id), label: `Lớp ${c.name}` }))]}
           onChange={(e) => update({ lop: e.target.value })}
@@ -220,7 +233,7 @@ export default function QuizzesPage() {
               <tr>
                 <Th>Tên bài kiểm tra</Th>
                 <Th>Bài học</Th>
-                <Th>Lớp</Th>
+                <Th>Lớp đã giao</Th>
                 <Th>Trạng thái</Th>
                 <Th>Giờ mở / đóng</Th>
                 <Th>Đã nộp / sĩ số</Th>
@@ -242,7 +255,7 @@ export default function QuizzesPage() {
                       </p>
                     </Td>
                     <Td className="max-w-[220px]">{row.lessonTitle}</Td>
-                    <Td className="whitespace-nowrap">{row.className}</Td>
+                    <Td className="max-w-[180px]">{classNamesOf(row)}</Td>
                     <Td>
                       <QuizStatusBadge status={row.status} openState={row.openState} openStateLabel={row.openStateLabel} />
                     </Td>
@@ -321,7 +334,7 @@ export default function QuizzesPage() {
         onConfirm={() => closing && void run(() => quizzesApi.close(closing.id).then((r) => ({ message: r.data.message })), MESSAGES.success('Đóng bài kiểm tra'), () => setClosing(null))}
         onClose={() => setClosing(null)}
       >
-        Sau khi đóng, học sinh lớp {closing?.className} không vào làm được nữa và bài kiểm tra không mở lại được. Lượt đang làm dở được tự nộp theo
+        Sau khi đóng, học sinh {closing ? `lớp ${classNamesOf(closing)}` : ''} không vào làm được nữa và bài kiểm tra không mở lại được. Lượt đang làm dở được tự nộp theo
         các câu đã lưu. Hiện {closing?.submittedCount}/{closing?.studentCount} em đã nộp.
       </ConfirmDialog>
       <ConfirmDialog

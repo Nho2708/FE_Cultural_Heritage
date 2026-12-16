@@ -12,6 +12,7 @@ export * from './guest';
 export * from './heritage';
 export * from './lessons';
 export * from './levelOne';
+export * from './planLessons';
 export * from './messages';
 export * from './model3d';
 export * from './questions';

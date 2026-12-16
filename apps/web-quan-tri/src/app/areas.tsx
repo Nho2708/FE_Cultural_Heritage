@@ -25,6 +25,7 @@ export const ClassesPage = lazy(() => import('../pages/teacher/ClassesPage'));
 export const ClassDetailPage = lazy(() => import('../pages/teacher/ClassDetailPage'));
 export const LessonsPage = lazy(() => import('../pages/teacher/LessonsPage'));
 export const LessonLibraryPage = lazy(() => import('../pages/teacher/LessonLibraryPage'));
+export const TeachingPlanPage = lazy(() => import('../pages/teacher/TeachingPlanPage'));
 export const LessonLibraryReviewPage = lazy(() => import('../pages/admin/LessonLibraryReviewPage'));
 export const QuestionBankPage = lazy(() => import('../pages/teacher/QuestionBankPage'));
 export const QuizzesPage = lazy(() => import('../pages/teacher/QuizzesPage'));

@@ -28,7 +28,7 @@ describe('thanh bên gom theo mô-đun', () => {
 
   it('giáo viên: chỉ hai nhóm, không có nhóm đầu không tiêu đề', () => {
     expect(shape(teacherNav('TEACHER'))).toEqual([
-      ['Môn học và bài học', ['Bài học', 'Thư viện bài mẫu']],
+      ['Môn học và bài học', ['Bài học', 'Kế hoạch dạy học', 'Thư viện bài mẫu']],
       ['Lớp học, học và thi', ['Lớp học', 'Ngân hàng câu hỏi', 'Bài kiểm tra']],
     ]);
   });

@@ -170,6 +170,19 @@ describe('con đường và album', () => {
     expect(nextLevelOneLesson({ classLessons: [lesson(1, true)] })).toBeNull();
   });
 
+  it('bài khóa hoặc chưa mở là trạm khóa, bài nên học là bài mở được đầu tiên', () => {
+    const home = {
+      classLessons: [
+        { ...lesson(1, false), notOpenYet: true },
+        lesson(2, false),
+        { ...lesson(3, false), locked: true, previousLessonTitle: 'Bài 2' },
+      ],
+    };
+    expect(levelOneStations(home).map((s) => s.state)).toEqual(['locked', 'current', 'locked']);
+    expect(nextLevelOneLesson(home)?.lessonId).toBe(2);
+    expect(nextLevelOneLesson({ classLessons: [{ ...lesson(1, false), locked: true }] })).toBeNull();
+  });
+
   it('số ngày đã học và thẻ mới', () => {
     expect(daysLearnedText(12)).toBe('12 ngày đã học');
     expect(daysLearnedText(null)).toBe('0 ngày đã học');

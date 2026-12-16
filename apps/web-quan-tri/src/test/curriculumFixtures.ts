@@ -1,3 +1,4 @@
+import { envelope } from '@dsvhvn/dung-chung/testing';
 import type {
   AdminCurriculumTopic,
   AdminCurriculumTopicHeritage,
@@ -104,4 +105,9 @@ export function adminSubjectOf(id: number, overrides: Partial<AdminSubject> = {}
     updatedAt: null,
     ...overrides,
   };
+}
+
+/** Đường giả của danh mục khối (`GET /grades`) cho các màn hình của giáo viên; ghép vào `mockApi`. */
+export function gradesRoute(call: { path: string }, catalog: GradeCatalogItem[] = gradeCatalogOf()): Response | undefined {
+  return call.path.startsWith('/grades') ? envelope(200, { data: { items: catalog } }) : undefined;
 }

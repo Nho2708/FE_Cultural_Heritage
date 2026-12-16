@@ -2,6 +2,7 @@ import type { NotifyClassResult } from './notifications';
 import type { ApiClient } from './client';
 import type { ContentStatus } from './heritage';
 import type { QuestionDifficulty, QuestionRow, QuestionType } from './questions';
+import type { LessonAssignmentBrief } from './teachingPlans';
 import type { Paged, SchoolLevel } from './types';
 
 // Luồng Bài kiểm tra của bài học (khu giáo viên của web quản trị): kiểu dữ liệu và lớp gọi API. JSON camelCase, enum là chuỗi viết HOA
@@ -13,13 +14,16 @@ export type QuizOpenState = 'NONE' | 'NOT_OPEN' | 'OPEN' | 'ENDED';
 /** Quy tắc thời gian làm theo cấp của lớp: cấp 1 không có, cấp 2 tùy chọn, cấp 3 bắt buộc khi phát hành. */
 export type TimeLimitRule = 'NOT_ALLOWED' | 'OPTIONAL' | 'REQUIRED';
 
-/** Dòng của màn hình Bài kiểm tra của tôi. */
+/**
+ * Dòng của màn hình Bài kiểm tra của tôi. `classId`, `className` chỉ có khi bài học của bài kiểm tra giao đúng một lớp; mọi lớp đã được
+ * giao bài học ở `classes`. `studentCount` đếm học sinh của mọi lớp đã giao.
+ */
 export interface QuizRow {
   id: number;
   name: string | null;
   lessonId: number;
   lessonTitle: string | null;
-  classId: number;
+  classId: number | null;
   className: string | null;
   grade: number;
   schoolLevel: SchoolLevel;
@@ -38,10 +42,13 @@ export interface QuizRow {
   publishedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** Các lớp đã được giao bài học của bài kiểm tra; vắng khi máy chủ cũ. */
+  classes?: LessonAssignmentBrief[];
 }
 
 export interface QuizListFilter {
   lessonId?: number | '';
+  /** Bài kiểm tra của bài học đã giao cho lớp này. */
   classId?: number | '';
   status?: QuizStatus | '';
   keyword?: string;
@@ -96,7 +103,8 @@ export interface QuizDetail {
   /** Mã riêng của bài kiểm tra, có từ lúc phát hành lần đầu. */
   accessCode: string | null;
   lessonAccessCode: string | null;
-  classId: number;
+  /** Chỉ có khi bài học giao đúng một lớp; mọi lớp ở `classes`. */
+  classId: number | null;
   className: string | null;
   grade: number;
   schoolLevel: SchoolLevel;
@@ -125,6 +133,8 @@ export interface QuizDetail {
   publishNotice: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** Các lớp đã được giao bài học của bài kiểm tra; vắng khi máy chủ cũ. */
+  classes?: LessonAssignmentBrief[];
 }
 
 export interface CreateQuizBody {
@@ -242,8 +252,12 @@ export function createQuizzesApi(client: ApiClient) {
     /** Đóng không mở lại được; các lượt đang dở được tự nộp. */
     close: (id: number) => request<CloseQuizResult>(QUIZ_ENDPOINTS.close(id), { method: 'POST' }),
     duplicate: (id: number, name?: string) => request<DuplicateQuizResult>(QUIZ_ENDPOINTS.duplicate(id), { method: 'POST', body: { name } }),
-    /** Gửi thông báo cho cả lớp về bài đang phát hành; lời nhắn để trống thì dùng câu mặc định. */
-    notifyClass: (id: number, message: string | null) => request<NotifyClassResult>(QUIZ_ENDPOINTS.notifyClass(id), { method: 'POST', body: { message } }),
+    /**
+     * Gửi thông báo về bài đang phát hành; lời nhắn để trống thì dùng câu mặc định. `classId` là một lớp đã được giao bài học mà giáo viên
+     * đang dạy; để trống là mọi lớp như vậy.
+     */
+    notifyClass: (id: number, message: string | null, classId?: number | null) =>
+      request<NotifyClassResult>(QUIZ_ENDPOINTS.notifyClass(id), { method: 'POST', body: classId ? { message, classId } : { message } }),
   };
 }
 

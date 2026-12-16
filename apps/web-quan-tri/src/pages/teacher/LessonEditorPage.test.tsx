@@ -3,11 +3,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { classOf, envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
-import { draftOf, lessonOf, lessonRowOf, materialsOf, quizOf as studentQuizOf, quotaOf, sectionOf, studentLessonOf, studentSectionOf } from '../../test/lessonFixtures';
+import { gradesRoute } from '../../test/curriculumFixtures';
+import { assignedOf, draftOf, lessonOf, lessonRowOf, materialsOf, quizOf as studentQuizOf, quotaOf, sectionOf, studentLessonOf, studentSectionOf } from '../../test/lessonFixtures';
 import { quizOf, quizRowOf } from '../../test/quizFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 
-// Soạn bài học: khung nội dung đổi theo cấp của lớp, AI soạn bản nháp, lưu, điều kiện xuất bản, mã bài học, bài đã lưu trữ.
+// Soạn bài học: khung nội dung đổi theo cấp của khối, AI soạn bản nháp, lưu, điều kiện xuất bản, giao cho lớp sau khi xuất bản, lớp đã giao
+// kèm mã, nhân bản sang môn học của khối khác, bài đã lưu trữ.
 
 function api(lesson: LessonDetail, extra?: (call: FetchCall) => Response | undefined) {
   return mockApi(
@@ -21,10 +23,17 @@ function api(lesson: LessonDetail, extra?: (call: FetchCall) => Response | undef
       }
       if (call.path.startsWith('/teacher/classes?')) {
         return envelope(200, {
-          data: { items: [classOf(1), classOf(2, { name: '10A1', grade: 10, schoolLevel: 3 })], page: 1, pageSize: 100, totalItems: 2, totalPages: 1 },
+          data: {
+            items: [classOf(1), classOf(2, { name: '10A1', grade: 10, schoolLevel: 3 }), classOf(3, { name: '7A2' })],
+            page: 1,
+            pageSize: 100,
+            totalItems: 3,
+            totalPages: 1,
+          },
         });
       }
-      return undefined;
+      if (call.path === `/teacher/lessons/${lesson.id}/assignments` && call.method === 'GET') return envelope(200, { data: { items: lesson.assignments ?? [] } });
+      return gradesRoute(call);
     },
   );
 }
@@ -48,7 +57,7 @@ describe('Soạn bài học — khung nội dung theo cấp của lớp', () => 
 
     expect(await screen.findByRole('heading', { name: /Nội dung bài theo cấp — Cấp 1/ })).toBeInTheDocument();
     expect(screen.getByText(/câu chuyện 150-250 từ chia 3-6 bước/)).toBeInTheDocument();
-    expect(screen.getByText('Theo khối 4 của lớp 4B1')).toBeInTheDocument();
+    expect(screen.getByText('Theo khối 4 · Lịch sử và Địa lí')).toBeInTheDocument();
     expect(screen.getAllByLabelText('Câu ngắn kèm hình')).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Các bước câu chuyện' })).toBeInTheDocument();
     expect(screen.getAllByText('Bắt buộc có hình').length).toBe(1);
@@ -191,7 +200,7 @@ describe('Soạn bài học — AI soạn bản nháp', () => {
     api(lessonOf({ aiQuota: quotaOf({ hasEffectivePlan: false, planName: null, max: null, remaining: null }) }));
     renderApp('/giao-vien/bai-hoc/5');
     expect(await screen.findByText(/Trường chưa có gói dịch vụ còn hiệu lực/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nhân bản sang lớp khác' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nhân bản' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Tạo lại' })).toBeDisabled();
   });
 });
@@ -252,18 +261,26 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
-  it('xuất bản lần đầu: lưu thay đổi trước, rồi sinh mã và hiện hộp thoại Mã bài học', async () => {
+  it('xuất bản lần đầu: lưu thay đổi trước, rồi mở hộp Giao cho lớp kèm câu của máy chủ; giao cho hai lớp cùng khối thì mỗi lớp có mã riêng', async () => {
     signInAs('TEACHER');
-    const lesson = lessonOf({ sections: [milestone()] });
-    const published = { ...lesson, status: 'PUBLISHED' as const, accessCode: 'BH7F3K2Q' };
+    const lesson = lessonOf({ classId: null, sections: [milestone()] });
+    const published = { ...lesson, status: 'PUBLISHED' as const };
+    const publishMessage = 'Xuất bản bài học thành công. Bấm "Giao cho lớp" để giao bài cho các lớp.';
+    const assigned = [
+      assignedOf(1, { classId: 1, className: '7A1', accessCode: 'BH7F3K2Q' }),
+      assignedOf(2, { classId: 3, className: '7A2', accessCode: 'BH9D4T6R' }),
+    ];
+    let done = false;
     const calls = api(lesson, (call) => {
       if (call.method === 'PUT') return envelope(200, { data: lesson });
       if (call.path === '/teacher/lessons/5/publish') {
-        return envelope(200, {
-          data: { lesson: published, codeCreated: true, accessCode: 'BH7F3K2Q', message: 'Xuất bản bài học thành công. Mã bài học của lớp 7A1 là BH7F3K2Q.' },
-          message: 'Xuất bản bài học thành công. Mã bài học của lớp 7A1 là BH7F3K2Q.',
-        });
+        return envelope(200, { data: { lesson: published, codeCreated: false, accessCode: null, message: publishMessage }, message: publishMessage });
       }
+      if (call.path === '/teacher/lessons/5/assignments' && call.method === 'POST') {
+        done = true;
+        return envelope(201, { data: { assigned, assignments: assigned, message: 'Đã giao bài cho 2 lớp: 7A1, 7A2.' } });
+      }
+      if (call.path === '/teacher/lessons/5/assignments') return envelope(200, { data: { items: done ? assigned : [] } });
       return undefined;
     });
     const user = userEvent.setup();
@@ -272,14 +289,47 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     await user.type(await screen.findByLabelText('Tiêu đề'), '!');
     await user.click(screen.getByRole('button', { name: 'Xuất bản' }));
 
+    const dialog = await screen.findByRole('dialog', { name: 'Giao cho lớp' });
+    expect(within(dialog).getByText(publishMessage)).toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`)).toEqual(['PUT /teacher/lessons/5', 'POST /teacher/lessons/5/publish']);
+    // Chỉ các lớp cùng khối 7; lớp 10A1 không có trong danh sách.
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Lớp 7A1' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Lớp 7A2' }));
+    expect(within(dialog).queryByRole('checkbox', { name: 'Lớp 10A1' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Giao cho 2 lớp' }));
+
+    expect(await within(dialog).findByText('Đã giao bài cho 2 lớp: 7A1, 7A2.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/teacher/lessons/5/assignments')?.body).toEqual({ classIds: [1, 3], openAt: null, dueAt: null });
+    expect(within(dialog).getByRole('listitem', { name: 'Lớp 7A2' })).toHaveTextContent('BH9D4T6R');
+  });
+
+  it('bài đã giao hai lớp: cột bên phải liệt kê từng lớp kèm mã; bấm mã mở hộp Mã bài học của đúng lớp', async () => {
+    signInAs('TEACHER');
+    api(
+      lessonOf({
+        status: 'PUBLISHED',
+        classId: null,
+        className: null,
+        sections: [milestone()],
+        assignments: [
+          assignedOf(1, { classId: 1, className: '7A1', accessCode: 'BH7F3K2Q' }),
+          assignedOf(2, { classId: 3, className: '7A2', accessCode: 'BH9D4T6R', openAt: '2026-10-07T00:00:00Z' }),
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5');
+
+    const list = await screen.findByRole('list', { name: 'Các lớp đã giao bài' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText('Mở lúc 07:00 07/10/2026')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Quản lý lớp đã giao' })).toBeInTheDocument();
+    expect(screen.getByText(/Khối 7 · Lịch sử và Địa lí · giao cho lớp 7A1, 7A2/)).toBeInTheDocument();
+
+    await user.click(within(list).getByRole('button', { name: 'Mã bài học của lớp 7A2' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mã bài học' });
-    expect(within(dialog).getByTestId('ma-bai-hoc')).toHaveTextContent('BH7F3K2Q');
-    const order = calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`);
-    expect(order).toEqual(['PUT /teacher/lessons/5', 'POST /teacher/lessons/5/publish']);
-    // Sau xuất bản, trang hiện mã ở cột bên phải và trạng thái Đã xuất bản.
-    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
-    expect(screen.getAllByText('BH7F3K2Q').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Đã xuất bản').length).toBeGreaterThan(0);
+    expect(within(dialog).getByTestId('ma-bai-hoc')).toHaveTextContent('BH9D4T6R');
+    expect(within(dialog).getByText(/Chỉ học sinh lớp 7A2 đã đăng nhập mới mở được/)).toBeInTheDocument();
   });
 
   it('bài đã xuất bản: có nút Lưu trữ; lưu trữ hỏi xác nhận rồi chuyển sang chỉ xem và nút "Xuất bản lại"', async () => {
@@ -301,12 +351,12 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     expect(screen.queryByRole('button', { name: 'Lưu nháp' })).not.toBeInTheDocument();
   });
 
-  it('nhân bản sang lớp khác cấp: cảnh báo khác cấp rồi mở bài nháp mới', async () => {
+  it('nhân bản sang môn học của khối khác cấp: cảnh báo khác cấp rồi mở bài nháp mới', async () => {
     signInAs('TEACHER');
     const copy = lessonOf({ id: 8, level: 3, status: 'DRAFT' });
     const calls = api(lessonOf({ status: 'PUBLISHED', accessCode: 'BH7F3K2Q', sections: [milestone()] }), (call) => {
       if (call.path === '/teacher/lessons/5/duplicate') {
-        return envelope(201, { data: { lesson: copy, skippedHeritages: 0, levelNotice: 'Lớp 10A1 thuộc cấp 3.', message: 'Đã tạo bài học nháp ở lớp 10A1.' }, message: 'Đã tạo bài học nháp ở lớp 10A1.' });
+        return envelope(201, { data: { lesson: copy, skippedHeritages: 0, levelNotice: 'Khối 10 thuộc cấp 3.', message: 'Đã tạo bài học nháp.' }, message: 'Đã tạo bài học nháp.' });
       }
       if (call.path === '/teacher/lessons/8') return envelope(200, { data: copy });
       if (call.path === '/teacher/lessons/8/materials') return envelope(200, { data: materialsOf() });
@@ -315,21 +365,21 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     const user = userEvent.setup();
     const { router } = renderApp('/giao-vien/bai-hoc/5');
 
-    await user.click(await screen.findByRole('button', { name: 'Nhân bản sang lớp khác' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Nhân bản bài học sang lớp khác' });
-    await user.selectOptions(await within(dialog).findByLabelText('Lớp đích'), '2');
-    expect(within(dialog).getByText(/Lớp 10A1 thuộc cấp 3, khác cấp 2 của bài gốc/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Nhân bản' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nhân bản bài học' });
+    await user.selectOptions(await within(dialog).findByLabelText('Môn học của khối của bài mới'), await within(dialog).findByRole('option', { name: 'Khối 10 · Lịch sử' }));
+    expect(within(dialog).getByText(/Khối 10 thuộc cấp 3, khác cấp 2 của bài gốc/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Nhân bản' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/giao-vien/bai-hoc/8'));
-    expect(calls.find((c) => c.path === '/teacher/lessons/5/duplicate')?.body).toEqual({ targetClassId: 2, includeQuizzes: false });
+    expect(calls.find((c) => c.path === '/teacher/lessons/5/duplicate')?.body).toEqual({ gradeSubjectId: 10, includeQuizzes: false });
   });
 
   it('nhân bản kèm bài kiểm tra: ô chép kèm mặc định chọn, gửi includeQuizzes, lời nhắc bỏ câu không hợp cấp; bỏ chọn thì không chép', async () => {
     signInAs('TEACHER');
     const copy = lessonOf({ id: 8, level: 3, status: 'DRAFT' });
     const message =
-      'Đã tạo bài học nháp ở lớp 10A1. Đã chép 2 bài kiểm tra thành bản nháp; hãy đặt lại giờ mở và giờ đóng. Bỏ qua 3 câu hỏi đã ẩn hoặc không dùng được ở cấp của lớp.';
+      'Đã tạo bài học nháp. Đã chép 2 bài kiểm tra thành bản nháp; hãy đặt lại giờ mở và giờ đóng. Bỏ qua 3 câu hỏi đã ẩn hoặc không dùng được ở cấp của lớp.';
     const calls = api(lessonOf({ status: 'PUBLISHED', accessCode: 'BH7F3K2Q', quizCount: 2, sections: [milestone()] }), (call) => {
       if (call.path === '/teacher/lessons/5/duplicate') {
         return envelope(201, { data: { lesson: copy, skippedHeritages: 0, levelNotice: null, copiedQuizzes: 2, skippedQuestions: 3, message }, message });
@@ -341,12 +391,12 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     const user = userEvent.setup();
     renderApp('/giao-vien/bai-hoc/5');
 
-    await user.click(await screen.findByRole('button', { name: 'Nhân bản sang lớp khác' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Nhân bản bài học sang lớp khác' });
+    await user.click(await screen.findByRole('button', { name: 'Nhân bản' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nhân bản bài học' });
     expect(within(dialog).getByText(/Cấp 2 · Đã xuất bản · 1 di sản · 2 bài kiểm tra/)).toBeInTheDocument();
     const copyQuizzes = within(dialog).getByRole('checkbox', { name: 'Chép kèm các bài kiểm tra của bài' });
     expect(copyQuizzes).toBeChecked();
-    await user.selectOptions(await within(dialog).findByLabelText('Lớp đích'), '2');
+    await user.selectOptions(await within(dialog).findByLabelText('Môn học của khối của bài mới'), await within(dialog).findByRole('option', { name: 'Khối 10 · Lịch sử' }));
     expect(within(dialog).getByText(/Câu hỏi có dạng không dùng được ở cấp 3 sẽ không được chép/)).toBeInTheDocument();
 
     await user.click(copyQuizzes);
@@ -355,7 +405,7 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Nhân bản' }));
 
     expect(await screen.findByText(/Đã chép 2 bài kiểm tra thành bản nháp; hãy đặt lại giờ mở và giờ đóng\. Bỏ qua 3 câu hỏi/)).toBeInTheDocument();
-    expect(calls.find((c) => c.path === '/teacher/lessons/5/duplicate')?.body).toEqual({ targetClassId: 2, includeQuizzes: true });
+    expect(calls.find((c) => c.path === '/teacher/lessons/5/duplicate')?.body).toEqual({ gradeSubjectId: 10, includeQuizzes: true });
   });
 
   it('bài không có bài kiểm tra: hộp nhân bản không có ô chép kèm', async () => {
@@ -364,9 +414,9 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     const user = userEvent.setup();
     renderApp('/giao-vien/bai-hoc/5');
 
-    await user.click(await screen.findByRole('button', { name: 'Nhân bản sang lớp khác' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Nhân bản bài học sang lớp khác' });
-    await within(dialog).findByLabelText('Lớp đích');
+    await user.click(await screen.findByRole('button', { name: 'Nhân bản' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nhân bản bài học' });
+    await within(dialog).findByLabelText('Môn học của khối của bài mới');
     expect(within(dialog).queryByRole('checkbox', { name: /Chép kèm/ })).not.toBeInTheDocument();
   });
 
@@ -424,7 +474,7 @@ describe('Soạn bài học — xem như học sinh', () => {
 
     expect(await within(dialog).findByText(/Bạn đang xem bài như học sinh lớp 4A1 \(Cấp 1\)/)).toBeInTheDocument();
     expect(within(dialog).getByText(/không lưu kết quả/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/chưa có mã bài học/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/chưa giao được cho lớp/)).toBeInTheDocument();
     expect(dialog.querySelector('[data-bo-cuc="cap-1"]')).not.toBeNull();
     expect(dialog.querySelector('[data-bo-giao-dien="cap-1"]')).not.toBeNull();
     expect(within(dialog).getByRole('navigation', { name: 'Các bước của bài' })).toBeInTheDocument();
@@ -462,7 +512,7 @@ describe('Soạn bài học — xem như học sinh', () => {
     expect(dialog.querySelector('[data-bo-giao-dien="cap-3"]')).not.toBeNull();
     expect(within(dialog).getByText('Kiểm tra số 3')).toBeInTheDocument();
     expect(within(dialog).queryByRole('link', { name: 'Làm bài' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByText(/chưa có mã bài học/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/chưa giao được cho lớp/)).not.toBeInTheDocument();
     // Liên kết trong trang chỉ là mục lục của chính bài (neo #), không đi ra ngoài.
     for (const link of within(dialog).queryAllByRole('link')) expect(link.getAttribute('href')).toMatch(/^#/);
   });

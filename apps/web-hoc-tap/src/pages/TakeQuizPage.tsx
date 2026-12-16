@@ -1,5 +1,5 @@
 import { normalizeLessonCode } from '@dsvhvn/dung-chung';
-import { ApiError, type StudentAttemptResult } from '@dsvhvn/dung-chung/api';
+import { ApiError, isLessonGateError, type StudentAttemptResult } from '@dsvhvn/dung-chung/api';
 import { ButtonLink, ErrorState, InlineMessage, LoadingState } from '@dsvhvn/dung-chung/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
@@ -91,7 +91,7 @@ function AttemptLoader({ quizId, code }: { quizId: number; code: string }) {
     if (error instanceof ApiError && error.status === 409) return <ResultRedirect quizId={quizId} code={code} />;
     return (
       <Frame title="Chưa làm được bài kiểm tra">
-        <h1 className="type-h1 text-on-surface">Chưa mở được bài kiểm tra</h1>
+        <h1 className="type-h1 text-on-surface">{isLessonGateError(error) ? 'Bài học của bài kiểm tra chưa mở' : 'Chưa mở được bài kiểm tra'}</h1>
         {error instanceof ApiError && error.status < 500 && error.status !== 0 ? (
           <InlineMessage tone="warning">{error.message}</InlineMessage>
         ) : (

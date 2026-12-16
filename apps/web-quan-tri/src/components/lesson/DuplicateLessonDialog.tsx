@@ -1,22 +1,23 @@
 import { splitApiError } from '@dsvhvn/dung-chung';
-import type { ClassRoom, DuplicateLessonResult } from '@dsvhvn/dung-chung/api';
-import { Badge, Button, CheckboxField, ErrorState, Icon, InlineMessage, LoadingState, Modal, SelectField } from '@dsvhvn/dung-chung/ui';
-import { useQuery } from '@tanstack/react-query';
+import type { DuplicateLessonResult } from '@dsvhvn/dung-chung/api';
+import { Badge, Button, CheckboxField, Icon, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
 import { useState, type FormEvent } from 'react';
-import { classesApi } from '../../lib/api/classroomEndpoints';
 import { lessonsApi } from '../../lib/api/lessonEndpoints';
-import { queryKeys } from '../../lib/api/queryKeys';
+import { GradeSubjectSelect } from './GradeSubjectSelect';
+import { gradeSubjectLabel, type GradeSubjectInfo } from './gradeSubjects';
 
-// Nhân bản bài học sang lớp khác: chọn một lớp khác của chính giáo viên (khối lớp hiện kèm để tránh chọn nhầm cấp). Tạo bài Nháp
-// mới chưa có mã, chép nội dung, các phần và các di sản đang xuất bản; di sản đã ẩn bị bỏ. Lớp đích khác cấp thì vẫn chép, kèm lời nhắc
-// xem lại hoặc nhờ AI soạn lại. Chép kèm các bài kiểm tra của bài (mặc định chọn khi bài có bài kiểm tra): mỗi bài kiểm tra thành bản
-// Nháp, bỏ giờ mở và giờ đóng, bỏ câu đã ẩn và câu có dạng không dùng được ở cấp của lớp đích. Cần gói hiệu lực; không tốn lượt AI.
+// Nhân bản bài học: tạo bài Nháp mới chưa giao lớp nào cho một môn học của khối (chọn sẵn môn của khối của bài gốc; đổi sang khối khác được).
+// Chép nội dung, các phần và các di sản đang xuất bản; di sản đã ẩn bị bỏ. Khối đích khác cấp thì vẫn chép, kèm lời nhắc xem lại hoặc nhờ
+// AI soạn lại. Chép kèm các bài kiểm tra của bài (mặc định chọn khi bài có bài kiểm tra): mỗi bài kiểm tra thành bản Nháp, bỏ giờ mở và giờ
+// đóng, bỏ câu đã ẩn và câu có dạng không dùng được ở cấp của khối đích. Cần gói hiệu lực; không tốn lượt AI. Không cần nhân bản để dạy lớp
+// khác cùng khối: bài đã xuất bản giao được cho nhiều lớp.
 
 export interface DuplicateSource {
   id: number;
   title: string | null;
-  classId: number;
-  className: string | null;
+  gradeSubjectId: number;
+  grade: number;
+  subjectName: string | null;
   schoolLevel: number;
   heritageCount: number;
   /** Số bài kiểm tra của bài nguồn; có thì hiện ô "Chép kèm các bài kiểm tra của bài". */
@@ -31,35 +32,35 @@ interface DuplicateLessonDialogProps {
 }
 
 export function DuplicateLessonDialog({ source, onDone, onClose }: DuplicateLessonDialogProps) {
-  const [target, setTarget] = useState('');
+  const own = source.gradeSubjectId > 0 ? source.gradeSubjectId : null;
+  const [target, setTarget] = useState<number | null>(own);
+  const [chosen, setChosen] = useState<GradeSubjectInfo | null>(
+    own ? { id: own, grade: source.grade, schoolLevel: source.schoolLevel, subjectName: source.subjectName ?? '' } : null,
+  );
   const [includeQuizzes, setIncludeQuizzes] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const classes = useQuery({
-    queryKey: queryKeys.classList({ page: 1, pageSize: 100 }),
-    queryFn: () => classesApi.list({ page: 1, pageSize: 100 }).then((r) => r.data),
-  });
-  const others: ClassRoom[] = (classes.data?.items ?? []).filter((c) => c.id !== source.classId);
-  const chosen = others.find((c) => String(c.id) === target);
   const hasQuizzes = (source.quizCount ?? 0) > 0;
-  const differentLevel = chosen !== undefined && chosen.schoolLevel !== source.schoolLevel;
+  const differentLevel = chosen !== null && chosen.schoolLevel !== source.schoolLevel;
+  const keep = own ? { id: own, grade: source.grade, subjectName: source.subjectName } : null;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (!chosen) {
-      setFieldError('Vui lòng chọn lớp đích.');
+    if (target === null) {
+      setFieldError('Vui lòng chọn môn học của khối.');
       return;
     }
     setFieldError(null);
     setSaving(true);
     try {
-      onDone((await lessonsApi.duplicate(source.id, chosen.id, hasQuizzes && includeQuizzes)).data);
+      const body = { gradeSubjectId: target === own ? null : target, includeQuizzes: hasQuizzes && includeQuizzes };
+      onDone((await lessonsApi.duplicate(source.id, body)).data);
     } catch (err) {
-      const failure = splitApiError<'targetClassId'>(err, ['targetClassId']);
-      setFieldError(failure.fields.targetClassId ?? null);
+      const failure = splitApiError<'gradeSubjectId'>(err, ['gradeSubjectId']);
+      setFieldError(failure.fields.gradeSubjectId ?? null);
       setError(failure.form);
     } finally {
       setSaving(false);
@@ -67,7 +68,7 @@ export function DuplicateLessonDialog({ source, onDone, onClose }: DuplicateLess
   };
 
   return (
-    <Modal open title="Nhân bản bài học sang lớp khác" size="panel" busy={saving} onClose={onClose}>
+    <Modal open title="Nhân bản bài học" size="panel" busy={saving} onClose={onClose}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
         {error && <InlineMessage tone="danger">{error}</InlineMessage>}
         <div>
@@ -76,7 +77,7 @@ export function DuplicateLessonDialog({ source, onDone, onClose }: DuplicateLess
             <Icon name="book-open" size={20} className="mt-0.5 shrink-0 text-on-surface-variant" />
             <div className="min-w-0">
               <p className="type-label text-on-surface">
-                {source.title} — {source.className}
+                {source.title} — {gradeSubjectLabel(source.grade, source.subjectName)}
               </p>
               <p className="type-body-s text-on-surface-variant">
                 Cấp {source.schoolLevel} · {source.isPublished ? 'Đã xuất bản' : 'Chưa xuất bản'} · {source.heritageCount} di sản
@@ -86,33 +87,21 @@ export function DuplicateLessonDialog({ source, onDone, onClose }: DuplicateLess
           </div>
         </div>
 
-        {classes.isPending ? (
-          <LoadingState rows={1} />
-        ) : classes.isError ? (
-          <ErrorState error={classes.error} onRetry={() => void classes.refetch()} />
-        ) : others.length === 0 ? (
-          <InlineMessage tone="info">Thầy cô chưa có lớp nào khác để nhân bản bài học. Hãy tạo thêm lớp ở màn hình Lớp học.</InlineMessage>
-        ) : (
-          <SelectField
-            label="Lớp đích"
-            name="targetClassId"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            error={fieldError}
-            hint="Chỉ hiện các lớp khác của thầy cô; khối lớp hiện kèm để tránh chọn nhầm cấp."
-            options={[
-              { value: '', label: 'Chọn lớp đích' },
-              ...others.map((c) => ({
-                value: String(c.id),
-                label: `${c.name} · Khối ${c.grade} · Cấp ${c.schoolLevel}${c.schoolLevel !== source.schoolLevel ? ' (khác cấp bài gốc)' : ''}`,
-              })),
-            ]}
-          />
-        )}
+        <GradeSubjectSelect
+          label="Môn học của khối của bài mới"
+          value={target}
+          keep={keep}
+          error={fieldError}
+          hint="Chọn sẵn môn của khối của bài gốc. Muốn dạy lớp khác cùng khối thì không cần nhân bản: hãy giao bài cho lớp đó."
+          onChange={(id, info) => {
+            setTarget(id);
+            setChosen(info);
+          }}
+        />
 
         {chosen && differentLevel && (
           <InlineMessage tone="warning">
-            Lớp {chosen.name} thuộc cấp {chosen.schoolLevel}, khác cấp {source.schoolLevel} của bài gốc. Nội dung đang theo khung của cấp bài gốc;
+            Khối {chosen.grade} thuộc cấp {chosen.schoolLevel}, khác cấp {source.schoolLevel} của bài gốc. Nội dung đang theo khung của cấp bài gốc;
             bạn nên xem lại hoặc nhờ AI soạn lại cho đúng cấp.
             {hasQuizzes && includeQuizzes && ` Câu hỏi có dạng không dùng được ở cấp ${chosen.schoolLevel} sẽ không được chép.`}
           </InlineMessage>
@@ -133,7 +122,7 @@ export function DuplicateLessonDialog({ source, onDone, onClose }: DuplicateLess
         )}
 
         <p className="type-body-s text-on-surface-variant">
-          Bài học mới ở trạng thái Nháp, chưa có mã bài học. Di sản đã ẩn không được chép.{' '}
+          Bài học mới ở trạng thái Nháp, chưa giao lớp nào. Di sản đã ẩn không được chép.{' '}
           {hasQuizzes && includeQuizzes ? 'Câu hỏi đã bị ẩn cũng không được chép. ' : hasQuizzes ? 'Không chép bài kiểm tra. ' : ''}
           Không chép lượt làm bài của học sinh.
         </p>
@@ -142,7 +131,7 @@ export function DuplicateLessonDialog({ source, onDone, onClose }: DuplicateLess
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Hủy
           </Button>
-          <Button type="submit" loading={saving} disabled={others.length === 0}>
+          <Button type="submit" loading={saving}>
             <Icon name="copy" size={16} />
             Nhân bản
           </Button>

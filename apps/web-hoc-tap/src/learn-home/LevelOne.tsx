@@ -1,4 +1,5 @@
-import { cn, daysLearnedText, LEVEL_ONE_FIXED_PHRASES, levelOneGreetingSpeech, levelOneResume, levelOneStations, nextLevelOneLesson, type LevelOneStation } from '@dsvhvn/dung-chung';
+import { cn, daysLearnedText, LEVEL_ONE_FIXED_PHRASES, levelOneGreetingSpeech, levelOneResume, levelOneStations, lockedLessonText, nextLevelOneLesson, notOpenYetText, type LevelOneStation } from '@dsvhvn/dung-chung';
+import type { StudentClassLesson } from '@dsvhvn/dung-chung/api';
 import { studentCodeOf, type StudentClassDetail, type StudentHome, type StudentProfile } from '@dsvhvn/dung-chung/api';
 import { Illustration, LevelOneButtonLink, LevelOneSpeak, usePrefetchSpeech } from '@dsvhvn/dung-chung/lesson';
 import { ErrorState, Icon, LoadingState, type IconName } from '@dsvhvn/dung-chung/ui';
@@ -11,7 +12,8 @@ import { useStudentHome } from './useStudentHome';
 
 // Trang học của em — bản cấp 1 (một bố cục cho cả khối 1-5). Đầu trang: linh vật, lời chào, lời cổ vũ của máy chủ có nút nghe, hai ô số
 // (sao và ngày đã học). Thẻ "Bài thầy cô giao": bài nên học bây giờ, hoặc lượt chơi đang dở để chơi tiếp, hoặc lời khen khi đã học hết.
-// Con đường: các bài thầy cô đã xuất bản cho lớp hiện thẳng theo thứ tự học (không phải gõ mã, không khóa bài nào), cuối đường là album
+// Con đường: các bài thầy cô đã giao cho lớp hiện thẳng theo thứ tự kế hoạch dạy học (không phải gõ mã); bài cần học xong bài trước hoặc chưa tới giờ mở
+// là trạm khóa, có lời nhắc và không bấm vào được. Cuối đường là album
 // di sản. Nhập mã chỉ còn là lối phụ. Màn hình rộng thì lối nhập mã và Lớp của em sang cột phụ. Không emoji, màu lấy từ bộ giao diện cấp 1.
 
 /** Tên gọi của em: chữ cuối của họ tên ("Nguyễn Minh An" → "An"). */
@@ -150,6 +152,24 @@ function TodayCard({ home, teacherName }: { home: StudentHome; teacherName: stri
     );
   }
 
+  const waiting = home.classLessons?.find((l) => !l.completed) ?? null;
+  if (waiting) {
+    // Các bài còn lại đều đang khóa hoặc chưa tới giờ mở: báo em chờ, không chúc mừng học hết.
+    return (
+      <section aria-labelledby="the-hom-nay" className="flex items-center gap-4 rounded-[24px] border-2 border-dashed border-border bg-surface p-5">
+        <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant">
+          <Icon name="lock" size={36} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="the-hom-nay" className="text-[20px] leading-snug font-bold text-on-surface">
+            {waiting.title ?? 'Bài học'}
+          </h2>
+          <p className="mt-1 text-[18px] leading-snug text-on-surface-variant">{closedNote(waiting)}</p>
+        </div>
+      </section>
+    );
+  }
+
   if ((home.classLessons?.length ?? 0) > 0) {
     return (
       <section aria-labelledby="the-hom-nay" className="flex flex-col items-center gap-4 rounded-[24px] border-2 border-secondary-container bg-surface-container-low p-5 text-center">
@@ -193,8 +213,14 @@ const DOT = 84;
 /** Vị trí ngang (%) của trạm thứ `index`: lần lượt bên trái, bên phải; trạm album ở giữa. */
 const xOf = (index: number, album: boolean) => (album ? 50 : index % 2 === 0 ? 30 : 70);
 
+/** Lời nhắc của bài chưa vào được: cần học xong bài trước, hoặc chưa tới giờ mở. */
+function closedNote(lesson: StudentClassLesson): string {
+  return lesson.locked ? lockedLessonText(lesson.previousLessonTitle) : notOpenYetText(null);
+}
+
 function stationLabel(station: LevelOneStation): string {
   const title = station.lesson.title ?? 'Bài học';
+  if (station.state === 'locked') return `${title}, chưa mở. ${closedNote(station.lesson)}`;
   if (station.state === 'done') return `${title}, đã học xong${station.lesson.stars !== null ? `, ${station.lesson.stars} sao` : ''}`;
   if (station.state === 'current') return `${title}, học tiếp bài này`;
   return title;
@@ -204,9 +230,10 @@ const STATION_DOT: Record<LevelOneStation['state'], string> = {
   done: 'size-20 bg-primary-container text-on-primary-container shadow-[0_5px_0_var(--dsv-color-border)]',
   current: 'size-[88px] bg-primary text-on-primary ring-[7px] ring-primary/25 shadow-[0_5px_0_var(--dsv-color-primary-active)]',
   open: 'size-20 border-[3px] border-primary/30 bg-surface text-primary shadow-[0_5px_0_var(--dsv-color-border)]',
+  locked: 'size-20 border-[3px] border-dashed border-border bg-surface-container-low text-on-surface-variant',
 };
 
-const STATION_ICON: Record<LevelOneStation['state'], IconName> = { done: 'check', current: 'play', open: 'book-open' };
+const STATION_ICON: Record<LevelOneStation['state'], IconName> = { done: 'check', current: 'play', open: 'book-open', locked: 'lock' };
 
 function LessonPath({ home }: { home: StudentHome }) {
   const stations = levelOneStations(home);
@@ -254,6 +281,20 @@ function LessonPath({ home }: { home: StudentHome }) {
             className="absolute flex w-[46%] max-w-[190px] -translate-x-1/2 justify-center"
             style={{ left: `${xOf(index, false)}%`, top: TOP + index * ROW - (station.state === 'current' ? 2 : 0) }}
           >
+            {station.state === 'locked' ? (
+              <div className="relative flex flex-col items-center gap-2 rounded-[20px] text-center" data-tram="khoa">
+                <span className="sr-only">{stationLabel(station)}</span>
+                <span aria-hidden="true" className={cn('flex items-center justify-center rounded-full', STATION_DOT.locked)}>
+                  <Icon name="lock" size={32} />
+                </span>
+                <span aria-hidden="true" className="line-clamp-2 rounded-[8px] bg-background px-1.5 text-[18px] leading-tight font-medium text-on-surface-variant">
+                  {station.lesson.title ?? 'Bài học'}
+                </span>
+                <span aria-hidden="true" className="line-clamp-3 rounded-[8px] bg-background px-1.5 text-[15px] leading-snug text-on-surface-variant">
+                  {closedNote(station.lesson)}
+                </span>
+              </div>
+            ) : (
             <Link
               ref={station.state === 'current' ? currentRef : undefined}
               to={lessonPath(station.lesson.accessCode)}
@@ -291,6 +332,7 @@ function LessonPath({ home }: { home: StudentHome }) {
                 </span>
               )}
             </Link>
+            )}
           </li>
         ))}
         <li className="absolute flex w-[80%] max-w-[260px] -translate-x-1/2 justify-center" style={{ left: '50%', top: TOP + (count - 1) * ROW }}>

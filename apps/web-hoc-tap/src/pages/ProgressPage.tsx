@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { pathOf } from '../access/screens';
 import { classFacts, useClassroom, whoAmI } from '../learn-home/classroom';
+import { PlanLessons } from '../learn-home/PlanLessons';
 import { useStudentHome } from '../learn-home/useStudentHome';
 import { useAuth } from '../lib/auth/context';
 import { historyQueryFn, historyQueryKey, progressQueryFn, progressQueryKey, resultPath } from '../quiz/quizData';
@@ -15,7 +16,7 @@ import { Bar } from '../quiz/Meters';
 
 // Tiến độ của em. Cấp 1 là "Sao của em": tổng số sao, số ngày đã học, sao từng bài, huy hiệu, danh sách bài đã học, không điểm hay phần trăm,
 // một bộ màu cấp 1, không emoji. Cấp 2 và 3 có
-// bốn tab: Lịch sử bài làm, Tiến độ (số bài đã làm, bài học hoàn thành, điểm trung bình, biểu đồ điểm theo thời gian), Thành thạo theo di sản
+// bốn tab: Lịch sử bài làm, Tiến độ (số bài đã làm, bài học hoàn thành, điểm trung bình, biểu đồ điểm theo thời gian, bài học theo kế hoạch có bài khóa), Thành thạo theo di sản
 // và Huy hiệu. Số liệu do máy chủ tính; ở đây chỉ trình bày.
 
 const PAGE_SIZE = 10;
@@ -333,7 +334,12 @@ function LevelTwoThreeProgress({ progress, rows, level }: { progress: StudentPro
           {tab === 'lich-su' && (
             <HistoryTab rows={rows} page={page} level={level} onPage={(next) => setParams({ tab: 'lich-su', trang: String(next) }, { replace: true })} />
           )}
-          {tab === 'tien-do' && (rows.length === 0 && progress.quizzesPublished === 0 ? <EmptyHistory level={level} /> : <OverviewTab progress={progress} rows={rows} />)}
+          {tab === 'tien-do' && (
+            <div className="flex flex-col gap-(--dsv-block-gap)">
+              {rows.length === 0 && progress.quizzesPublished === 0 ? <EmptyHistory level={level} /> : <OverviewTab progress={progress} rows={rows} />}
+              <PlanLessons lessons={progress.planLessons} level={level} id="tien-do-theo-ke-hoach" />
+            </div>
+          )}
           {tab === 'thanh-thao' && <MasteryTab progress={progress} />}
           {tab === 'huy-hieu' && <BadgesTab progress={progress} />}
         </TabPanel>

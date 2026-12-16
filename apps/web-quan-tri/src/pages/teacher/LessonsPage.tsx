@@ -24,20 +24,24 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PATHS } from '../../access/screens';
+import { AssignLessonDialog, type AssignTarget } from '../../components/lesson/AssignLessonDialog';
 import { CreateLessonDialog } from '../../components/lesson/CreateLessonDialog';
 import { DuplicateLessonDialog } from '../../components/lesson/DuplicateLessonDialog';
+import { GradeSubjectSelect } from '../../components/lesson/GradeSubjectSelect';
+import { gradeSubjectLabel } from '../../components/lesson/gradeSubjects';
 import { CodeDisplay, LessonStatusBadge, PlanNotice, SampleStatusBadge } from '../../components/lesson/LessonBits';
 import { LessonCodeDialog, type CodeTarget } from '../../components/lesson/LessonCodeDialog';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
 import { classesApi } from '../../lib/api/classroomEndpoints';
 import { lessonsApi } from '../../lib/api/lessonEndpoints';
+import { assignmentsApi } from '../../lib/api/teachingPlanEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { PAGE_SIZE, slugMap, useListParams } from '../../lib/listParams';
 
-// Bài học của tôi — giáo viên. Mọi bài học của thầy cô ở các lớp: tiêu đề và di sản, lớp, trạng thái, mã bài học (chỉ bài đã
-// xuất bản), số bài kiểm tra, ngày sửa. Lọc theo lớp, trạng thái, loại di sản và từ khóa; bộ lọc nằm trên URL. Thao tác trên
-// dòng: bàn phím = Mã bài học (chỉ bài đã xuất bản), sao chép = Nhân bản sang lớp khác (chép kèm bài kiểm tra được), bút = Soạn, hộp = Lưu
-// trữ (hỏi xác nhận), thùng rác = Xóa bài nháp chưa có bài kiểm tra. Cột và bộ lọc Độ khó: độ khó của bài tính từ các câu trong các bài
+// Bài học của tôi — giáo viên. Mọi bài học của thầy cô: tiêu đề và di sản, môn học của khối, các lớp đã giao kèm mã bài học của từng lớp,
+// trạng thái, số bài kiểm tra, ngày sửa. Lọc theo môn học của khối, lớp đã giao, trạng thái, loại di sản và từ khóa; bộ lọc nằm trên URL.
+// Thao tác trên dòng: người = Giao cho lớp (chỉ bài đã xuất bản; mở hộp quản lý các lớp đã giao), bàn phím = Mã bài học khi bài giao đúng một
+// lớp, sao chép = Nhân bản (chép kèm bài kiểm tra được), bút = Soạn, hộp = Lưu trữ (hỏi xác nhận), thùng rác = Xóa bài nháp chưa có bài kiểm tra. Cột và bộ lọc Độ khó: độ khó của bài tính từ các câu trong các bài
 // kiểm tra của bài (không nhập tay); bài chưa có bài kiểm tra ghi "Chưa có bài kiểm tra" và không khớp mức nào. Trường hết gói thì nút
 // "Tạo bài học" và "Nhân bản" bị khóa. Bài đã đề xuất vào thư viện bài mẫu có thêm nhãn nhỏ trạng thái thư viện dưới trạng thái bài.
 
@@ -71,6 +75,33 @@ function heritageSummary(row: LessonRow): string {
   return names.length === 1 ? names[0]! : `${names[0]} +${names.length - 1} di sản`;
 }
 
+/** Lớp đã giao của một bài; máy chủ cũ không có `assignments` thì lấy lớp duy nhất ở `classId`. */
+function assignedOf(row: LessonRow) {
+  if (row.assignments) return row.assignments;
+  return row.classId ? [{ id: 0, classId: row.classId, className: row.className, accessCode: row.accessCode }] : [];
+}
+
+/** Bài giao đúng một lớp đã có mã: mở được hộp Mã bài học ngay trên dòng. */
+function singleCode(row: LessonRow) {
+  const list = assignedOf(row);
+  return list.length === 1 && list[0]!.accessCode ? list[0]! : null;
+}
+
+function AssignedClasses({ row }: { row: LessonRow }) {
+  const list = assignedOf(row);
+  if (list.length === 0) return <span className="type-body-s text-on-surface-variant">Chưa giao lớp nào</span>;
+  return (
+    <ul className="flex flex-col gap-1" aria-label="Các lớp đã giao bài">
+      {list.map((a) => (
+        <li key={a.classId} className="flex items-center gap-2 whitespace-nowrap type-body-s">
+          <span className="text-on-surface">Lớp {a.className}</span>
+          {a.accessCode ? <CodeDisplay code={a.accessCode} className="type-mono-label text-on-surface-variant" /> : <Blank />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function summaryOf(total: number, rows: LessonRow[], classCount: number) {
   const count = (status: ContentStatus) => rows.filter((r) => r.status === status).length;
   const parts = [`${total} bài học${classCount > 0 ? ` ở ${classCount} lớp` : ''}`];
@@ -86,11 +117,21 @@ export default function LessonsPage() {
   const queryClient = useQueryClient();
   const { params, update, page } = useListParams();
   const classParam = params.get('lop') ?? '';
+  const subjectParam = params.get('mon') ?? '';
   const status = STATUS_SLUG.fromSlug(params.get('trang-thai'));
   const heritageType = TYPE_SLUG.fromSlug(params.get('loai'));
   const difficulty = DIFFICULTY_SLUG.fromSlug(params.get('do-kho'));
   const keyword = params.get('tu-khoa') ?? '';
-  const filter = { classId: classParam ? Number(classParam) : ('' as const), status, heritageType, difficulty, keyword, page, pageSize: PAGE_SIZE };
+  const filter = {
+    classId: classParam ? Number(classParam) : ('' as const),
+    gradeSubjectId: subjectParam ? Number(subjectParam) : ('' as const),
+    status,
+    heritageType,
+    difficulty,
+    keyword,
+    page,
+    pageSize: PAGE_SIZE,
+  };
 
   const list = useQuery({
     queryKey: queryKeys.lessonList(filter),
@@ -106,6 +147,7 @@ export default function LessonsPage() {
 
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState<CodeTarget | null>(null);
+  const [assigning, setAssigning] = useState<AssignTarget | null>(null);
   const [copying, setCopying] = useState<LessonRow | null>(null);
   const [archiving, setArchiving] = useState<LessonRow | null>(null);
   const [deleting, setDeleting] = useState<LessonRow | null>(null);
@@ -128,7 +170,7 @@ export default function LessonsPage() {
   };
 
   const rows = list.data?.items ?? [];
-  const filtered = Boolean(classParam || status || heritageType || difficulty || keyword);
+  const filtered = Boolean(classParam || subjectParam || status || heritageType || difficulty || keyword);
   const classOptions = [
     { value: '', label: 'Tất cả lớp' },
     ...(classes.data?.items ?? []).map((c) => ({ value: String(c.id), label: `Lớp ${c.name}` })),
@@ -139,7 +181,7 @@ export default function LessonsPage() {
       <PlanNotice quota={quota.data} />
       <PageHeader
         title="Bài học"
-        description={list.data ? summaryOf(list.data.totalItems, rows, new Set(rows.map((r) => r.classId)).size) : undefined}
+        description={list.data ? summaryOf(list.data.totalItems, rows, new Set(rows.flatMap((r) => (r.assignments ?? []).map((a) => a.classId))).size) : undefined}
         actions={
           <Button onClick={() => setCreating(true)} disabled={planLocked} aria-label="Tạo bài học">
             <Icon name={planLocked ? 'lock' : 'plus'} size={16} />
@@ -149,8 +191,15 @@ export default function LessonsPage() {
       />
 
       <div className="flex flex-col gap-3 dsvmd:flex-row dsvmd:items-end">
+        <GradeSubjectSelect
+          name="mon"
+          value={subjectParam ? Number(subjectParam) : null}
+          placeholder="Tất cả môn học"
+          onChange={(id) => update({ mon: id === null ? '' : String(id) })}
+          containerClassName="dsvmd:w-64"
+        />
         <SelectField
-          label="Lớp"
+          label="Lớp đã giao"
           value={classParam}
           options={classOptions}
           onChange={(e) => update({ lop: e.target.value })}
@@ -190,14 +239,14 @@ export default function LessonsPage() {
             icon="search"
             title={MESSAGES.noResults}
             action={
-              <Button variant="secondary" onClick={() => update({ lop: null, 'trang-thai': null, loai: null, 'do-kho': null, 'tu-khoa': null })}>
+              <Button variant="secondary" onClick={() => update({ lop: null, mon: null, 'trang-thai': null, loai: null, 'do-kho': null, 'tu-khoa': null })}>
                 Bỏ bộ lọc
               </Button>
             }
           />
         ) : (
           <EmptyState icon="book-open" title="Thầy cô chưa có bài học nào.">
-            Bấm "Tạo bài học", chọn một lớp và các di sản; AI soạn bản nháp đúng cấp của lớp để thầy cô sửa và xuất bản.
+            Bấm "Tạo bài học", chọn môn học của khối và các di sản; AI soạn bản nháp đúng cấp của khối để thầy cô sửa, xuất bản rồi giao cho lớp.
           </EmptyState>
         )
       ) : (
@@ -206,9 +255,9 @@ export default function LessonsPage() {
             <thead>
               <tr>
                 <Th>Bài học và di sản</Th>
-                <Th>Lớp</Th>
+                <Th>Môn học của khối</Th>
+                <Th>Lớp đã giao và mã bài học</Th>
                 <Th>Trạng thái</Th>
-                <Th>Mã bài học</Th>
                 <Th>Bài kiểm tra</Th>
                 <Th>Độ khó</Th>
                 <Th>Ngày sửa</Th>
@@ -226,14 +275,16 @@ export default function LessonsPage() {
                       </TextLink>
                       <p className="type-body-s text-on-surface-variant">{heritageSummary(row)}</p>
                     </Td>
-                    <Td className="whitespace-nowrap">{row.className}</Td>
+                    <Td className="whitespace-nowrap">{gradeSubjectLabel(row.grade, row.subjectName)}</Td>
+                    <Td>
+                      <AssignedClasses row={row} />
+                    </Td>
                     <Td>
                       <span className="flex flex-col items-start gap-1">
                         <LessonStatusBadge status={row.status} />
                         <SampleStatusBadge sample={row.sample} />
                       </span>
                     </Td>
-                    <Td>{row.accessCode ? <CodeDisplay code={row.accessCode} className="type-mono-label" /> : <Blank />}</Td>
                     <Td className="type-mono-label">{row.quizCount}</Td>
                     <Td className="whitespace-nowrap">
                       {row.difficulty ? row.difficultyLabel : <Badge>{row.difficultyLabel || 'Chưa có bài kiểm tra'}</Badge>}
@@ -241,19 +292,30 @@ export default function LessonsPage() {
                     <Td className="type-mono-label whitespace-nowrap">{formatDate(row.updatedAt ?? row.createdAt)}</Td>
                     <Td>
                       <div className="flex justify-end gap-1">
-                        {row.status === 'PUBLISHED' && row.accessCode && (
+                        {row.status === 'PUBLISHED' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Giao "${title}" cho lớp`}
+                            onClick={() => setAssigning({ id: row.id, title: row.title, grade: row.grade, subjectName: row.subjectName, status: row.status })}
+                          >
+                            <Icon name="users" size={18} />
+                          </Button>
+                        )}
+                        {row.status === 'PUBLISHED' && singleCode(row) && (
                           <Button
                             variant="ghost"
                             size="icon"
                             aria-label={`Mã bài học "${title}"`}
-                            onClick={() =>
+                            onClick={() => {
+                              const only = singleCode(row)!;
                               setCode({
                                 title: row.title,
-                                className: row.className,
-                                accessCode: row.accessCode!,
-                                notify: row.status === 'PUBLISHED' ? (message) => lessonsApi.notifyClass(row.id, message) : undefined,
-                              })
-                            }
+                                className: only.className,
+                                accessCode: only.accessCode!,
+                                notify: only.id > 0 ? (message) => assignmentsApi.notify(only.id, message) : (message) => lessonsApi.notifyClass(row.id, message),
+                              });
+                            }}
                           >
                             <Icon name="keyboard" size={18} />
                           </Button>
@@ -262,7 +324,7 @@ export default function LessonsPage() {
                           variant="ghost"
                           size="icon"
                           disabled={planLocked}
-                          aria-label={`Nhân bản "${title}" sang lớp khác`}
+                          aria-label={`Nhân bản "${title}"`}
                           onClick={() => setCopying(row)}
                         >
                           <Icon name={planLocked ? 'lock' : 'copy'} size={18} />
@@ -298,8 +360,8 @@ export default function LessonsPage() {
         </div>
       )}
       <p className="type-body-s text-on-surface-variant">
-        Thao tác trên dòng: bàn phím — Mã bài học (chỉ bài đã xuất bản); sao chép — Nhân bản sang lớp khác; bút — Soạn; hộp — Lưu trữ (hỏi xác
-        nhận); thùng rác — Xóa bài chưa có bài kiểm tra. Độ khó suy từ câu hỏi trong các bài kiểm tra của bài, không nhập tay.
+        Thao tác trên dòng: người — Giao cho lớp (bài đã xuất bản); bàn phím — Mã bài học khi bài giao đúng một lớp; sao chép — Nhân bản; bút — Soạn;
+        hộp — Lưu trữ (hỏi xác nhận); thùng rác — Xóa bài chưa có bài kiểm tra. Độ khó suy từ câu hỏi trong các bài kiểm tra của bài, không nhập tay.
       </p>
 
       {creating && (
@@ -314,13 +376,15 @@ export default function LessonsPage() {
         />
       )}
       {code && <LessonCodeDialog target={code} onClose={() => setCode(null)} />}
+      {assigning && <AssignLessonDialog lesson={assigning} onClose={() => setAssigning(null)} />}
       {copying && (
         <DuplicateLessonDialog
           source={{
             id: copying.id,
             title: copying.title,
-            classId: copying.classId,
-            className: copying.className,
+            gradeSubjectId: copying.gradeSubjectId ?? 0,
+            grade: copying.grade,
+            subjectName: copying.subjectName ?? null,
             schoolLevel: copying.schoolLevel,
             heritageCount: copying.heritages.length,
             quizCount: copying.quizCount,
@@ -343,7 +407,7 @@ export default function LessonsPage() {
         onConfirm={() => archiving && void run(() => lessonsApi.archive(archiving.id), MESSAGES.success('Lưu trữ bài học'), () => setArchiving(null))}
         onClose={() => setArchiving(null)}
       >
-        Bạn có chắc muốn lưu trữ bài học này? Học sinh lớp {archiving?.className} không mở được bài học bằng mã nữa; kết quả các bài đã làm vẫn được giữ.
+        Bạn có chắc muốn lưu trữ bài học này? Học sinh các lớp đã được giao bài không mở được bài học bằng mã nữa; kết quả các bài đã làm vẫn được giữ.
       </ConfirmDialog>
       <ConfirmDialog
         open={deleting !== null}

@@ -51,13 +51,20 @@ export const queryKeys = {
   /** Bài như học sinh của lớp thấy (giáo viên xem trước); không giữ lại khi đóng. */
   lessonPreview: (id: number) => ['teacher', 'lessons', 'preview', id] as const,
   aiQuota: ['teacher', 'lessons', 'ai-quota'] as const,
+  /** Các lớp đã được giao một bài (mỗi lớp một mã); nằm trong nhóm bài học nên làm mới cùng danh sách bài. */
+  lessonAssignments: (id: number) => ['teacher', 'lessons', 'assignments', id] as const,
+
+  /** Kế hoạch dạy học: danh sách theo năm học và kế hoạch của một môn của khối (làm mới cả nhóm sau khi giao bài, đổi thứ tự, bỏ bài). */
+  teachingPlans: ['teacher', 'teaching-plans'] as const,
+  teachingPlanList: (schoolYearId: number) => ['teacher', 'teaching-plans', 'list', schoolYearId] as const,
+  teachingPlan: (schoolYearId: number, gradeSubjectId: number) => ['teacher', 'teaching-plans', 'find', schoolYearId, gradeSubjectId] as const,
   /** Di sản đã xuất bản để chọn cho bài học. */
   publishedHeritages: (filter: unknown) => ['teacher', 'published-heritages', filter] as const,
   discoveryFilters: ['teacher', 'discovery-filters'] as const,
 
-  /** Chủ đề chương trình cho giáo viên: danh sách theo khối và di sản của một chủ đề. */
+  /** Chủ đề chương trình cho giáo viên: danh sách theo môn học của khối và di sản của một chủ đề. */
   teacherTopics: ['teacher', 'curriculum-topics'] as const,
-  teacherTopicList: (grade: number) => ['teacher', 'curriculum-topics', 'list', grade] as const,
+  teacherTopicList: (gradeSubjectId: number) => ['teacher', 'curriculum-topics', 'list', gradeSubjectId] as const,
   teacherTopicHeritages: (topicId: number) => ['teacher', 'curriculum-topics', 'heritages', topicId] as const,
 
   /** Thư viện bài mẫu của giáo viên: danh sách và xem trước một bài mẫu. */
@@ -101,10 +108,11 @@ export const queryKeys = {
 
   /** Thống kê của giáo viên: kết quả bài kiểm tra, tiến độ và thành thạo của lớp, hồ sơ học sinh, gợi ý ôn tập (làm mới cả nhóm khi cần). */
   statistics: ['teacher', 'statistics'] as const,
-  quizOverview: (quizId: number) => ['teacher', 'statistics', 'quiz', quizId, 'overview'] as const,
+  quizOverview: (quizId: number, classId: number | null = null) => ['teacher', 'statistics', 'quiz', quizId, 'overview', classId ?? 'all'] as const,
   quizQuestionStats: (quizId: number) => ['teacher', 'statistics', 'quiz', quizId, 'questions'] as const,
-  quizStudentRows: (quizId: number) => ['teacher', 'statistics', 'quiz', quizId, 'students'] as const,
-  quizSuggestions: (quizId: number, range: string) => ['teacher', 'statistics', 'quiz', quizId, 'suggestions', range] as const,
+  quizStudentRows: (quizId: number, classId: number | null = null) => ['teacher', 'statistics', 'quiz', quizId, 'students', classId ?? 'all'] as const,
+  quizSuggestions: (quizId: number, range: string, classId: number | null = null) =>
+    ['teacher', 'statistics', 'quiz', quizId, 'suggestions', range, classId ?? 'all'] as const,
   attemptDetail: (attemptId: number) => ['teacher', 'statistics', 'attempt', attemptId] as const,
   classProgress: (classId: number) => ['teacher', 'statistics', 'class', classId, 'progress'] as const,
   classMastery: (classId: number, filter: ClassMasteryFilter) => ['teacher', 'statistics', 'class', classId, 'mastery', filter] as const,

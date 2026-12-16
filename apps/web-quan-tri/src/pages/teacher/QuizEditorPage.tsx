@@ -43,6 +43,7 @@ import { QuizQuestionList } from '../../components/quiz/QuizQuestionList';
 import { QuizStatusBadge, SubmissionProgress, SwitchRow } from '../../components/quiz/QuizBits';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { quizzesApi } from '../../lib/api/quizEndpoints';
+import { quizClassNames } from '../../components/quiz/quizClasses';
 import { NotFoundPage } from '../errors/ErrorPages';
 
 // Soạn và phát hành bài kiểm tra — giáo viên. Thông tin chung (tên, bài học và lớp chỉ đọc, mô tả, độ khó, thời gian làm theo cấp của
@@ -91,7 +92,7 @@ function quizCodeTarget(quiz: QuizDetail): CodeTarget {
   const canNotify = quiz.status === 'PUBLISHED' && quiz.openState !== 'ENDED';
   return {
     title: quiz.name,
-    className: quiz.className,
+    className: quizClassNames(quiz),
     accessCode: quiz.accessCode ?? '',
     kind: 'quiz',
     notify: canNotify ? (message) => quizzesApi.notifyClass(quiz.id, message) : undefined,
@@ -294,7 +295,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
           <span className="flex flex-wrap items-center gap-3">
             <QuizStatusBadge status={quiz.status} openState={quiz.openState} openStateLabel={quiz.openStateLabel} />
             <span>
-              Bài học: {quiz.lessonTitle} · Lớp {quiz.className} · Cấp {level}
+              Bài học: {quiz.lessonTitle} · {quizClassNames(quiz) ? `Lớp ${quizClassNames(quiz)}` : 'Bài học chưa giao lớp nào'} · Cấp {level}
               {editedBy ? ` · ${editedBy}` : ''}
             </span>
           </span>
@@ -401,7 +402,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
           <TextField
             label="Bài học"
             name="lesson"
-            value={`${quiz.lessonTitle ?? ''} · Lớp ${quiz.className} · Cấp ${level}`}
+            value={`${quiz.lessonTitle ?? ''} · ${quizClassNames(quiz) ? `Lớp ${quizClassNames(quiz)}` : 'chưa giao lớp nào'} · Cấp ${level}`}
             disabled
             readOnly
             hint="Không đổi sau khi tạo; lớp làm bài là lớp của bài học."
@@ -532,7 +533,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
         onConfirm={() => void close()}
         onClose={() => setConfirmingClose(false)}
       >
-        Sau khi đóng, học sinh lớp {quiz.className} không vào làm được nữa và bài kiểm tra không mở lại được. Lượt đang làm dở được tự nộp theo
+        Sau khi đóng, học sinh {quizClassNames(quiz) ? `lớp ${quizClassNames(quiz)}` : 'các lớp đã giao'} không vào làm được nữa và bài kiểm tra không mở lại được. Lượt đang làm dở được tự nộp theo
         các câu đã lưu. Hiện {quiz.submittedCount}/{quiz.studentCount} em đã nộp.
       </ConfirmDialog>
     </AreaPage>

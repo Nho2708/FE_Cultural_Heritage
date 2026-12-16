@@ -6,6 +6,6 @@ export function sampleNoticeOf(result: DuplicateLessonResult): string[] {
   if (result.skippedHeritages > 0) notice.push(`Đã bỏ ${result.skippedHeritages} di sản đang ẩn của bài mẫu.`);
   if (result.levelNotice) notice.push(result.levelNotice);
   if (result.copiedQuizzes > 0) notice.push(`Đã chép ${result.copiedQuizzes} bài kiểm tra thành bản nháp.`);
-  if (result.skippedQuestions > 0) notice.push(`Đã bỏ ${result.skippedQuestions} câu hỏi không dùng được cho lớp này.`);
+  if (result.skippedQuestions > 0) notice.push(`Đã bỏ ${result.skippedQuestions} câu hỏi không dùng được ở cấp của khối này.`);
   return notice;
 }

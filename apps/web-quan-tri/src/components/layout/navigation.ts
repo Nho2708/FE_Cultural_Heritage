@@ -67,9 +67,13 @@ export function flattenNav(groups: readonly NavGroup[]): NavItem[] {
 /** Menu tài khoản: Hồ sơ. Lối vào khu làm việc lấy từ `workArea` của vai trò. */
 const ACCOUNT: readonly NavSpec[] = [{ screen: 'profile', label: 'Hồ sơ', icon: 'user' }];
 
-/** Thanh bên /giao-vien. Môn học và bài học: Bài học · Thư viện bài mẫu. Lớp học, học và thi: Lớp học · Ngân hàng câu hỏi · Bài kiểm tra. */
+/**
+ * Thanh bên /giao-vien. Môn học và bài học: Bài học · Kế hoạch dạy học · Thư viện bài mẫu. Lớp học, học và thi: Lớp học · Ngân hàng câu hỏi ·
+ * Bài kiểm tra.
+ */
 const TEACHER: readonly NavSpec[] = [
   { screen: 'lessons', label: 'Bài học', icon: 'book-open', module: 'teaching' },
+  { screen: 'teachingPlan', label: 'Kế hoạch dạy học', icon: 'list', module: 'teaching' },
   { screen: 'lessonLibrary', label: 'Thư viện bài mẫu', icon: 'cards', module: 'teaching' },
   { screen: 'classes', label: 'Lớp học', icon: 'users', module: 'classes' },
   { screen: 'questionBank', label: 'Ngân hàng câu hỏi', icon: 'shield-check', module: 'classes' },

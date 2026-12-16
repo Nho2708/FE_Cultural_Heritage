@@ -284,6 +284,27 @@ export interface StudentProgress {
   totalStars: number | null;
   mastery: StudentMastery[];
   badges: StudentEarnedBadge[];
+  /** Bài thầy cô đã giao cho lớp em theo thứ tự kế hoạch dạy học; máy chủ cũ không trả. */
+  planLessons?: StudentPlanLesson[];
+}
+
+/**
+ * Một bài học thầy cô đã giao cho lớp em, xếp theo thứ tự kế hoạch dạy học của môn. `locked` bật khi bài yêu cầu học xong bài liền trước
+ * (`previousLessonTitle`) mà em chưa xong; `notOpenYet` bật khi chưa tới giờ mở (`openAt`). `accessCode` chỉ có khi em đã mở bài
+ * (cấp 2, 3 vẫn mở bài lần đầu bằng mã thầy cô đưa) hoặc em học cấp 1.
+ */
+export interface StudentPlanLesson {
+  lessonId: number;
+  title: string | null;
+  accessCode: string | null;
+  sortOrder: number;
+  requiresPrevious: boolean;
+  completed: boolean;
+  locked: boolean;
+  previousLessonTitle: string | null;
+  openAt: string | null;
+  dueAt: string | null;
+  notOpenYet: boolean;
 }
 
 export interface StudentInProgress {
@@ -321,7 +342,8 @@ export interface StudentLessonRef {
 }
 
 /**
- * Cấp 1: một bài học thầy cô đã xuất bản cho lớp em, hiện thẳng trên con đường (em không phải gõ mã). Xếp theo thứ tự thầy cô tạo bài.
+ * Cấp 1: một bài học thầy cô đã giao cho lớp em, hiện thẳng trên con đường (em không phải gõ mã). Xếp theo thứ tự kế hoạch dạy học.
+ * `locked`, `previousLessonTitle`, `notOpenYet` vắng khi máy chủ cũ (coi như bài mở).
  */
 export interface StudentClassLesson {
   lessonId: number;
@@ -338,6 +360,11 @@ export interface StudentClassLesson {
   stars: number | null;
   /** Em đã tới bước Nhận thẻ của bài, hoặc đã làm hết các bài chơi đã phát hành của bài. */
   completed: boolean;
+  /** Em cần học xong bài `previousLessonTitle` trước mới mở được bài này. */
+  locked?: boolean;
+  previousLessonTitle?: string | null;
+  /** Chưa tới giờ thầy cô hẹn mở bài. */
+  notOpenYet?: boolean;
 }
 
 export interface StudentRecentBadge {
@@ -371,6 +398,8 @@ export interface StudentHome {
   /** Cấp 1: số thẻ em đã có trong album và tổng số thẻ của lớp. Cấp khác null. */
   albumCollected: number | null;
   albumTotal: number | null;
+  /** Bài thầy cô đã giao cho lớp em theo thứ tự kế hoạch dạy học; máy chủ cũ không trả. */
+  planLessons?: StudentPlanLesson[];
 }
 
 export function createAttemptsApi(client: ApiClient) {
@@ -388,6 +417,7 @@ export function createAttemptsApi(client: ApiClient) {
               openQuizzes: res.data.openQuizzes ?? [],
               myLessons: res.data.myLessons ?? [],
               recentBadges: res.data.recentBadges ?? [],
+              planLessons: res.data.planLessons ?? [],
             }
           : res.data,
       };

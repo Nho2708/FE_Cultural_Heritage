@@ -21,8 +21,10 @@ interface CreateQuizDialogProps {
 
 function lessonNote(lesson: LessonRow): string {
   const status = lesson.status ? LESSON_STATUS_LABEL[lesson.status] : '';
-  if (lesson.status === 'PUBLISHED') return `Lớp ${lesson.className} · ${status}${lesson.accessCode ? ` · mã ${lesson.accessCode}` : ''}`;
-  return `Lớp ${lesson.className} · ${status} — phát hành được sau khi xuất bản bài học`;
+  const classes = (lesson.assignments ?? []).map((a) => a.className).filter(Boolean);
+  const where = `Khối ${lesson.grade}${lesson.subjectName ? ` · ${lesson.subjectName}` : ''}`;
+  if (lesson.status === 'PUBLISHED') return `${where} · ${status} · ${classes.length > 0 ? `giao cho lớp ${classes.join(', ')}` : 'chưa giao lớp nào'}`;
+  return `${where} · ${status} — phát hành được sau khi xuất bản bài học`;
 }
 
 export function CreateQuizDialog({ fixedLessonId, onCreated, onClose }: CreateQuizDialogProps) {

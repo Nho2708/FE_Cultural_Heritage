@@ -160,7 +160,7 @@ export default function AiQuestionsPage() {
             <TextLink to={pathOf('lessons')}>Bài học</TextLink> / <TextLink to={PATHS.lesson(lessonId)}>{lesson.data.title ?? 'Bài học'}</TextLink>
           </>
         }
-        description={`Lớp ${lesson.data.className} · ${lesson.data.schoolLevelName}. AI chỉ sinh các dạng câu dùng được ở cấp này; câu sinh ra chờ thầy cô duyệt trước khi dùng.`}
+        description={`Khối ${lesson.data.grade}${lesson.data.subjectName ? ` · ${lesson.data.subjectName}` : ''} · ${lesson.data.schoolLevelName}. AI chỉ sinh các dạng câu dùng được ở cấp này; câu sinh ra chờ thầy cô duyệt trước khi dùng.`}
       />
 
       <div className="grid gap-6 dsvmd:grid-cols-[2fr_1fr]">

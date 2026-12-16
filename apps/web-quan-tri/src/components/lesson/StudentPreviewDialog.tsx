@@ -43,10 +43,10 @@ export function StudentPreviewDialog({ lessonId, open, onClose }: Props) {
       <div className="flex flex-col gap-4">
         {lesson && (
           <InlineMessage tone="info">
-            Bạn đang xem bài như học sinh lớp {lesson.className} ({lesson.schoolLevelName}). Đây chỉ là bản xem trước: không lưu kết quả,
+            Bạn đang xem bài như học sinh {lesson.className ? `lớp ${lesson.className}` : 'của khối'} ({lesson.schoolLevelName}). Đây chỉ là bản xem trước: không lưu kết quả,
             không tính lượt làm bài.
             {lesson.quizzes.length > 0 ? ' Bài kiểm tra chỉ hiện để xem; học sinh làm bài ở web học tập.' : ''}
-            {preview.data?.status === 'DRAFT' ? ' Bài chưa xuất bản nên chưa có mã bài học.' : ''}
+            {preview.data?.status === 'DRAFT' ? ' Bài chưa xuất bản nên chưa giao được cho lớp.' : ''}
           </InlineMessage>
         )}
         {preview.isPending && open && <LoadingState rows={4} />}
