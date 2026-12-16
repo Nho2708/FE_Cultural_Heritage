@@ -1,6 +1,7 @@
 import type {
   QuestionDetail,
   QuestionDifficulty,
+  QuestionModel3D,
   QuestionReviewStatus,
   QuestionType,
   QuestionTypeInfo,
@@ -118,6 +119,9 @@ export interface QuestionDraft {
   levelMin: number;
   levelMax: number;
   imageUrl: string;
+  audioUrl: string;
+  videoUrl: string;
+  model3d: QuestionModel3D | null;
   passage: string;
   passageSource: string;
   answerIsTrue: boolean;
@@ -177,6 +181,9 @@ export function emptyDraft(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft 
     levelMin: levels.min,
     levelMax: levels.max,
     imageUrl: '',
+    audioUrl: '',
+    videoUrl: '',
+    model3d: null,
     passage: '',
     passageSource: '',
     answerIsTrue: true,
@@ -230,6 +237,9 @@ export function draftFromDetail(detail: QuestionDetail): QuestionDraft {
     levelMin: detail.levelMin,
     levelMax: detail.levelMax,
     imageUrl: str(detail.imageUrl),
+    audioUrl: str(detail.audioUrl),
+    videoUrl: str(detail.videoUrl),
+    model3d: detail.model3d ?? null,
     passage: str(detail.passage),
     passageSource: str(detail.passageSource),
     answerIsTrue: detail.answerIsTrue ?? true,

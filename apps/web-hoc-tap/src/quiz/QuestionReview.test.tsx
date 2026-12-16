@@ -37,4 +37,24 @@ describe('nhãn của câu trong phần xem lại', () => {
     expect(screen.queryByText('Bỏ trống')).not.toBeInTheDocument();
     expect(screen.queryByText('Sai')).not.toBeInTheDocument();
   });
+
+  it('hiển thị tư liệu đa phương tiện (ảnh, âm thanh, video, 3D) khi câu hỏi có đính kèm', () => {
+    const mediaQuestion = questionOf({
+      imageUrl: 'https://cdn.example.com/hue.jpg',
+      audioUrl: 'https://cdn.example.com/hue.mp3',
+      videoUrl: 'https://cdn.example.com/hue.mp4',
+      model3d: {
+        title: 'Ngọ Môn',
+        fileUrl: 'https://cdn.example.com/ngo-mon.glb',
+        posterUrl: null,
+        credit: 'Trung tâm BTDT Cố đô Huế',
+      },
+    });
+    render(<QuestionReview review={reviewOf(mediaQuestion, { selectedIndex: 0 })} index={0} total={1} level={2} />);
+
+    expect(screen.getByTestId('question-media-block')).toBeInTheDocument();
+    expect(document.querySelector('audio')).toHaveAttribute('src', 'https://cdn.example.com/hue.mp3');
+    expect(document.querySelector('video')).toHaveAttribute('src', 'https://cdn.example.com/hue.mp4');
+    expect(screen.getByText('Mô hình 3D: Ngọ Môn')).toBeInTheDocument();
+  });
 });

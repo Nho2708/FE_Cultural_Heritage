@@ -13,6 +13,7 @@ export * from './LevelTwoLesson';
 export * from './ReadAloud';
 export * from './readAloudPrefetch';
 export * from './LessonView';
+export * from './QuestionMediaBlock';
 export * from './lessonData';
 export * from './lessonLinks';
 export * from './LessonLinksProvider';

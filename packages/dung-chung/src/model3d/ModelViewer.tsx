@@ -37,6 +37,10 @@ export interface ModelViewerProps {
   className?: string;
   /** Lớp của khối ngoài cùng (khung xem cùng dòng gợi ý và nút đặt lại); trang nhúng dùng để khung xem lấp phần chiều cao còn lại thay vì đoán trước chiều cao của chữ. */
   rootClassName?: string;
+  /** 'auto' (mặc định): nạp trình xem ngay; 'interaction': chỉ hiện ảnh xem trước nhẹ, bấm nút mới nạp `@google/model-viewer` và tải tệp .glb. */
+  reveal?: 'auto' | 'interaction';
+  /** Nhãn nút kích hoạt khi `reveal="interaction"`. */
+  activateLabel?: string;
 }
 
 /** Các thành phần của `<model-viewer>` mà trình xem dùng. */
@@ -75,7 +79,21 @@ export function ModelViewer(props: ModelViewerProps) {
   return <Viewer key={props.src} {...props} />;
 }
 
-function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress, className, rootClassName }: ModelViewerProps) {
+function Viewer({
+  src,
+  poster,
+  labels,
+  fallback,
+  onFailure,
+  onLoaded,
+  onProgress,
+  className,
+  rootClassName,
+  reveal = 'auto',
+  activateLabel = 'Mở & xoay mô hình 3D',
+}: ModelViewerProps) {
+  const [activated, setActivated] = useState(false);
+  const isActivated = reveal !== 'interaction' || activated;
   const [defined, setDefined] = useState(false);
   const [unsupported] = useState(() => !supportsWebGL());
   const [loadFailed, setLoadFailed] = useState(false);
@@ -97,11 +115,13 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
   }, []);
 
   // Nạp thành phần `<model-viewer>`; thiết bị không có WebGL thì không nạp (thư viện nặng, vô ích).
+  // Khi `reveal="interaction"`, hoãn nạp thư viện và tệp .glb tới khi người học bấm mở.
   useEffect(() => {
     if (unsupported) {
       callbacks.current.onFailure?.('unsupported');
       return;
     }
+    if (!isActivated) return;
     let cancelled = false;
     loadModelViewerElement().then(
       () => {
@@ -114,7 +134,7 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
     return () => {
       cancelled = true;
     };
-  }, [unsupported, fail]);
+  }, [unsupported, isActivated, fail]);
 
   // Nghe tiến trình, tải xong và lỗi của phần tử. Phần tử có thể đã tải xong trước khi kịp nghe (tệp có sẵn trong bộ nhớ đệm).
   useEffect(() => {
@@ -159,6 +179,32 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
   };
 
   if (failure) return <>{fallback}</>;
+
+  if (!isActivated) {
+    return (
+      <div className={cn('flex flex-col gap-2', rootClassName)}>
+        <div className={cn('relative overflow-hidden rounded-md bg-surface-container-high', className ?? 'h-64')}>
+          {poster ? (
+            <img src={poster} alt={labels.viewerAria} className="h-full w-full object-cover" loading="lazy" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-surface-container-high">
+              <Icon name="box" size={40} className="text-on-surface-variant" />
+            </div>
+          )}
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface/90 px-4 py-2.5 backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 type-label text-on-surface">
+              <Icon name="box" size={16} className="text-primary" />
+              Mô hình 3D tương tác (tải khi mở)
+            </span>
+            <Button type="button" size="sm" onClick={() => setActivated(true)}>
+              <Icon name="box" size={16} />
+              {activateLabel}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const percent = Math.round(progress * 100);
   const autoRotate = !prefersReducedMotion();

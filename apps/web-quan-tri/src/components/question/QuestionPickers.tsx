@@ -1,4 +1,5 @@
-import { HERITAGE_TYPE_LABEL } from '@dsvhvn/dung-chung';
+import { HERITAGE_TYPE_LABEL, type QuestionDraft } from '@dsvhvn/dung-chung';
+import type { QuestionModel3D } from '@dsvhvn/dung-chung/api';
 import { Button, EmptyState, ErrorState, Field, Icon, LoadingState, Modal, TextField } from '@dsvhvn/dung-chung/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -187,5 +188,264 @@ export function ImageField({ label, value, heritageId, heritageName, error, hint
         </div>
       )}
     </Field>
+  );
+}
+
+export interface HeritageMultimediaBundle {
+  images: LibraryImage[];
+  audios: LibraryImage[];
+  videos: LibraryImage[];
+  model3d: QuestionModel3D | null;
+}
+
+/** Tải ảnh, âm thanh, video và mô hình 3D đang hiển thị của di sản đã chọn. */
+function useHeritageMultimedia(heritageId: number | null, heritageName: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.heritageMultimedia(heritageId ?? 0),
+    enabled: enabled && heritageId !== null,
+    queryFn: async ({ signal }): Promise<HeritageMultimediaBundle> => {
+      const found = await publishedHeritagesApi.search(
+        { keyword: heritageName.trim().length >= 2 ? heritageName.trim() : undefined },
+        { page: 1, pageSize: 100 },
+        { signal },
+      );
+      const card = found.items.find((c) => c.id === heritageId);
+      if (!card) return { images: [], audios: [], videos: [], model3d: null };
+      const [detail, timeline, model] = await Promise.all([
+        publishedHeritagesApi.detail(card.slug, { signal }),
+        publishedHeritagesApi.timeline(card.slug, { signal }),
+        publishedHeritagesApi.model(card.slug, { signal }).catch(() => null),
+      ]);
+      const all = [...detail.media, ...timeline.phases.flatMap((p) => p.events.flatMap((e) => e.media))];
+      const seen = new Set<string>();
+      const images: LibraryImage[] = [];
+      const audios: LibraryImage[] = [];
+      const videos: LibraryImage[] = [];
+      for (const m of all) {
+        if (!m.url || seen.has(m.url)) continue;
+        seen.add(m.url);
+        const item: LibraryImage = { url: m.url, caption: m.caption, credit: m.credit ?? m.author ?? m.source };
+        if (m.mediaType === 'IMAGE') images.push(item);
+        else if (m.mediaType === 'AUDIO') audios.push(item);
+        else if (m.mediaType === 'VIDEO') videos.push(item);
+      }
+      const model3d: QuestionModel3D | null = model?.fileUrl
+        ? {
+            title: detail.name,
+            fileUrl: model.fileUrl,
+            posterUrl: images[0]?.url ?? null,
+            credit: model.credit ?? null,
+          }
+        : null;
+      return { images, audios, videos, model3d };
+    },
+  });
+}
+
+interface QuestionMultimediaFieldsProps {
+  draft: QuestionDraft;
+  disabled?: boolean;
+  onChange: (next: QuestionDraft) => void;
+}
+
+/** Gắn tư liệu đa phương tiện (Ảnh, Âm thanh, Video, Mô hình 3D từ di sản) cho mọi dạng câu hỏi để xem trước như học sinh. */
+export function QuestionMultimediaFields({ draft, disabled, onChange }: QuestionMultimediaFieldsProps) {
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const media = useHeritageMultimedia(draft.heritageId, draft.heritageName, libraryOpen);
+  const showQuestionImage = draft.questionType !== 'TRUE_FALSE';
+  const hasPreviewOnlyMedia = Boolean(
+    (showQuestionImage && draft.imageUrl.trim()) || draft.audioUrl.trim() || draft.videoUrl.trim() || draft.model3d,
+  );
+
+  return (
+    <section aria-label="Tư liệu đa phương tiện của câu hỏi" className="flex flex-col gap-3 rounded-md border border-border bg-surface-container-low p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="type-label text-on-surface">Tư liệu đa phương tiện câu hỏi</h3>
+          <p className="type-body-s text-on-surface-variant">
+            Đính kèm ảnh minh họa, âm thanh dân ca/thuyết minh, video hoặc mô hình 3D của di sản cho câu hỏi.
+          </p>
+        </div>
+        {!disabled && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={draft.heritageId === null}
+            onClick={() => setLibraryOpen(true)}
+          >
+            <Icon name="box" size={16} />
+            Chọn từ di sản
+          </Button>
+        )}
+      </div>
+
+      {showQuestionImage && (
+        <ImageField
+          label="Ảnh minh họa câu hỏi"
+          value={draft.imageUrl}
+          heritageId={draft.heritageId}
+          heritageName={draft.heritageName}
+          disabled={disabled}
+          onChange={(imageUrl) => onChange({ ...draft, imageUrl })}
+        />
+      )}
+
+      <div className="grid gap-3 dsvsm:grid-cols-2">
+        <TextField
+          label="Đường dẫn âm thanh (MP3/WAV)"
+          value={draft.audioUrl}
+          placeholder="https://... hoặc chọn từ di sản"
+          disabled={disabled}
+          onChange={(e) => onChange({ ...draft, audioUrl: e.target.value })}
+        />
+        <TextField
+          label="Đường dẫn video tư liệu (MP4)"
+          value={draft.videoUrl}
+          placeholder="https://... hoặc chọn từ di sản"
+          disabled={disabled}
+          onChange={(e) => onChange({ ...draft, videoUrl: e.target.value })}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Icon name="box" size={16} className="shrink-0 text-primary" />
+          <span className="truncate type-body-s text-on-surface">
+            {draft.model3d
+              ? `Đang gắn 3D: ${draft.model3d.title ?? draft.heritageName ?? 'Mô hình di sản'}`
+              : 'Chưa gắn mô hình 3D cho câu hỏi'}
+          </span>
+        </div>
+        {!disabled && draft.model3d && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...draft, model3d: null })}>
+            <Icon name="x" size={16} />
+            Gỡ 3D
+          </Button>
+        )}
+      </div>
+
+      {hasPreviewOnlyMedia && (
+        <p className="type-body-s text-on-surface-variant">
+          Chế độ xem trước trực tiếp: khung bên phải hiển thị đầy đủ hình ảnh, âm thanh, video và mô hình 3D theo bố cục học sinh.
+        </p>
+      )}
+
+      {libraryOpen && (
+        <Modal open title="Chọn tư liệu đa phương tiện từ di sản" size="panel" onClose={() => setLibraryOpen(false)}>
+          {media.isPending ? (
+            <LoadingState rows={3} />
+          ) : media.isError ? (
+            <ErrorState error={media.error} onRetry={() => void media.refetch()} />
+          ) : (
+            <div className="flex flex-col gap-5">
+              <section className="flex flex-col gap-2">
+                <h4 className="type-label text-on-surface">Mô hình 3D của di sản</h4>
+                {media.data.model3d ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-container-low p-3">
+                    <div>
+                      <p className="type-body-m text-on-surface">{media.data.model3d.title ?? draft.heritageName}</p>
+                      {media.data.model3d.credit && <p className="type-body-s text-on-surface-variant">{media.data.model3d.credit}</p>}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        onChange({ ...draft, model3d: media.data.model3d });
+                        setLibraryOpen(false);
+                      }}
+                    >
+                      <Icon name="box" size={16} />
+                      Gắn mô hình 3D này
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="type-body-s text-on-surface-variant">Di sản này hiện chưa có mô hình 3D đang xuất bản.</p>
+                )}
+              </section>
+
+              <section className="flex flex-col gap-2">
+                <h4 className="type-label text-on-surface">Âm thanh ({media.data.audios.length})</h4>
+                {media.data.audios.length === 0 ? (
+                  <p className="type-body-s text-on-surface-variant">Chưa có tệp âm thanh trong thư viện di sản.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {media.data.audios.map((item) => (
+                      <li key={item.url} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2.5">
+                        <span className="min-w-0 flex-1 truncate type-body-s text-on-surface">{item.caption || item.url}</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            onChange({ ...draft, audioUrl: item.url });
+                            setLibraryOpen(false);
+                          }}
+                        >
+                          Chọn âm thanh
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="flex flex-col gap-2">
+                <h4 className="type-label text-on-surface">Video ({media.data.videos.length})</h4>
+                {media.data.videos.length === 0 ? (
+                  <p className="type-body-s text-on-surface-variant">Chưa có tệp video trong thư viện di sản.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {media.data.videos.map((item) => (
+                      <li key={item.url} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2.5">
+                        <span className="min-w-0 flex-1 truncate type-body-s text-on-surface">{item.caption || item.url}</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            onChange({ ...draft, videoUrl: item.url });
+                            setLibraryOpen(false);
+                          }}
+                        >
+                          Chọn video
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {showQuestionImage && (
+                <section className="flex flex-col gap-2">
+                  <h4 className="type-label text-on-surface">Ảnh di sản ({media.data.images.length})</h4>
+                  {media.data.images.length === 0 ? (
+                    <p className="type-body-s text-on-surface-variant">Chưa có ảnh trong thư viện di sản.</p>
+                  ) : (
+                    <ul className="grid grid-cols-2 gap-3 dsvsm:grid-cols-3">
+                      {media.data.images.map((image) => (
+                        <li key={image.url}>
+                          <button
+                            type="button"
+                            className="block w-full overflow-hidden rounded-md border border-border text-left hover:border-primary"
+                            onClick={() => {
+                              onChange({ ...draft, imageUrl: image.url });
+                              setLibraryOpen(false);
+                            }}
+                          >
+                            <img src={fileUrl(image.url) ?? image.url} alt="" loading="lazy" className="h-20 w-full object-cover" />
+                            <span className="block truncate p-2 type-body-s text-on-surface-variant">{image.caption || 'Chọn ảnh này'}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+        </Modal>
+      )}
+    </section>
   );
 }
