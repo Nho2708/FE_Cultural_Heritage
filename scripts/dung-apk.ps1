@@ -61,7 +61,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$KhoGitHub = 'Nho2708/FE_Cultural_Heritage-'
+$KhoGitHub = 'Nho2708/FE_Cultural_Heritage'
 $ThuMucApp = Join-Path (Split-Path -Parent $PSScriptRoot) 'apps\app-mobile'
 
 function Ghi([string]$noiDung) { Write-Host "[dung-apk] $noiDung" }
