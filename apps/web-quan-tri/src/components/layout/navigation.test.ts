@@ -10,7 +10,7 @@ describe('thanh bên gom theo mô-đun', () => {
   it('quản trị hệ thống: mục chung đứng đầu, rồi Di sản; Môn học và bài học; Lớp học, học và thi; Trường và gói dịch vụ', () => {
     expect(shape(adminNav('ADMIN'))).toEqual([
       [null, ['Tổng quan', 'Nhật ký']],
-      ['Di sản', ['Di sản', 'Bản dịch', 'Khách tham quan']],
+      ['Di sản', ['Di sản', 'Dựng mô hình 3D', 'Bản dịch', 'Khách tham quan']],
       ['Môn học và bài học', ['Khối và môn học', 'Chủ đề chương trình', 'Thư viện bài mẫu']],
       ['Lớp học, học và thi', ['Câu hỏi']],
       ['Trường và gói dịch vụ', ['Trường', 'Gói dịch vụ']],

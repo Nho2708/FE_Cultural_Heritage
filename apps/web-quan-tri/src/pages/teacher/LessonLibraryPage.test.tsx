@@ -87,6 +87,19 @@ describe('Thư viện bài mẫu của giáo viên', () => {
     expect(router.state.location.search).toContain('tu-khoa=');
   });
 
+  it('lọc theo môn học của khối gửi gradeSubjectId', async () => {
+    signInAs('TEACHER');
+    const calls = api([libraryItemOf(1)]);
+    const user = userEvent.setup();
+    const { router } = renderApp('/giao-vien/thu-vien-bai-mau');
+
+    await screen.findByRole('listitem', { name: 'Bài mẫu số 1' });
+    await screen.findByRole('option', { name: 'Khối 10 · Lịch sử' });
+    await user.selectOptions(screen.getByLabelText('Môn học'), '10');
+    await waitFor(() => expect(lastList(calls)).toMatch(/gradeSubjectId=10/));
+    expect(router.state.location.search).toContain('mon=10');
+  });
+
   it('lọc không có kết quả: báo và có nút Bỏ bộ lọc; thư viện trống chưa lọc: giải thích cách có bài mẫu', async () => {
     signInAs('TEACHER');
     api([]);

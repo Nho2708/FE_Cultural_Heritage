@@ -1,4 +1,4 @@
-// Bảng màn hình và ma trận phân quyền của web quản trị (54 màn hình: xác thực và tài khoản, khu giáo viên, khu quản
+// Bảng màn hình và ma trận phân quyền của web quản trị (56 màn hình: xác thực và tài khoản, khu giáo viên, khu quản
 // trị trường, khu quản trị hệ thống; 12 hộp thoại không có URL). Đây là nguồn duy nhất cho route guard, thanh bên và
 // menu tài khoản. Tên màn hình bằng lời, khóa đặt theo nghĩa. Học sinh không dùng web quản trị (web học tập riêng).
 // Ẩn menu ở giao diện chỉ để tiện dùng; backend tự kiểm vai trò ở mọi endpoint.
@@ -135,6 +135,14 @@ export const SCREENS = [
     aliases: ['/quan-tri/di-san/moi'],
   },
   { key: 'timelineForm', name: 'Biểu mẫu giai đoạn và sự kiện', area: 'admin', actors: ADMIN, path: null },
+  { key: 'reconstructions', name: 'Dựng mô hình 3D', area: 'admin', actors: ADMIN, path: '/quan-tri/dung-mo-hinh-3d' },
+  {
+    key: 'reconstructionDetail',
+    name: 'Hồ sơ dựng mô hình 3D',
+    area: 'admin',
+    actors: ADMIN,
+    path: '/quan-tri/dung-mo-hinh-3d/:hoSo',
+  },
   { key: 'gradeSubjects', name: 'Khối và môn học', area: 'admin', actors: ADMIN, path: '/quan-tri/khoi-va-mon-hoc' },
   { key: 'curriculumTopics', name: 'Chủ đề chương trình', area: 'admin', actors: ADMIN, path: '/quan-tri/chu-de-chuong-trinh' },
   {
@@ -221,6 +229,12 @@ export const PATHS = {
   heritage: (id: number) => `/quan-tri/di-san/${id}`,
   /** Quản lý di sản của một chủ đề chương trình (tìm thêm, bỏ, lưu). */
   curriculumTopicHeritages: (id: number) => `/quan-tri/chu-de-chuong-trinh/${id}/di-san`,
+  /** Tab Mô hình 3D của một di sản. */
+  heritageModels: (id: number) => `/quan-tri/di-san/${id}?tab=mo-hinh-3d`,
+  /** Tab Dòng thời gian của một di sản. */
+  heritageTimeline: (id: number) => `/quan-tri/di-san/${id}?tab=dong-thoi-gian`,
+  /** Chi tiết một hồ sơ dựng mô hình 3D. */
+  reconstruction: (id: number) => `/quan-tri/dung-mo-hinh-3d/${id}`,
   /** Tab Bản dịch và tóm tắt của một di sản. */
   heritageTranslations: (id: number) => `/quan-tri/di-san/${id}?tab=ban-dich`,
 } as const;

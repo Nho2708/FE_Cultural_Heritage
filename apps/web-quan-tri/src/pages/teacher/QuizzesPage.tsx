@@ -23,6 +23,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PATHS } from '../../access/screens';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
+import { GradeSubjectSelect } from '../../components/lesson/GradeSubjectSelect';
 import { PlanNotice } from '../../components/lesson/LessonBits';
 import { CreateQuizDialog } from '../../components/quiz/CreateQuizDialog';
 import { QuizStatusBadge, SubmissionProgress } from '../../components/quiz/QuizBits';
@@ -98,9 +99,11 @@ export default function QuizzesPage() {
   const status = STATUS_SLUG.fromSlug(params.get('trang-thai'));
   const lessonParam = params.get('bai-hoc') ?? '';
   const classParam = params.get('lop') ?? '';
+  const subjectParam = params.get('mon') ?? '';
   const keyword = params.get('tu-khoa') ?? '';
   const filter = {
     status,
+    gradeSubjectId: subjectParam ? Number(subjectParam) : ('' as const),
     lessonId: lessonParam ? Number(lessonParam) : ('' as const),
     classId: classParam ? Number(classParam) : ('' as const),
     keyword,
@@ -131,7 +134,7 @@ export default function QuizzesPage() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.quizzes });
   const rows = list.data?.items ?? [];
-  const filtered = Boolean(status || lessonParam || classParam || keyword);
+  const filtered = Boolean(status || lessonParam || classParam || subjectParam || keyword);
 
   const run = async (action: () => Promise<{ message: string | null }>, fallback: string, done: () => void) => {
     setBusy(true);
@@ -188,6 +191,13 @@ export default function QuizzesPage() {
           onChange={(e) => update({ 'trang-thai': e.target.value })}
           containerClassName="dsvmd:w-52"
         />
+        <GradeSubjectSelect
+          name="mon"
+          value={subjectParam ? Number(subjectParam) : null}
+          placeholder="Tất cả môn học"
+          onChange={(id) => update({ mon: id === null ? '' : String(id) })}
+          containerClassName="dsvmd:w-64"
+        />
         <SelectField
           label="Bài học"
           value={lessonParam}
@@ -218,7 +228,7 @@ export default function QuizzesPage() {
             icon="search"
             title={MESSAGES.noResults}
             action={
-              <Button variant="secondary" onClick={() => update({ 'trang-thai': null, 'bai-hoc': null, lop: null, 'tu-khoa': null })}>
+              <Button variant="secondary" onClick={() => update({ 'trang-thai': null, 'bai-hoc': null, lop: null, mon: null, 'tu-khoa': null })}>
                 Bỏ bộ lọc
               </Button>
             }

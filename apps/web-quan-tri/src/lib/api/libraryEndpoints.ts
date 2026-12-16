@@ -19,6 +19,7 @@ import { apiRequest } from './client';
 const libraryQuery = (filter: LessonLibraryFilter) => ({
   level: filter.level === '' ? undefined : filter.level,
   grade: filter.grade === '' ? undefined : filter.grade,
+  gradeSubjectId: filter.gradeSubjectId === '' ? undefined : filter.gradeSubjectId,
   heritageId: filter.heritageId === '' ? undefined : filter.heritageId,
   topicId: filter.topicId === '' ? undefined : filter.topicId,
   keyword: filter.keyword || undefined,

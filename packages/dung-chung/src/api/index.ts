@@ -17,6 +17,7 @@ export type * from './gradeSubjects';
 export type * from './schoolYears';
 export type * from './notifications';
 export type * from './models';
+export type * from './reconstructions';
 export type * from './questions';
 export type * from './translations';
 export { QUESTION_ENDPOINTS, createQuestionsApi } from './questions';

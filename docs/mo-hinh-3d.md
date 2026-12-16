@@ -56,3 +56,35 @@ Nhật ký thao tác có thêm hành động "Thêm, thay, gỡ, ẩn hoặc hi�
 
 - Test đơn vị: `model3d.test.ts` (kiểm tệp, đầu tệp glTF, đường dẫn trong kho, giấy phép, ghi công, biểu mẫu), `model3d/ModelViewer.test.tsx` (thuộc tính, tiến trình, tải xong, đặt lại góc nhìn, quay về phương án thay thế), `HeritageModelTab.test.tsx` (tab, biểu mẫu, hiện, ẩn, thay tệp, sửa, gỡ, cột và bộ lọc), `HeritageModel3D.test.tsx` (nút, hộp thoại, bộ ảnh, mạng di động, năm ngôn ngữ, xem trước), `modelData.test.ts`.
 - Trình duyệt thật với API thật: [`apps/web-hoc-tap/scripts/smoke-mo-hinh-3d.mjs`](../apps/web-hoc-tap/scripts/smoke-mo-hinh-3d.mjs) (`npm run smoke:mo-hinh-3d -w @dsvhvn/web-hoc-tap`), trình xem chạy WebGL thật bằng SwiftShader; kết quả ở [kiem-thu-trinh-duyet.md](kiem-thu-trinh-duyet.md).
+
+## 5. Thẩm định sự kiện và hồ sơ dựng mô hình 3D (web quản trị)
+
+Chỉ quản trị hệ thống; quản trị ghi hộ chuyên gia thẩm định (không có vai trò mới). Quy tắc chốt ở backend (`docs/mo-hinh-3d.md` mục 8 của backend); giao diện kiểm trước theo cùng quy tắc và luôn hiện câu từ chối của máy chủ.
+
+**Tab Dòng thời gian của Biên tập di sản.** Mỗi sự kiện có nhãn thẩm định mới nhất ("Đã xác nhận", "Không xác nhận", "Cần thêm nguồn", "Chưa thẩm định") đọc từ
+`GET /admin/heritages/{id}/event-verifications`, biểu tượng hộp kèm số hồ sơ dựng 3D đang dùng sự kiện, và nút **Thẩm định**. Hộp thẩm định (`components/reconstruction/VerificationDialog.tsx`):
+người thẩm định, kết quả, ngày (bỏ trống là hôm nay, không quá hôm nay), nguồn đối chiếu chọn trong nguồn tham chiếu của chính di sản (ít nhất một khi xác nhận, tối đa 20), ghi chú (bắt buộc khi không xác nhận
+hoặc cần thêm nguồn); bên dưới là lịch sử thẩm định chỉ đọc, mới nhất trước. Xóa sự kiện hoặc giai đoạn chứa sự kiện đang là căn cứ của hồ sơ: máy chủ trả 422, câu hiện ở thông báo.
+
+**Dựng mô hình 3D** (`/quan-tri/dung-mo-hinh-3d`, nhóm "Di sản" của thanh bên). Bảng hồ sơ: tên và thời điểm dựng, di sản, cách dựng, giai đoạn, tiến độ "đã xong/tổng bước", căn cứ "n sự kiện · m tư liệu",
+dấu **Cần xem lại n sự kiện** khi `attentionCount` > 0. Lọc di sản (ô tìm + ô chọn), giai đoạn, từ khóa. **Lập hồ sơ**: di sản, tên, thời điểm dựng, cách dựng (chụp ảnh quanh công trình, dựng tay từ bản đồ và bản vẽ,
+dựng từ khuôn mẫu kiến trúc), khuôn mẫu (chỉ cách thứ ba, lấy từ `GET /admin/reconstructions/templates`), ghi chú; lập xong chuyển sang chi tiết.
+
+**Chi tiết hồ sơ** (`/quan-tri/dung-mo-hinh-3d/:hoSo`), ba khối theo sơ đồ quy trình, khối của giai đoạn hiện tại viền màu chính:
+
+| Giai đoạn | Nội dung |
+|---|---|
+| 1. Thu thập và thẩm định | Sự kiện căn cứ kèm nhãn thẩm định, dấu "Cần xem lại", nút **Thẩm định** (cùng hộp như tab Dòng thời gian), gỡ (khi đang thu thập hoặc dựng); **Gắn sự kiện** (chỉ khi đang thu thập) chọn trong các sự kiện chưa gắn của di sản. Tư liệu: loại (bản đồ, bản vẽ, ảnh, văn bản), tên, nguồn, giấy phép, mở tệp, xem nguồn; **Thêm tư liệu** bằng đường dẫn (bắt buộc, http/https) hoặc tải tệp lên (ảnh 5 MB, PDF 10 MB, kiểm trước khi gửi, có tiến độ). **Bắt đầu dựng** chỉ bấm được khi `readiness.startModeling` rỗng; không thì liệt kê điều kiện còn thiếu |
+| 2. Dựng mô hình | Bước dựng: đổi trạng thái (Chưa làm, Đang làm, Đã xong) ngay trong dòng khi đang dựng; sửa tên, ghi chú ("phỏng dựng"), ảnh kết quả; thêm, xóa bước. Kết quả: ảnh và dựng tay chọn một mô hình 3D **bản nháp** của di sản (bỏ mô hình đang hiển thị và mô hình của hồ sơ khác) rồi **Gắn làm kết quả**, gỡ kết quả, liên kết sang tab Mô hình 3D để tải mô hình lên; khuôn mẫu chọn khuôn mẫu và sửa tham số dạng cặp tên - giá trị (giá trị số, true/false giữ kiểu), gửi một đối tượng JSON. **Gửi duyệt** theo `readiness.submitForReview` |
+| 3. Duyệt, xuất bản và dùng lại | Khi chờ duyệt: **Xuất bản** (theo `readiness.publish`; máy chủ có thể từ chối, vd di sản đã có mô hình đang hiển thị), **Trả lại giai đoạn dựng** (bắt buộc lý do). Đã xuất bản: thời điểm xuất bản; liên kết tab Mô hình 3D của di sản |
+
+Đầu trang: giai đoạn, dấu cần xem lại, di sản, cách dựng, thời điểm dựng, người lập; **Sửa thông tin** (trừ khi đã hủy), **Hủy hồ sơ** (lý do tùy chọn; không mở lại được), **Xóa hồ sơ** (khi chưa xuất bản).
+Lý do trả lại hoặc hủy gần nhất (`statusNote`) hiện thành dòng thông báo. Mỗi thao tác nhận lại chi tiết hồ sơ mới nhất từ máy chủ.
+
+**Tab Mô hình 3D**: mô hình có `reconstructionId` ghi "Dựng từ hồ sơ <tên hồ sơ>" kèm liên kết sang chi tiết hồ sơ. Bấm **Hiện** với mô hình của hồ sơ chưa xuất bản thì máy chủ từ chối (422), câu hiện ở thông báo.
+
+Tệp: dùng chung `api/reconstructions.ts` (kiểu), `reconstructions.ts` (nhãn, kiểm biểu mẫu thẩm định và tư liệu, tham số khuôn mẫu); web quản trị `lib/api/reconstructionEndpoints.ts`,
+`components/reconstruction/*`, `pages/admin/ReconstructionsPage.tsx`, `ReconstructionDetailPage.tsx`. Test: `reconstructions.test.ts`, `components/reconstruction/EventVerification.test.tsx`,
+`ReconstructionsPage.test.tsx`, `ReconstructionDetailPage.test.tsx`, hai ca mới trong `HeritageModelTab.test.tsx`.
+
+Chưa làm: trang công khai, web học tập và app chưa ghi "dựng từ hồ sơ"; khuôn mẫu của hồ sơ chưa nối với `heritageModels.json` của web học tập; chưa đổi thứ tự bước.

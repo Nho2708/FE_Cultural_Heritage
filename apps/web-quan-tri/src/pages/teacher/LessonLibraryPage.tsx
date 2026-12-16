@@ -16,6 +16,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PATHS } from '../../access/screens';
+import { GradeSubjectSelect } from '../../components/lesson/GradeSubjectSelect';
 import { LibraryPreviewDialog } from '../../components/lesson/LibraryPreviewDialog';
 import { PlanNotice } from '../../components/lesson/LessonBits';
 import { sampleNoticeOf } from '../../components/lesson/sampleNotice';
@@ -125,10 +126,12 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
   const heritageName = params.get('ten-di-san') ?? '';
   const keyword = params.get('tu-khoa') ?? '';
   const topicParam = params.get('chu-de') ?? '';
+  const subjectParam = params.get('mon') ?? '';
   const sort = SORT_SLUG.fromSlug(params.get('sap-xep')) || 'newest';
   const filter = {
     level: level ? Number(level) : ('' as const),
     grade: grade ? Number(grade) : ('' as const),
+    gradeSubjectId: subjectParam ? Number(subjectParam) : ('' as const),
     heritageId: heritageParam ? Number(heritageParam) : ('' as const),
     topicId: topicParam && grade ? Number(topicParam) : ('' as const),
     keyword,
@@ -157,8 +160,8 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
   const [using, setUsing] = useState<LessonLibraryItem | null>(null);
 
   const rows = list.data?.items ?? [];
-  const filtered = Boolean(level || grade || heritageParam || keyword || filter.topicId !== '');
-  const clearAll = () => update({ cap: null, khoi: null, 'chu-de': null, 'di-san': null, 'ten-di-san': null, 'tu-khoa': null });
+  const filtered = Boolean(level || grade || subjectParam || heritageParam || keyword || filter.topicId !== '');
+  const clearAll = () => update({ cap: null, khoi: null, mon: null, 'chu-de': null, 'di-san': null, 'ten-di-san': null, 'tu-khoa': null });
 
   return (
     <AreaPage>
@@ -175,9 +178,17 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
       />
 
       <div className="flex flex-col gap-3">
-        <div className="grid gap-3 dsvsm:grid-cols-2 dsvlg:grid-cols-3">
+        <div className="grid gap-3 dsvsm:grid-cols-2 dsvlg:grid-cols-4">
           <SelectField label="Cấp" value={level} options={LEVEL_OPTIONS} onChange={(e) => update({ cap: e.target.value })} />
           <SelectField label="Khối" value={grade} options={GRADE_OPTIONS} onChange={(e) => update({ khoi: e.target.value, 'chu-de': null })} />
+          <GradeSubjectSelect
+            label="Môn học"
+            name="mon"
+            value={subjectParam ? Number(subjectParam) : null}
+            placeholder="Tất cả môn học"
+            withMyClasses={!school}
+            onChange={(id) => update({ mon: id === null ? '' : String(id) })}
+          />
           <SelectField
             label="Sắp xếp"
             value={sort === 'newest' ? '' : SORT_SLUG.toSlug(sort)}

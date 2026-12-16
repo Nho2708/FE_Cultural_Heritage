@@ -427,6 +427,37 @@ describe('Biên tập di sản — tab Mô hình 3D', () => {
       expect(await screen.findByText('Di sản chưa có mô hình 3D.')).toBeInTheDocument();
     });
   });
+
+  describe('mô hình dựng từ hồ sơ dựng 3D', () => {
+    it('ghi "Dựng từ hồ sơ …" kèm liên kết sang chi tiết hồ sơ', async () => {
+      signInAs('ADMIN');
+      api({ models: [heritageModelOf(1, { reconstructionId: 7 }), heritageModelOf(2, { title: 'Mô hình tải từ ngoài' })] }, (call) =>
+        call.path.startsWith('/admin/reconstructions?') && call.path.includes('heritageId=1')
+          ? envelope(200, { data: { items: [{ id: 7, title: 'Dựng lại Ngọ Môn' }], page: 1, pageSize: 100, totalItems: 1, totalPages: 1 } })
+          : undefined,
+      );
+      renderApp(PATH);
+
+      const link = await screen.findByRole('link', { name: 'Dựng lại Ngọ Môn' });
+      expect(link).toHaveAttribute('href', '/quan-tri/dung-mo-hinh-3d/7');
+      expect(link.closest('p')).toHaveTextContent('Dựng từ hồ sơ Dựng lại Ngọ Môn');
+      const other = screen.getByText('Mô hình tải từ ngoài').closest('li')!;
+      expect(within(other).queryByText(/Dựng từ hồ sơ/)).not.toBeInTheDocument();
+    });
+
+    it('hiện trực tiếp mô hình của hồ sơ chưa xuất bản: hiện câu từ chối của máy chủ', async () => {
+      signInAs('ADMIN');
+      const refusal = 'Không thể hiện mô hình 3D. Mô hình là kết quả của một hồ sơ dựng 3D chưa xuất bản. Hãy gửi duyệt và xuất bản hồ sơ đó.';
+      api({ models: [heritageModelOf(1, { title: 'Ngọ Môn bản nháp', status: 'DRAFT', statusLabel: 'Nháp' })] }, (call) =>
+        call.path === '/admin/models/1/show' ? envelope(422, { errorCode: 'BLOCKED', message: refusal }) : undefined,
+      );
+      const user = userEvent.setup();
+      renderApp(PATH);
+
+      await user.click(await screen.findByRole('button', { name: 'Hiện' }));
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+    });
+  });
 });
 
 describe('Quản lý di sản — cột và bộ lọc Mô hình 3D', () => {

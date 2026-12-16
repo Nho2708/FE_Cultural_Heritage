@@ -1,6 +1,6 @@
 import type { AdminCurriculumTopicQuery, AdminLessonLibraryQuery, LessonLibraryFilter, ClassMasteryFilter, QuestionQualityFilter, SystemPaymentQuery, TrendQuery, ClassRecommendationFilter, LessonListFilter, QuestionListFilter, QuizCandidateFilter, QuizListFilter } from '@dsvhvn/dung-chung/api';
 import type { ClassListQuery, StudentListQuery } from './classroomEndpoints';
-import type { AdStatsQuery as VisitorStatsQuery, LanguageCode, TranslationQueueQuery } from '@dsvhvn/dung-chung/api';
+import type { AdStatsQuery as VisitorStatsQuery, LanguageCode, ReconstructionListQuery, TranslationQueueQuery } from '@dsvhvn/dung-chung/api';
 import type { AuditLogQuery, HeritageListQuery, InvoiceListQuery, OrganizationListQuery, TeacherListQuery } from './endpoints';
 
 // Khóa bộ nhớ đệm của React Query. Khóa cha (ví dụ ['org']) dùng để làm mới cả nhóm sau khi ghi.
@@ -22,6 +22,15 @@ export const queryKeys = {
 
   /** Mô hình 3D của một di sản (tab Mô hình 3D); làm mới cùng danh sách di sản vì cột và bộ lọc "có mô hình 3D" đọc từ đó. */
   heritageModels: (heritageId: number) => ['admin', 'heritages', 'models', heritageId] as const,
+
+  /** Trạng thái thẩm định các sự kiện của một di sản và lịch sử thẩm định của một sự kiện. */
+  eventVerifications: (heritageId: number) => ['admin', 'verifications', 'heritage', heritageId] as const,
+  verificationHistory: (eventId: number) => ['admin', 'verifications', 'event', eventId] as const,
+  /** Hồ sơ dựng mô hình 3D: danh sách, chi tiết, khuôn mẫu (làm mới cả nhóm sau khi ghi). */
+  reconstructions: ['admin', 'reconstructions'] as const,
+  reconstructionList: (query: ReconstructionListQuery) => ['admin', 'reconstructions', 'list', query] as const,
+  reconstruction: (id: number) => ['admin', 'reconstructions', 'detail', id] as const,
+  reconstructionTemplates: ['admin', 'reconstruction-templates'] as const,
 
   /** Bản dịch và tóm tắt: bảng của một di sản, hàng chờ duyệt, số đếm các tab, nội dung hai cột (làm mới cả nhóm sau khi dịch, sửa, duyệt, từ chối). */
   translations: ['admin', 'translations'] as const,

@@ -2,7 +2,7 @@ import type { EnrollmentStatus } from './api/classroom';
 import type { SchoolYearStatus } from './api/schoolYears';
 
 // Ghi danh, chuyển lớp và lên lớp: nhãn trạng thái ghi danh và cách chọn lớp đích theo đúng luật của máy chủ (máy chủ vẫn kiểm lại).
-//   - Chuyển lớp: lớp khác cùng năm học (cùng trường), năm học còn mở.
+//   - Chuyển lớp: lớp khác cùng khối, cùng năm học (cùng trường), năm học còn mở.
 //   - Lên lớp: lớp của năm học bắt đầu sau năm học của lớp đi, cùng khối (học lại) hoặc khối kế tiếp, năm học còn mở.
 
 export const ENROLLMENT_STATUS_LABEL: Record<EnrollmentStatus, string> = {
@@ -25,9 +25,11 @@ export interface EnrollmentClass {
   maxStudents: number;
 }
 
-/** Lớp chuyển đến được: cùng năm học, không phải lớp đang học, năm học chưa đóng. */
+/** Lớp chuyển đến được: cùng khối, cùng năm học, không phải lớp đang học, năm học chưa đóng (máy chủ từ chối lớp khác khối). */
 export function transferTargets<T extends EnrollmentClass>(classes: readonly T[], from: EnrollmentClass): T[] {
-  return classes.filter((c) => c.id !== from.id && c.schoolYearId === from.schoolYearId && c.schoolYearStatus !== 'CLOSED');
+  return classes.filter(
+    (c) => c.id !== from.id && c.grade === from.grade && c.schoolYearId === from.schoolYearId && c.schoolYearStatus !== 'CLOSED',
+  );
 }
 
 /**

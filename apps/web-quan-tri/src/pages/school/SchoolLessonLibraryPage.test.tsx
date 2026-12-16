@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { schoolOf } from '../../test/billingFixtures';
+import { gradesRoute } from '../../test/curriculumFixtures';
 import { envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { libraryDetailOf, libraryItemOf } from '../../test/lessonFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
@@ -22,7 +23,7 @@ function api(items: LessonLibraryItem[], extra?: (call: FetchCall) => Response |
       if (call.path === '/me') return envelope(200, { data: userOf('ORG_ADMIN') });
       if (call.path === '/org') return envelope(200, { data: schoolOf(true) });
       if (call.path.startsWith('/org/lesson-library?')) return envelope(200, { data: pageOf(items) });
-      return undefined;
+      return gradesRoute(call);
     },
   );
 }
@@ -44,6 +45,19 @@ describe('Thư viện bài mẫu của quản trị trường', () => {
     expect(within(cards[0]!).getByText(/3 lượt dùng/)).toBeInTheDocument();
     expect(within(cards[0]!).getByRole('button', { name: 'Xem trước "Ngọ Môn và Kinh thành Huế"' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Dùng bài mẫu/ })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path.startsWith('/teacher/'))).toBe(false);
+  });
+
+  it('lọc theo môn học của khối gửi gradeSubjectId, không đọc lớp của giáo viên', async () => {
+    signInAs('ORG_ADMIN');
+    const calls = api([libraryItemOf(1)]);
+    const user = userEvent.setup();
+    renderApp('/truong/thu-vien-bai-mau');
+
+    await screen.findByRole('listitem', { name: 'Bài mẫu số 1' });
+    await screen.findByRole('option', { name: 'Khối 8 · Lịch sử và Địa lí' });
+    await user.selectOptions(screen.getByLabelText('Môn học'), '8');
+    await waitFor(() => expect(lastList(calls)).toMatch(/gradeSubjectId=8/));
     expect(calls.some((c) => c.path.startsWith('/teacher/'))).toBe(false);
   });
 

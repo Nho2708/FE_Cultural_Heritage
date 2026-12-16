@@ -17,6 +17,8 @@ interface GradeSubjectSelectProps {
   disabled?: boolean;
   name?: string;
   containerClassName?: string;
+  /** false khi người dùng không phải giáo viên (quản trị trường): không đọc lớp của giáo viên, không nhóm theo khối đang dạy. */
+  withMyClasses?: boolean;
 }
 
 /** Ô chọn "Môn học của khối". */
@@ -31,9 +33,10 @@ export function GradeSubjectSelect({
   disabled,
   name = 'gradeSubjectId',
   containerClassName,
+  withMyClasses = true,
 }: GradeSubjectSelectProps) {
   const catalog = useGradeCatalog();
-  const classes = useMyClasses();
+  const classes = useMyClasses(withMyClasses);
   const myGrades = useMemo(() => activeGrades(classes.data?.items), [classes.data]);
   const options = useMemo(() => gradeSubjectOptions(catalog.data, myGrades, keep), [catalog.data, myGrades, keep]);
 

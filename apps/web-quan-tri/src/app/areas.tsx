@@ -44,6 +44,8 @@ export const QuestionModerationPage = lazy(() => import('../pages/admin/Question
 export const VisitorStatsPage = lazy(() => import('../pages/admin/VisitorStatsPage'));
 export const AuditLogPage = lazy(() => import('../pages/admin/AuditLogPage'));
 export const TranslationReviewPage = lazy(() => import('../pages/admin/TranslationReviewPage'));
+export const ReconstructionsPage = lazy(() => import('../pages/admin/ReconstructionsPage'));
+export const ReconstructionDetailPage = lazy(() => import('../pages/admin/ReconstructionDetailPage'));
 
 function AreaFallback() {
   return (

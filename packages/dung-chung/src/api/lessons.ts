@@ -299,6 +299,8 @@ export type LessonLibrarySort = 'newest' | 'popular';
 export interface LessonLibraryFilter {
   level?: number | '';
   grade?: number | '';
+  /** Môn học của khối của bài mẫu. */
+  gradeSubjectId?: number | '';
   heritageId?: number | '';
   /** Chủ đề chương trình (theo khối đang lọc). */
   topicId?: number | '';

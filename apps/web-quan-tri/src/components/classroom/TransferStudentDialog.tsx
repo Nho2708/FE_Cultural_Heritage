@@ -3,7 +3,7 @@ import { errorMessage, ApiError, type ApiResult, type StudentTransferResult } fr
 import { Button, InlineMessage, Modal, SelectField } from '@dsvhvn/dung-chung/ui';
 import { useState, type FormEvent } from 'react';
 
-// Chuyển lớp học sinh (hộp thoại): chọn lớp chuyển đến trong các lớp khác cùng năm học của trường (giáo viên: lớp mình chủ nhiệm;
+// Chuyển lớp học sinh (hộp thoại): chọn lớp chuyển đến trong các lớp khác cùng khối, cùng năm học của trường (giáo viên: lớp mình chủ nhiệm;
 // quản trị trường: mọi lớp). Ghi danh ở lớp cũ kết thúc, em vào học lớp mới; tài khoản, mã học sinh, mật khẩu và kết quả giữ nguyên.
 // Máy chủ từ chối (lớp đích đủ 60 em, năm học đã đóng, em đang làm dở bài kiểm tra) thì câu của máy chủ hiện ngay trong hộp thoại.
 
@@ -66,7 +66,7 @@ export function TransferStudentDialog({ student, fromClassName, targets, targets
       <form noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         {failure && <InlineMessage tone="danger">{failure}</InlineMessage>}
         {!targetsLoading && targets.length === 0 ? (
-          <InlineMessage tone="info">Không có lớp nào khác trong cùng năm học để chuyển em đến.</InlineMessage>
+          <InlineMessage tone="info">Không có lớp nào khác cùng khối trong năm học này để chuyển em đến.</InlineMessage>
         ) : (
           <SelectField
             label="Lớp chuyển đến *"
@@ -79,7 +79,7 @@ export function TransferStudentDialog({ student, fromClassName, targets, targets
               setTarget(e.target.value);
               setFieldError(null);
             }}
-            hint="Chỉ chuyển trong cùng trường và cùng năm học. Mỗi lớp tối đa 60 học sinh đang hoạt động."
+            hint="Chỉ chuyển sang lớp cùng khối, cùng trường và cùng năm học. Mỗi lớp tối đa 60 học sinh đang hoạt động."
           />
         )}
         <p className="type-body-s text-on-surface-variant">

@@ -30,6 +30,8 @@ export interface HeritageModel {
   sortOrder: number | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** Hồ sơ dựng 3D đã cho ra mô hình này (gắn làm kết quả); null với mô hình tải từ ngoài. Vắng khi máy chủ cũ. */
+  reconstructionId?: number | null;
 }
 
 /** Thông tin gửi lên khi khai báo bằng đường dẫn tệp đã có trong kho. Khi tải tệp lên thì gửi cùng các trường này (trừ `fileUrl`) dạng biểu mẫu. */

@@ -14,10 +14,10 @@ const YEARS = new Map([
 ]);
 
 describe('lớp đích khi chuyển lớp', () => {
-  it('chỉ lớp khác cùng năm học, năm học chưa đóng', () => {
+  it('chỉ lớp khác cùng khối, cùng năm học, năm học chưa đóng', () => {
     const from = classOf(1);
-    const list = [from, classOf(2), classOf(3, { schoolYearId: 32 }), classOf(4, { grade: 8 })];
-    expect(transferTargets(list, from).map((c) => c.id)).toEqual([2, 4]);
+    const list = [from, classOf(2), classOf(3, { schoolYearId: 32 }), classOf(4, { grade: 8 }), classOf(5, { grade: 6 }), classOf(6)];
+    expect(transferTargets(list, from).map((c) => c.id)).toEqual([2, 6]);
     expect(transferTargets([classOf(2, { schoolYearStatus: 'CLOSED' })], from)).toEqual([]);
   });
 });

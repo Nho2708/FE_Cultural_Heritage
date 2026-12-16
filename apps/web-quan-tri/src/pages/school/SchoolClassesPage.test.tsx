@@ -143,14 +143,17 @@ describe('Lớp và phân công giảng dạy', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true));
   });
 
-  it('học sinh của lớp: em đã lên lớp chỉ để xem; chuyển lớp chọn lớp cùng năm học, câu 422 của máy chủ hiện trong hộp thoại', async () => {
+  it('học sinh của lớp: em đã lên lớp chỉ để xem; chuyển lớp chọn lớp cùng khối, cùng năm học, câu 422 của máy chủ hiện trong hộp thoại', async () => {
     signInAs('ORG_ADMIN');
     const busy = 'Không thể chuyển lớp. Học sinh Lê Minh Khoa đang làm bài kiểm tra. Hãy chờ em nộp bài hoặc hết giờ.';
-    const calls = api((call) =>
-      call.method === 'POST' && call.path === '/org/classes/1/students/11/transfer'
+    const sameYearOtherGrade = rowOf(5, { name: '8A2', grade: 8, activeStudentCount: 10 });
+    const calls = api((call) => {
+      if (call.path === '/org/classes?schoolYearId=31') return envelope(200, { data: { items: [CLASS_7A1, CLASS_7A2, sameYearOtherGrade] } });
+      if (call.path === '/org/classes') return envelope(200, { data: { items: [CLASS_8A1, CLASS_7A1, CLASS_7A2, sameYearOtherGrade, CLASS_6A1_OLD] } });
+      return call.method === 'POST' && call.path === '/org/classes/1/students/11/transfer'
         ? envelope(422, { errorCode: ERROR_CODES.blocked, message: busy })
-        : undefined,
-    );
+        : undefined;
+    });
     const user = userEvent.setup();
     renderApp('/truong/lop');
 
@@ -163,7 +166,7 @@ describe('Lớp và phân công giảng dạy', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Chuyển lớp Lê Minh Khoa' }));
     const transfer = await screen.findByRole('dialog', { name: 'Chuyển lớp học sinh' });
     const select = within(transfer).getByLabelText('Lớp chuyển đến *');
-    // Chỉ lớp khác cùng năm học; lớp đủ sĩ số vẫn chọn được nhưng nêu rõ.
+    // Chỉ lớp khác cùng khối, cùng năm học (8A2 khác khối bị loại); lớp đủ sĩ số vẫn chọn được nhưng nêu rõ.
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chọn lớp', '7A2 · Khối 7 · đã đủ sĩ số']);
     await user.selectOptions(select, '2');
     await user.click(within(transfer).getByRole('button', { name: 'Chuyển lớp' }));

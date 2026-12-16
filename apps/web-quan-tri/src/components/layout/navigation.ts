@@ -95,13 +95,14 @@ const SCHOOL: readonly NavSpec[] = [
 ];
 
 /**
- * Thanh bên /quan-tri: Tổng quan · Nhật ký. Di sản: Di sản · Bản dịch · Khách tham quan. Môn học và bài học: Khối và môn học ·
+ * Thanh bên /quan-tri: Tổng quan · Nhật ký. Di sản: Di sản · Dựng mô hình 3D · Bản dịch · Khách tham quan. Môn học và bài học: Khối và môn học ·
  * Chủ đề chương trình · Thư viện bài mẫu. Lớp học, học và thi: Câu hỏi. Trường và gói dịch vụ: Trường · Gói dịch vụ.
  */
 const ADMIN: readonly NavSpec[] = [
   { screen: 'adminOverview', label: 'Tổng quan', icon: 'bar-chart' },
   { screen: 'auditLog', label: 'Nhật ký', icon: 'file-text' },
   { screen: 'heritages', label: 'Di sản', icon: 'map-pin', module: 'heritage' },
+  { screen: 'reconstructions', label: 'Dựng mô hình 3D', icon: 'box', module: 'heritage' },
   { screen: 'translationReview', label: 'Bản dịch', icon: 'languages', module: 'heritage' },
   { screen: 'visitorStats', label: 'Khách tham quan', icon: 'eye', module: 'heritage' },
   { screen: 'gradeSubjects', label: 'Khối và môn học', icon: 'box', module: 'teaching' },

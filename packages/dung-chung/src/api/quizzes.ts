@@ -53,6 +53,8 @@ export interface QuizListFilter {
   lessonId?: number | '';
   /** Bài kiểm tra của bài học đã giao cho lớp này. */
   classId?: number | '';
+  /** Môn học của khối của bài học (lọc bài kiểm tra theo môn). */
+  gradeSubjectId?: number | '';
   status?: QuizStatus | '';
   keyword?: string;
   page?: number;
@@ -280,6 +282,7 @@ export function createQuizzesApi(client: ApiClient) {
         query: {
           lessonId: filter.lessonId === '' ? undefined : filter.lessonId,
           classId: filter.classId === '' ? undefined : filter.classId,
+          gradeSubjectId: filter.gradeSubjectId === '' ? undefined : filter.gradeSubjectId,
           status: filter.status || undefined,
           keyword: filter.keyword || undefined,
           page: filter.page,

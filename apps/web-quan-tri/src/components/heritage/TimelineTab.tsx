@@ -1,14 +1,21 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { errorMessage, type HeritageDetail, type HeritageEvent, type HeritageTimeline } from '@dsvhvn/dung-chung/api';
+import { errorMessage, type EventVerificationState, type HeritageDetail, type HeritageEvent, type HeritageTimeline } from '@dsvhvn/dung-chung/api';
 import { cn, formatEventRange, formatTimelineRange, formatYear, MESSAGES } from '@dsvhvn/dung-chung';
 import { Button, ConfirmDialog, EmptyState, Icon, useToast } from '@dsvhvn/dung-chung/ui';
 import { adminTimelinesApi } from '../../lib/api/endpoints';
+import { queryKeys } from '../../lib/api/queryKeys';
+import { adminVerificationsApi } from '../../lib/api/reconstructionEndpoints';
+import { VerificationBadge } from '../reconstruction/VerificationBadge';
+import { VerificationDialog, type VerificationTarget } from '../reconstruction/VerificationDialog';
 import { useReorder } from './reorder';
 import { ReorderHandle } from './ReorderHandle';
 import { TimelineFormDialog, type TimelineFormTarget } from './TimelineFormDialog';
 
 // Tab Dòng thời gian: các giai đoạn theo thứ tự, sự kiện trong từng giai đoạn; thêm / sửa qua Biểu mẫu giai đoạn và
 // sự kiện, kéo thả (hoặc phím mũi tên) để đổi thứ tự, xóa qua hộp xác nhận. Bên phải là bản xem trước trục thời gian.
+// Mỗi sự kiện có nhãn thẩm định (lần mới nhất) và nút "Thẩm định" mở hộp ghi kết quả kèm lịch sử. Sự kiện đang là căn cứ của hồ sơ dựng 3D
+// thì máy chủ từ chối xóa (câu của máy chủ hiện ở thông báo).
 
 interface TimelineTabProps {
   heritage: HeritageDetail;
@@ -22,6 +29,17 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
   const [form, setForm] = useState<TimelineFormTarget | null>(null);
   const [removal, setRemoval] = useState<Removal | null>(null);
   const [busy, setBusy] = useState(false);
+  const [verifying, setVerifying] = useState<VerificationTarget | null>(null);
+  const queryClient = useQueryClient();
+  const verifications = useQuery({
+    queryKey: queryKeys.eventVerifications(heritage.id),
+    queryFn: () => adminVerificationsApi.forHeritage(heritage.id).then((r) => r.data),
+  });
+  const stateOf = new Map<number, EventVerificationState>((verifications.data ?? []).map((v) => [v.eventId, v]));
+  const refreshVerifications = () => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'verifications'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.reconstructions });
+  };
   const eventCount = heritage.timelines.reduce((sum, t) => sum + t.events.length, 0);
 
   const run = async (action: () => Promise<{ message: string | null }>, fallback: string) => {
@@ -34,6 +52,7 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
     } finally {
       setBusy(false);
       onChanged();
+      refreshVerifications();
     }
   };
 
@@ -103,6 +122,9 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
                 onAddEvent={() => addEvent(timeline.id)}
                 onEditEvent={(event) => setForm({ kind: 'event', timelineId: timeline.id, event })}
                 onDeleteEvent={(event) => setRemoval({ kind: 'event', event })}
+                verificationOf={(event) => stateOf.get(event.id)}
+                verificationsLoaded={verifications.isSuccess}
+                onVerifyEvent={(event) => setVerifying({ eventId: event.id, name: event.name, timeText: formatEventRange(event) })}
                 onReorderEvents={(ids) =>
                   void run(() => adminTimelinesApi.orderEvents(timeline.id, ids), MESSAGES.success('Đổi thứ tự sự kiện'))
                 }
@@ -126,6 +148,19 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
           }}
           onChanged={onChanged}
           onClose={() => setForm(null)}
+        />
+      )}
+
+      {verifying && (
+        <VerificationDialog
+          event={verifying}
+          references={heritage.references}
+          onSaved={(message) => {
+            setVerifying(null);
+            toast.success(message ?? MESSAGES.success('Ghi kết quả thẩm định'));
+            refreshVerifications();
+          }}
+          onClose={() => setVerifying(null)}
         />
       )}
 
@@ -172,6 +207,9 @@ interface TimelineCardProps {
   onAddEvent: () => void;
   onEditEvent: (event: HeritageEvent) => void;
   onDeleteEvent: (event: HeritageEvent) => void;
+  verificationOf: (event: HeritageEvent) => EventVerificationState | undefined;
+  verificationsLoaded: boolean;
+  onVerifyEvent: (event: HeritageEvent) => void;
   onReorderEvents: (ids: number[]) => void;
 }
 
@@ -189,6 +227,9 @@ function TimelineCard({
   onAddEvent,
   onEditEvent,
   onDeleteEvent,
+  verificationOf,
+  verificationsLoaded,
+  onVerifyEvent,
   onReorderEvents,
 }: TimelineCardProps) {
   const events = useReorder(
@@ -254,7 +295,18 @@ function TimelineCard({
                     {event.media.length}
                   </span>
                 )}
+                {verificationsLoaded && <VerificationBadge latest={verificationOf(event)?.latest} />}
+                {(verificationOf(event)?.reconstructionCount ?? 0) > 0 && (
+                  <span className="flex shrink-0 items-center gap-1 type-label text-on-surface-muted" title="Đang là căn cứ của hồ sơ dựng 3D">
+                    <Icon name="box" size={16} />
+                    <span aria-hidden="true">{verificationOf(event)?.reconstructionCount}</span>
+                    <span className="sr-only">Căn cứ của {verificationOf(event)?.reconstructionCount} hồ sơ dựng 3D</span>
+                  </span>
+                )}
               </div>
+              <Button size="sm" variant="secondary" aria-label={`Thẩm định sự kiện ${eventName}`} onClick={() => onVerifyEvent(event)}>
+                Thẩm định
+              </Button>
               <Button size="icon" variant="ghost" aria-label={`Sửa sự kiện ${eventName}`} onClick={() => onEditEvent(event)}>
                 <Icon name="pencil" size={20} />
               </Button>

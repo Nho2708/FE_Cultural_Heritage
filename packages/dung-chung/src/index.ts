@@ -19,6 +19,7 @@ export * from './model3d';
 export * from './questions';
 export * from './resources';
 export * from './quizzes';
+export * from './reconstructions';
 export * from './validation/classroom';
 export * from './validation/fields';
 export * from './validation/heritage';

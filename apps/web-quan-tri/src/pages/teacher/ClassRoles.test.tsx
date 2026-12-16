@@ -76,11 +76,13 @@ describe('Lớp học theo vai trò của giáo viên', () => {
     }
   });
 
-  it('giáo viên chủ nhiệm: em đã lên lớp đánh dấu "Đã lên lớp", không chọn, không thao tác; chuyển lớp chỉ sang lớp mình chủ nhiệm cùng năm học', async () => {
+  it('giáo viên chủ nhiệm: em đã lên lớp đánh dấu "Đã lên lớp", không chọn, không thao tác; chuyển lớp chỉ sang lớp mình chủ nhiệm cùng khối, cùng năm học', async () => {
     signInAs('TEACHER');
     const busy = 'Không thể chuyển lớp. Học sinh Lê Minh Khoa đang làm bài kiểm tra. Hãy chờ em nộp bài hoặc hết giờ.';
     let posts = 0;
+    const otherGrade = classOf(5, { name: '8A2', grade: 8, activeStudentCount: 10 });
     const calls = api(HOMEROOM, STUDENTS, (call) => {
+      if (call.path.startsWith('/teacher/classes?')) return envelope(200, { data: pageOf([HOMEROOM, SUBJECT_ONLY, OTHER_HOMEROOM, NEXT_YEAR, otherGrade]) });
       if (call.method !== 'POST' || call.path !== '/teacher/classes/1/students/11/transfer') return undefined;
       posts += 1;
       return posts === 1
@@ -103,7 +105,7 @@ describe('Lớp học theo vai trò của giáo viên', () => {
     await user.click(within(table).getByRole('button', { name: 'Chuyển lớp Lê Minh Khoa' }));
     const dialog = await screen.findByRole('dialog', { name: 'Chuyển lớp học sinh' });
     const select = within(dialog).getByLabelText('Lớp chuyển đến *');
-    // 7A2 chỉ được phân công dạy (không chủ nhiệm), 8A1 khác năm học: không có trong danh sách.
+    // 7A2 chỉ được phân công dạy (không chủ nhiệm), 8A1 khác năm học, 8A2 khác khối (máy chủ từ chối): không có trong danh sách.
     await waitFor(() => expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chọn lớp', '7A3 · Khối 7 · còn 20 chỗ']));
     await user.selectOptions(select, '3');
     await user.click(within(dialog).getByRole('button', { name: 'Chuyển lớp' }));
