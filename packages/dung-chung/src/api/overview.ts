@@ -46,6 +46,8 @@ export interface OverviewClass {
   schoolLevel: SchoolLevel;
   schoolLevelName: string;
   schoolYear: string | null;
+  /** Mã năm học của lớp (máy chủ mới trả thêm). */
+  schoolYearId?: number | null;
   activeStudents: number;
   finishedAttempts: number;
   averagePercent: number | null;

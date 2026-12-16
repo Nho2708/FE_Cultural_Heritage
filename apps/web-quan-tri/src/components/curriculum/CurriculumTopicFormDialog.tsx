@@ -1,13 +1,16 @@
 import { focusFirstInvalid, splitApiError } from '@dsvhvn/dung-chung';
 import type { AdminCurriculumTopic } from '@dsvhvn/dung-chung/api';
 import { Button, CheckboxField, InlineMessage, Modal, SelectField, TextAreaField, TextField } from '@dsvhvn/dung-chung/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { adminCurriculumApi } from '../../lib/api/curriculumEndpoints';
+import { gradesApi } from '../../lib/api/gradeSubjectEndpoints';
+import { queryKeys } from '../../lib/api/queryKeys';
 import {
   EMPTY_TOPIC,
   TOPIC_FIELDS,
-  TOPIC_GRADES,
   TOPIC_LIMITS,
+  gradeSubjectOptions,
   topicBody,
   topicValuesOf,
   validateTopic,
@@ -15,10 +18,9 @@ import {
   type TopicValues,
 } from './topicForm';
 
-// Biểu mẫu chủ đề chương trình (hộp thoại): thêm chủ đề mới hoặc sửa chủ đề đã có. Chủ đề trùng (cùng khối, môn, chủ đề lớn, nội dung) máy chủ
-// từ chối 409 và câu đó hiện ngay trong hộp thoại. Chủ đề "Địa phương em" bật ô "Theo tỉnh, thành phố của trường": không gắn di sản cố định.
-
-const GRADE_OPTIONS = [{ value: '', label: 'Chọn khối' }, ...TOPIC_GRADES.map((g) => ({ value: String(g), label: `Khối ${g}` }))];
+// Biểu mẫu chủ đề chương trình (hộp thoại): thêm chủ đề mới hoặc sửa chủ đề đã có. Môn và khối chọn chung ở ô "Môn học của khối" (danh
+// mục khối 6-12 của màn hình Khối và môn học). Chủ đề trùng (cùng môn học của khối, chủ đề lớn, nội dung) máy chủ từ chối 409 và câu đó hiện
+// ngay trong hộp thoại. Chủ đề "Địa phương em" bật ô "Theo tỉnh, thành phố của trường": không gắn di sản cố định.
 
 interface CurriculumTopicFormDialogProps {
   /** Chủ đề đang sửa; không có thì là thêm mới. */
@@ -35,6 +37,12 @@ export function CurriculumTopicFormDialog({ topic, defaults, onSaved, onClose }:
   const [errors, setErrors] = useState<Partial<Record<TopicField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const catalog = useQuery({ queryKey: queryKeys.gradeCatalog(true), queryFn: () => gradesApi.catalog(true).then((r) => r.data.items) });
+  const options = gradeSubjectOptions(catalog.data, topic);
+  const gradeSubjectChoices = [
+    { value: '', label: catalog.isPending ? 'Đang tải danh mục…' : options.length ? 'Chọn môn học của khối' : 'Chưa có môn học nào cho khối 6-12' },
+    ...options,
+  ];
 
   const set = <K extends keyof TopicValues>(field: K, value: TopicValues[K]) => {
     setValues((v) => ({ ...v, [field]: value }));
@@ -75,19 +83,15 @@ export function CurriculumTopicFormDialog({ topic, defaults, onSaved, onClose }:
     >
       <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
         {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
-        <div className="grid gap-4 dsvsm:grid-cols-[1fr_160px]">
-          <TextField
-            label="Môn học"
-            name="subject"
-            value={values.subject}
-            maxLength={TOPIC_LIMITS.subject}
-            autoComplete="off"
-            hint="Ví dụ: Lịch sử và Địa lí, Lịch sử."
-            error={errors.subject}
-            onChange={text('subject')}
-          />
-          <SelectField label="Khối" name="grade" value={values.grade} options={GRADE_OPTIONS} error={errors.grade} onChange={text('grade')} />
-        </div>
+        <SelectField
+          label="Môn học của khối"
+          name="gradeSubjectId"
+          value={values.gradeSubjectId}
+          options={gradeSubjectChoices}
+          hint='Thêm môn hoặc gắn môn cho khối ở màn hình "Khối và môn học".'
+          error={errors.gradeSubjectId}
+          onChange={text('gradeSubjectId')}
+        />
         <TextField
           label="Chủ đề lớn"
           name="groupTitle"

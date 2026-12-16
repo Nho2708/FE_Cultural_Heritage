@@ -14,7 +14,7 @@ Phần giao diện của luồng này trên hai ứng dụng web, nối với ba
 
 | Route | Màn hình | Nội dung |
 |---|---|---|
-| `/giao-vien/lop` | Lớp học | Khối "Tạo lớp" ngay trên trang (tên lớp, khối 1-12, năm học mặc định theo năm học hiện hành), bảng lớp (khối kèm cấp học, năm học, sĩ số, số bài học, số em chưa đăng nhập lần nào), tìm theo tên, lọc theo khối, sửa và xóa mềm từng dòng |
+| `/giao-vien/lop` | Lớp học | Khối "Tạo lớp" ngay trên trang (tên lớp, khối 6-12, năm học chọn trong các năm học đang mở của trường, chọn sẵn năm học hiện hành; trường chưa mở năm học nào thì nhắc nhờ quản trị trường và khóa nút), bảng lớp (khối kèm cấp học, năm học kèm nhãn "Đã đóng", sĩ số, số bài học, số em chưa đăng nhập lần nào), tìm theo tên, lọc theo khối và năm học (`?nam-hoc=`), sửa (giữ được năm học đã đóng của lớp) và xóa mềm từng dòng |
 | `/giao-vien/lop/:lop` | Chi tiết lớp | Đầu trang: tên lớp, khối và cấp học, năm học, sĩ số, "Sửa lớp". Năm tab nằm trên URL (`?tab=`): **Học sinh** dựng ở luồng này, **Bài học** dựng ở luồng bài học theo cấp; Tiến độ, Thành thạo, Gợi ý ôn tập báo "sẽ có ở bản sau" |
 | — | Thêm học sinh và tạo tài khoản | Hộp thoại hai chế độ: **Thêm từng em** (một hoặc vài dòng họ tên) và **Nhập danh sách** (tệp `.xlsx` / `.csv` kéo thả hoặc chọn, hoặc dán họ tên; tải tệp mẫu; xem trước từng dòng; "Lưu các dòng hợp lệ") |
 | — | Phiếu đăng nhập của học sinh | Hộp thoại rộng, mỗi em một phiếu (mã học sinh, mật khẩu tạm, hướng dẫn); "In phiếu" khổ A4 8 phiếu mỗi trang có đường cắt; đóng thì hỏi "Thầy cô đã in hoặc lưu phiếu chưa?" |

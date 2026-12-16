@@ -41,7 +41,7 @@ export default function SchoolArea({ children }: { children?: ReactNode }) {
       title="Quản trị trường"
       context={user?.organization?.name}
       root={AREA_ROOT.school}
-      items={schoolNav(user?.role)}
+      groups={schoolNav(user?.role)}
       banner={<PlanBanner />}
     >
       {children}

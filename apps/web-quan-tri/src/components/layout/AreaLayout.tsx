@@ -5,9 +5,10 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { screenForPath } from '../../access/access';
 import { AccountMenu } from './AccountMenu';
 import { LearningWebLink, SkipLink } from './Layouts';
-import type { NavItem } from './navigation';
+import { flattenNav, type NavGroup } from './navigation';
 
 // Khung chung của /giao-vien, /truong, /quan-tri: thanh bên trái cố định 240px + breadcrumb + menu tài khoản + nút đổi theme.
+// Thanh bên chia nhóm theo mô-đun (tiêu đề nhóm nhỏ phía trên các mục); hàng cuộn ngang trên màn hình hẹp không có tiêu đề nhóm.
 // Chân thanh bên có "Mở trang khám phá di sản" (web học tập, tab mới). Dưới 841px thanh bên chuyển thành hàng cuộn ngang.
 // `banner` là thanh báo trên cùng của khu, ví dụ khi trường không có gói hiệu lực.
 
@@ -16,7 +17,7 @@ interface AreaLayoutProps {
   title: string;
   /** Dòng phụ dưới tên khu, ví dụ tên trường của giáo viên và quản trị trường. */
   context?: string | null;
-  items: NavItem[];
+  groups: NavGroup[];
   /** Đường dẫn gốc của khu vực, dùng để NavLink gốc chỉ sáng khi đúng trang đó. */
   root: string;
   theme?: 'light' | 'system' | 'dark';
@@ -25,8 +26,9 @@ interface AreaLayoutProps {
   children?: ReactNode;
 }
 
-export function AreaLayout({ title, context, items, root, theme, banner, children }: AreaLayoutProps) {
+export function AreaLayout({ title, context, groups, root, theme, banner, children }: AreaLayoutProps) {
   const { pathname } = useLocation();
+  const items = flattenNav(groups);
   const current = screenForPath(pathname);
 
   const itemClass = ({ isActive }: { isActive: boolean }) =>
@@ -52,12 +54,21 @@ export function AreaLayout({ title, context, items, root, theme, banner, childre
             {context && <span className="mt-1 type-body-s text-on-surface-variant">{context}</span>}
           </span>
         </Link>
-        <nav aria-label={title} className="flex flex-col gap-1">
-          {items.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === root} className={itemClass}>
-              {item.icon && <Icon name={item.icon} size={20} />}
-              {item.label}
-            </NavLink>
+        <nav aria-label={title} className="-mr-1 flex min-h-0 flex-col gap-4 overflow-y-auto pr-1">
+          {groups.map((group) => (
+            <div key={group.title ?? 'chung'} className="flex flex-col gap-1">
+              {group.title && <p className="px-3 pb-1 type-label text-on-surface-muted">{group.title}</p>}
+              <ul className="flex flex-col gap-1">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink to={item.to} end={item.to === root} className={itemClass}>
+                      {item.icon && <Icon name={item.icon} size={20} />}
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </nav>
         <LearningWebLink className="mt-auto flex h-11 items-center gap-3 rounded-sm px-3 type-control text-on-surface-variant hover:bg-surface-container hover:text-on-surface">

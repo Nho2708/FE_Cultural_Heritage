@@ -1,6 +1,6 @@
 import { MESSAGES } from '@dsvhvn/dung-chung';
 import { ApiError, type LoginSheet } from '@dsvhvn/dung-chung/api';
-import { Button, EmptyState, ErrorState, Icon, LoadingState, TabPanel, Tabs, TextLink, useToast } from '@dsvhvn/dung-chung/ui';
+import { Badge, Button, EmptyState, ErrorState, Icon, LoadingState, TabPanel, Tabs, TextLink, useToast } from '@dsvhvn/dung-chung/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -101,7 +101,14 @@ export default function ClassDetailPage() {
             <span>
               Khối {classRoom.grade} <LevelBadge level={classRoom.schoolLevel} />
             </span>
-            <span>Năm học {classRoom.schoolYear}</span>
+            <span>
+              Năm học {classRoom.schoolYear}
+              {classRoom.schoolYearStatus === 'CLOSED' && (
+                <Badge tone="neutral" className="ml-2">
+                  Đã đóng
+                </Badge>
+              )}
+            </span>
             <span>
               Sĩ số <strong className="type-mono-label text-on-surface">{`${classRoom.activeStudentCount} / ${classRoom.maxStudents}`}</strong>
             </span>

@@ -1,3 +1,4 @@
+import type { SchoolYearStatus } from './schoolYears';
 import type { SchoolLevel } from './types';
 
 // Kiểu dữ liệu của luồng Lớp, học sinh và tài khoản học sinh (giáo viên quản lý). JSON camelCase như các kiểu khác.
@@ -10,8 +11,12 @@ export interface ClassRoom {
   grade: number;
   schoolLevel: SchoolLevel;
   schoolLevelName: string;
-  /** Dạng 2026-2027. */
+  /** Tên năm học, dạng 2026-2027 (lấy từ năm học của trường). */
   schoolYear: string;
+  /** Mã năm học của trường mà lớp thuộc về. */
+  schoolYearId: number;
+  /** Năm học đã đóng thì không chuyển lớp khác vào được, lớp đang có vẫn giữ. */
+  schoolYearStatus: SchoolYearStatus | null;
   /** Số học sinh đang hoạt động. */
   activeStudentCount: number;
   /** Sĩ số tối đa (60). */
@@ -22,11 +27,14 @@ export interface ClassRoom {
   createdAt: string | null;
 }
 
-/** Biểu mẫu tạo và sửa lớp. `confirmLevelChange` là lời xác nhận khi sửa khối sang cấp khác trong lúc lớp đã có bài học. */
+/**
+ * Biểu mẫu tạo và sửa lớp. Năm học chọn từ năm học của trường (`schoolYearId`); tạo lớp chỉ được trong năm học đang mở.
+ * `confirmLevelChange` là lời xác nhận khi sửa khối sang cấp khác trong lúc lớp đã có bài học.
+ */
 export interface ClassInput {
   name: string;
   grade: number;
-  schoolYear: string;
+  schoolYearId: number;
   confirmLevelChange?: boolean;
 }
 

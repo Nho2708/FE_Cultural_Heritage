@@ -24,11 +24,12 @@ export const adminCurriculumApi = {
     apiRequest<{ items: AdminCurriculumTopic[] }>('/admin/curriculum-topics', {
       query: {
         grade: query.grade === '' ? undefined : query.grade,
+        gradeSubjectId: query.gradeSubjectId === '' ? undefined : query.gradeSubjectId,
         includeInactive: query.includeInactive ? true : undefined,
       },
     }),
 
-  /** 201; 400 theo trường; 409 khi trùng (khối, môn, chủ đề lớn, nội dung). */
+  /** 201; 400 theo trường (`gradeSubjectId` không có, ngoài khối 6-12 hoặc đang ngừng); 409 khi trùng (môn học của khối, chủ đề lớn, nội dung). */
   create: (body: CurriculumTopicInput) => apiRequest<AdminCurriculumTopic>('/admin/curriculum-topics', { method: 'POST', body }),
 
   update: (id: number, body: CurriculumTopicInput) =>

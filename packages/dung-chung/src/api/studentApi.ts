@@ -79,6 +79,7 @@ interface StudentClassWire {
   schoolLevel: SchoolLevel;
   schoolLevelName: string;
   schoolYear: string | null;
+  schoolYearId?: number | null;
   teacherName: string | null;
   organization: OrganizationRef | null;
 }
@@ -124,6 +125,7 @@ export function toStudentProfile(wire: StudentProfileWire): StudentProfile {
       name: wire.class.name ?? '',
       grade: wire.class.grade,
       schoolYear: wire.class.schoolYear,
+      ...(wire.class.schoolYearId != null ? { schoolYearId: wire.class.schoolYearId } : {}),
     },
     teacherName: wire.class.teacherName,
   };

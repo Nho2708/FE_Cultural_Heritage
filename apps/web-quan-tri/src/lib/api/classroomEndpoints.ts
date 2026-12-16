@@ -20,7 +20,8 @@ import type { PageQuery } from './endpoints';
 
 export interface ClassListQuery extends PageQuery {
   keyword?: string;
-  schoolYear?: string;
+  /** Lọc theo mã năm học của trường. */
+  schoolYearId?: number | '';
   grade?: number | '';
 }
 

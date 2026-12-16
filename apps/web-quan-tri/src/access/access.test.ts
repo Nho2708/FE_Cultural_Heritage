@@ -9,9 +9,9 @@ const roleOf = (actor: Actor): StaffRole | null => (actor === 'Guest' ? null : a
 const ALL: readonly Screen[] = SCREENS;
 
 describe('bảng màn hình và ma trận phân quyền của web quản trị', () => {
-  it('có đủ 46 màn hình, khóa không trùng, 12 hộp thoại không có URL', () => {
-    expect(SCREENS).toHaveLength(46);
-    expect(new Set(SCREENS.map((s) => s.key)).size).toBe(46);
+  it('có đủ 48 màn hình, khóa không trùng, 12 hộp thoại không có URL', () => {
+    expect(SCREENS).toHaveLength(48);
+    expect(new Set(SCREENS.map((s) => s.key)).size).toBe(48);
     expect(SCREENS.filter((s) => s.path === null).map((s) => s.name)).toEqual([
       'Thêm học sinh và tạo tài khoản',
       'Phiếu đăng nhập của học sinh',
@@ -28,14 +28,14 @@ describe('bảng màn hình và ma trận phân quyền của web quản trị',
     ]);
   });
 
-  it('số màn hình theo khu: xác thực và tài khoản 3, giáo viên 20, quản trị trường 8, quản trị hệ thống 15', () => {
+  it('số màn hình theo khu: xác thực và tài khoản 3, giáo viên 20, quản trị trường 9, quản trị hệ thống 16', () => {
     const count = (area: Screen['area']) => ALL.filter((s) => s.area === area).length;
-    expect([count('account'), count('teacher'), count('school'), count('admin')]).toEqual([3, 20, 8, 15]);
+    expect([count('account'), count('teacher'), count('school'), count('admin')]).toEqual([3, 20, 9, 16]);
   });
 
-  it('số màn hình mở được theo vai trò khớp dòng tổng của ma trận: khách 2, giáo viên 21, quản trị trường 9, quản trị hệ thống 18', () => {
+  it('số màn hình mở được theo vai trò khớp dòng tổng của ma trận: khách 2, giáo viên 21, quản trị trường 10, quản trị hệ thống 19', () => {
     const counts = Object.fromEntries(ACTORS.map((actor) => [actor, ALL.filter((s) => s.actors.includes(actor)).length]));
-    expect(counts).toEqual({ Guest: 2, TEACHER: 21, ORG_ADMIN: 9, ADMIN: 18 });
+    expect(counts).toEqual({ Guest: 2, TEACHER: 21, ORG_ADMIN: 10, ADMIN: 19 });
   });
 
   it('mỗi khu dùng đúng tiền tố route; route chỉ có chữ thường không dấu', () => {

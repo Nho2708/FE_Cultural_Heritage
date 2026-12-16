@@ -33,6 +33,10 @@ export const queryKeys = {
   /** Di sản để chọn ở bộ lọc của màn hình Duyệt bản dịch và tóm tắt. */
   translationHeritages: ['admin', 'translations', 'heritage-options'] as const,
 
+  /** Năm học của trường: quản trị trường quản lý, giáo viên đọc để chọn khi tạo, sửa lớp (làm mới cả nhóm sau khi ghi). */
+  orgSchoolYears: ['org', 'school-years'] as const,
+  teacherSchoolYears: ['teacher', 'school-years'] as const,
+
   /** Lớp của giáo viên: danh sách, chi tiết và học sinh của lớp (làm mới cả nhóm sau khi thêm, sửa, xóa). */
   classes: ['teacher', 'classes'] as const,
   classList: (query: ClassListQuery) => ['teacher', 'classes', 'list', query] as const,
@@ -122,6 +126,12 @@ export const queryKeys = {
   adminLessonLibrary: ['admin', 'lesson-library'] as const,
   adminLessonLibraryList: (query: AdminLessonLibraryQuery) => ['admin', 'lesson-library', 'list', query] as const,
   adminLessonLibraryDetail: (id: number) => ['admin', 'lesson-library', 'detail', id] as const,
+
+  /** Danh mục khối và môn của khối (mọi vai trò; `true` là bản đủ cả môn và liên kết đang ngừng của quản trị hệ thống). */
+  grades: ['grades'] as const,
+  gradeCatalog: (includeInactive: boolean) => ['grades', includeInactive] as const,
+  /** Môn học của quản trị hệ thống. */
+  adminSubjects: ['admin', 'subjects'] as const,
 
   /** Chủ đề chương trình của quản trị hệ thống: bảng chủ đề và di sản của một chủ đề (làm mới cả nhóm sau khi ghi). */
   adminTopics: ['admin', 'curriculum-topics'] as const,

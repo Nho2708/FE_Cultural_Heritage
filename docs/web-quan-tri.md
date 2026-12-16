@@ -13,8 +13,8 @@ trường, quản lý trường, nhật ký thao tác — trên API của backen
 
 ## 1. Route và màn hình
 
-Nguồn duy nhất: `apps/web-quan-tri/src/access/screens.ts` — đủ **46 màn hình** của web quản trị (xác thực và tài khoản 3,
-giáo viên 20, quản trị trường 8, quản trị hệ thống 15; 12 hộp thoại không có URL), đúng tên, route và cột vai trò của
+Nguồn duy nhất: `apps/web-quan-tri/src/access/screens.ts` — đủ **48 màn hình** của web quản trị (xác thực và tài khoản 3,
+giáo viên 20, quản trị trường 9, quản trị hệ thống 16; 12 hộp thoại không có URL), đúng tên, route và cột vai trò của
 ma trận phân quyền. Khóa màn hình đặt theo nghĩa (`login`, `schoolTeachers`, `auditLog`…). Màn hình chưa dựng hiện
 `PendingScreen` ("Đang xây dựng") với đúng guard; khi dựng chỉ thay phần tử trong `BUILT` của `src/app/router.tsx`.
 
@@ -23,9 +23,9 @@ ma trận phân quyền. Khóa màn hình đặt theo nghĩa (`login`, `schoolTe
 | Xác thực | `/dang-nhap`, `/quen-mat-khau`, `/dat-mat-khau` | Chỉ khách | Thanh trên có chữ nhận diện "Trang quản trị" và "Mở trang khám phá di sản" (web học tập, tab mới) |
 | `/` | — | Mọi người | Khách → Đăng nhập; người đã đăng nhập → trang mặc định của vai trò |
 | Hồ sơ cá nhân | `/tai-khoan` | Ba vai trò | Hiện trong khu làm việc của người đang đăng nhập |
-| Giáo viên | `/giao-vien` | TEACHER | Thanh bên: Lớp học · Bài học · Thư viện bài mẫu · Ngân hàng câu hỏi · Bài kiểm tra. Bài học (danh sách, tạo, soạn, mã bài học, nhân bản) dựng ở [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md). Bài kiểm tra (danh sách, soạn và phát hành, chọn câu từ ngân hàng) dựng ở [bai-kiem-tra.md](bai-kiem-tra.md) |
-| Quản trị trường | `/truong` | ORG_ADMIN | Thanh bên: Tổng quan · Trường · Gói đã mua · Giáo viên · Thư viện bài mẫu |
-| Quản trị hệ thống | `/quan-tri` | ADMIN | Thanh bên: Tổng quan · Trường · Di sản · Chủ đề chương trình · Bản dịch · Câu hỏi · Thư viện bài mẫu · Gói dịch vụ · Khách và quảng cáo · Nhật ký; dark mode theo hệ điều hành |
+| Giáo viên | `/giao-vien` | TEACHER | Thanh bên: nhóm "Môn học và bài học" (Bài học · Thư viện bài mẫu), nhóm "Lớp học, học và thi" (Lớp học · Ngân hàng câu hỏi · Bài kiểm tra). Bài học (danh sách, tạo, soạn, mã bài học, nhân bản) dựng ở [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md). Bài kiểm tra (danh sách, soạn và phát hành, chọn câu từ ngân hàng) dựng ở [bai-kiem-tra.md](bai-kiem-tra.md) |
+| Quản trị trường | `/truong` | ORG_ADMIN | Thanh bên: Tổng quan; nhóm "Môn học và bài học" (Thư viện bài mẫu); "Lớp học, học và thi" (Năm học); "Trường và gói dịch vụ" (Trường · Giáo viên · Gói đã mua) |
+| Quản trị hệ thống | `/quan-tri` | ADMIN | Thanh bên: Tổng quan · Nhật ký; nhóm "Di sản" (Di sản · Bản dịch · Khách tham quan); "Môn học và bài học" (Khối và môn học · Chủ đề chương trình · Thư viện bài mẫu); "Lớp học, học và thi" (Câu hỏi); "Trường và gói dịch vụ" (Trường · Gói dịch vụ); dark mode theo hệ điều hành |
 
 Ba khu làm việc và màn hình của chúng tách chunk riêng, chỉ tải sau khi cổng khu cho qua. Chân thanh bên của mọi khu có
 "Mở trang khám phá di sản" dẫn sang web học tập.
@@ -43,6 +43,7 @@ Ba khu làm việc và màn hình của chúng tách chunk riêng, chỉ tải s
 | `/truong/goi` | Gói đã mua | ORG_ADMIN | `?tab=` Gói và hạn mức (mặc định) · `hoa-don`. Mua, gia hạn, nâng cấp, hủy gói qua VNPay: [goi-thanh-toan.md](goi-thanh-toan.md) |
 | `/truong/chon-goi` | Chọn gói và thanh toán | ORG_ADMIN | Thẻ gói đang bán, khối xác nhận theo loại thao tác, hộp xác nhận rồi chuyển sang VNPay; `?goi=` chọn sẵn gói |
 | `/truong/ket-qua-thanh-toan` | Kết quả thanh toán | ORG_ADMIN | VNPay đưa trình duyệt về; chỉ đọc trạng thái do IPN ghi nhận, tự kiểm tra lại khi đang chờ |
+| `/truong/nam-hoc` | Năm học | ORG_ADMIN | Bảng năm học của trường (ngày bắt đầu, ngày kết thúc, số lớp, Đang mở / Đã đóng); thêm (tên gợi ý năm học hiện hành, bỏ trống ngày thì 05/09 và 31/05 năm sau), sửa ngày (tên khóa khi đã có lớp; máy chủ chặn 422 nếu vẫn đổi), đóng (xác nhận), mở lại. Giáo viên chỉ tạo lớp trong năm học đang mở |
 | `/truong/giao-vien` | Giáo viên của trường | ORG_ADMIN | Bảng + bộ đếm "x / tối đa giáo viên"; "Thêm giáo viên" khóa khi đủ hạn mức hoặc không có gói hiệu lực; khóa / mở, xóa mềm; tìm, lọc trạng thái, trang trên URL |
 | (hộp thoại) | Biểu mẫu tài khoản | ORG_ADMIN (giáo viên), ADMIN (quản trị trường) | Họ tên, tên đăng nhập, email, số điện thoại; vai trò cố định theo nơi mở; lỗi trùng dưới đúng ô |
 | `/quan-tri` | Tổng quan và doanh thu | ADMIN | Tới khi dựng: chuyển tới Quản lý trường |
@@ -52,7 +53,8 @@ Ba khu làm việc và màn hình của chúng tách chunk riêng, chỉ tải s
 | `/quan-tri/thu-vien-bai-mau` | Duyệt thư viện bài mẫu | ADMIN | Ba tab `?tab=` Chờ duyệt (mặc định) · `trong-thu-vien` · `da-tu-choi`; xem trước, Duyệt, Từ chối và Gỡ khỏi thư viện (bắt buộc lý do). Xem [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md) |
 | `/giao-vien/thu-vien-bai-mau` | Thư viện bài mẫu | TEACHER | Thẻ bài mẫu đã duyệt của mọi trường; lọc, xem trước, "Dùng cho lớp…". Xem [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md) |
 | `/truong/thu-vien-bai-mau` | Thư viện bài mẫu của trường | ORG_ADMIN | Cùng trang với giáo viên nhưng chỉ đọc: lọc theo cấp, khối, di sản, từ khóa, xem trước; không có "Dùng cho lớp…" và không lọc theo chủ đề. Gọi `/org/lesson-library` |
-| `/quan-tri/chu-de-chuong-trinh` | Chủ đề chương trình | ADMIN | Bảng chủ đề của môn học (khối, chủ đề lớn, nội dung, số di sản, trạng thái); lọc `?khoi=` (khối 6-12, hệ thống chỉ phục vụ cấp 2 và cấp 3) và `?trang-thai=` (`dang-dung`, `ngung-dung`); thêm, sửa (hộp Biểu mẫu chủ đề chương trình), ngừng dùng (xác nhận), dùng lại; không xóa cứng. Xem [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md) |
+| `/quan-tri/khoi-va-mon-hoc` | Khối và môn học | ADMIN | Bảng môn học (thứ tự, khối đang gắn, số chủ đề, trạng thái): thêm, sửa, ngừng dùng (xác nhận), dùng lại; thẻ từng khối 6-12 (khối 1-5 không hiện): môn của khối, bỏ khỏi khối (xác nhận), gắn lại, gắn thêm môn. Câu 409, 400 của máy chủ hiện dưới ô |
+| `/quan-tri/chu-de-chuong-trinh` | Chủ đề chương trình | ADMIN | Bảng chủ đề của môn học (khối, chủ đề lớn, nội dung, số di sản, trạng thái); lọc `?khoi=` (khối 6-12, hệ thống chỉ phục vụ cấp 2 và cấp 3), `?mon=` (mã môn học của khối) và `?trang-thai=` (`dang-dung`, `ngung-dung`); thêm, sửa (hộp Biểu mẫu chủ đề chương trình, chọn "Môn học của khối" thay cho gõ môn và khối), ngừng dùng (xác nhận), dùng lại; không xóa cứng. Xem [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md) |
 | `/quan-tri/chu-de-chuong-trinh/:chuDe/di-san` | Di sản của chủ đề chương trình | ADMIN | Danh sách di sản của chủ đề, tìm di sản của kho để thêm, bỏ từng dòng, "Lưu danh sách" thay toàn bộ (tối đa 200); hỏi lại khi rời trang còn thay đổi chưa lưu |
 | `/quan-tri/goi` | Gói dịch vụ | ADMIN | Bảng gói, tạo và sửa ở khung bên phải, bật tắt bán; gói Miễn phí bị khóa; không có thao tác xóa |
 | `/quan-tri/khach-tham-quan` | Thống kê khách tham quan (đường dẫn cũ `/quan-tri/khach-va-quang-cao` chuyển tới đây) | ADMIN | Chỉ đọc, lọc khoảng ngày: thiết bị hoạt động, ngôn ngữ, di sản được xem, nghe, xem 3D nhiều |
@@ -136,7 +138,7 @@ trị chỉ gắn chúng với phiên của mình (`src/lib/api/client.ts`, `src
 
 ## 5. Kiểm thử
 
-- `npm test -w @dsvhvn/web-quan-tri`: bảng 46 màn hình và ma trận 2 / 21 / 9 / 18, route guard trên cây route thật
+- `npm test -w @dsvhvn/web-quan-tri`: bảng 48 màn hình và ma trận 2 / 21 / 10 / 19, route guard trên cây route thật
   (khách → Đăng nhập, 403 trong khu của mình, trang mặc định theo vai trò, 404, đăng xuất về Đăng nhập), màn hình Đăng
   nhập, Quên / đặt mật khẩu, Hồ sơ, Giáo viên của trường, Chi tiết trường, Nhật ký thao tác với API giả.
 - Tầng gọi API, phiên, định dạng, kiểm tra hợp lệ, token: test của `@dsvhvn/dung-chung`.

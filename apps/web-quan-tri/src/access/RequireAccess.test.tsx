@@ -118,10 +118,11 @@ describe('route guard theo ma trận phân quyền', () => {
     const nav = await screen.findByRole('navigation', { name: 'Quản trị trường' });
     expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
       'Tổng quan',
-      'Trường',
-      'Gói đã mua',
-      'Giáo viên',
       'Thư viện bài mẫu',
+      'Năm học',
+      'Trường',
+      'Giáo viên',
+      'Gói đã mua',
     ]);
     expect(screen.getByRole('link', { name: /Mở trang khám phá di sản/ })).toHaveAttribute('target', '_blank');
     first.unmount();
