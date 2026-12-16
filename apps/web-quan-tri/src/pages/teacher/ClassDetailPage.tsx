@@ -1,4 +1,4 @@
-import { MESSAGES } from '@dsvhvn/dung-chung';
+import { MESSAGES, promotionTargets } from '@dsvhvn/dung-chung';
 import { ApiError, type LoginSheet } from '@dsvhvn/dung-chung/api';
 import { Badge, Button, EmptyState, ErrorState, Icon, LoadingState, TabPanel, Tabs, TextLink, useToast } from '@dsvhvn/dung-chung/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,17 +7,22 @@ import { useParams, useSearchParams } from 'react-router';
 import { pathOf } from '../../access/screens';
 import { LevelBadge } from '../../components/classroom/ClassFields';
 import { ClassFormDialog } from '../../components/classroom/ClassFormDialog';
+import { classRoleText } from '../../components/classroom/classRoleText';
+import { PromoteClassDialog } from '../../components/classroom/PromoteClassDialog';
+import { useMyClasses } from '../../components/lesson/gradeSubjects';
 import { ClassLessonsTab } from '../../components/lesson/ClassLessonsTab';
 import { LoginSlipsDialog } from '../../components/classroom/LoginSlipsDialog';
 import { StudentsTab } from '../../components/classroom/StudentsTab';
 import { MasteryTab, ProgressTab } from '../../components/statistics/ClassStatsTabs';
 import { ClassSuggestions } from '../../components/statistics/SuggestionsPanel';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
-import { classesApi } from '../../lib/api/classroomEndpoints';
+import { classesApi, studentsApi } from '../../lib/api/classroomEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
+import { teacherSchoolYearsApi } from '../../lib/api/schoolYearEndpoints';
 import { useAuth } from '../../lib/auth/context';
 
-// Chi tiết lớp (nhiều tab) — giáo viên. Đầu trang: tên lớp, khối và cấp học, năm học, sĩ số; "Sửa lớp". Tab Học sinh dựng
+// Chi tiết lớp (nhiều tab) — giáo viên. Đầu trang: tên lớp, khối và cấp học, năm học, sĩ số, vai trò của thầy cô ở lớp (chủ nhiệm hay dạy môn nào)
+// và giáo viên chủ nhiệm; "Sửa lớp" và "Lên lớp" (sang lớp thầy cô chủ nhiệm ở năm học sau) chỉ với giáo viên chủ nhiệm. Tab Học sinh dựng
 // ở chức năng này; tab Bài học dựng ở chức năng bài học theo cấp; các tab Tiến độ, Thành thạo, Gợi ý ôn tập dựng ở chức năng thống kê và gợi ý. Tab đang mở
 // nằm trên URL (?tab=). Phiếu đăng nhập hiện ngay sau khi thêm học sinh hoặc đặt lại mật khẩu.
 
@@ -51,6 +56,19 @@ export default function ClassDetailPage() {
   const tab = readTab(searchParams.get('tab'));
   const [editing, setEditing] = useState(false);
   const [slips, setSlips] = useState<Slips | null>(null);
+  const [promoting, setPromoting] = useState(false);
+  // Lên lớp: lớp đích là lớp thầy cô chủ nhiệm ở năm học sau; chỉ tải khi mở hộp thoại.
+  const myClasses = useMyClasses(promoting);
+  const years = useQuery({
+    queryKey: queryKeys.teacherSchoolYears,
+    queryFn: () => teacherSchoolYearsApi.list().then((r) => r.data.items),
+    enabled: promoting,
+  });
+  const learning = useQuery({
+    queryKey: queryKeys.classStudents(classId, { status: 'active', page: 1, pageSize: 100 }),
+    queryFn: () => studentsApi.list(classId, { status: 'active', page: 1, pageSize: 100 }).then((r) => r.data.items),
+    enabled: promoting,
+  });
 
   const detail = useQuery({
     queryKey: queryKeys.classDetail(classId),
@@ -112,13 +130,22 @@ export default function ClassDetailPage() {
             <span>
               Sĩ số <strong className="type-mono-label text-on-surface">{`${classRoom.activeStudentCount} / ${classRoom.maxStudents}`}</strong>
             </span>
+            <span>{classRoleText(classRoom)}</span>
           </span>
         }
         actions={
-          <Button variant="secondary" onClick={() => setEditing(true)}>
-            <Icon name="pencil" size={16} />
-            Sửa lớp
-          </Button>
+          classRoom.isHomeroom ? (
+            <>
+              <Button variant="secondary" onClick={() => setPromoting(true)} disabled={classRoom.activeStudentCount === 0}>
+                <Icon name="arrow-up" size={16} />
+                Lên lớp
+              </Button>
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                <Icon name="pencil" size={16} />
+                Sửa lớp
+              </Button>
+            </>
+          ) : undefined
         }
       />
 
@@ -147,6 +174,27 @@ export default function ClassDetailPage() {
             void refresh();
           }}
           onClose={() => setEditing(false)}
+        />
+      )}
+      {promoting && (
+        <PromoteClassDialog
+          fromClassName={classRoom.name}
+          students={learning.data?.filter((s) => s.enrollmentStatus === 'ACTIVE')}
+          studentsLoading={learning.isPending}
+          targets={promotionTargets(
+            (myClasses.data?.items ?? []).filter((c) => c.isHomeroom),
+            classRoom,
+            new Map((years.data ?? []).map((y) => [y.id, y.startDate])),
+          )}
+          targetsLoading={myClasses.isPending || years.isPending}
+          yearNames={new Map((years.data ?? []).map((y) => [y.id, y.name]))}
+          onPromote={(body) => classesApi.promote(classRoom.id, body)}
+          onDone={(message) => {
+            setPromoting(false);
+            toast.success(message);
+            void refresh();
+          }}
+          onClose={() => setPromoting(false)}
         />
       )}
       {slips && (

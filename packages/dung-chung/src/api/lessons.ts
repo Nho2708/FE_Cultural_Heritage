@@ -459,6 +459,10 @@ export interface StudentQuiz {
   questionCount: number;
   state: StudentQuizState;
   stateLabel: string;
+  /** Đợt kiểm tra của lớp em (giờ mở, giờ đóng ở trên là của đợt này); vắng khi máy chủ cũ hoặc giáo viên xem trước. */
+  quizSessionId?: number | null;
+  /** Mã bài kiểm tra của lớp em. */
+  accessCode?: string | null;
 }
 
 /** Bài học như học sinh nhận: nội dung đã lọc theo khung của cấp lớp em. */

@@ -3,6 +3,7 @@
 // diện web ở `/ui`, bộ giao diện theo cấp học ở `/theme`, CSS token ở `/styles/*`.
 
 export * from './billing';
+export * from './enrollments';
 export * from './attempts';
 export * from './cn';
 export * from './files';

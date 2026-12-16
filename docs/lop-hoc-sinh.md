@@ -29,6 +29,16 @@ Phần giao diện của luồng này trên hai ứng dụng web, nối với ba
 - Lớp đủ 60 học sinh đang hoạt động thì "Thêm học sinh" và "Nhập danh sách" bị khóa kèm lý do.
 - Danh sách tải lại khi thầy cô quay lại cửa sổ (em có thể vừa đăng nhập hoặc đổi mật khẩu).
 
+### Chủ nhiệm và dạy môn, chuyển lớp, lên lớp
+
+- Lớp hiện với giáo viên có hai vai: **chủ nhiệm** (`isHomeroom`) và **dạy môn** được quản trị trường phân công (`mySubjects`). Bảng Lớp học có cột "Thầy cô ở lớp"
+  ("Chủ nhiệm", "Dạy …", "Chủ nhiệm: …"); chỉ lớp chủ nhiệm có nút sửa, xóa.
+- Chi tiết lớp ghi vai của thầy cô dưới tên lớp. Giáo viên dạy môn chỉ xem danh sách học sinh (không thêm, sửa, vô hiệu, xóa, đặt lại mật khẩu, chuyển lớp), kèm lời nhắc tên giáo viên chủ nhiệm.
+- Giáo viên chủ nhiệm: "Chuyển lớp" từng em (nút mũi tên trên dòng) sang lớp khác mình chủ nhiệm **cùng năm học**; "Lên lớp" ở đầu trang chuyển cả lớp hoặc từng em sang lớp mình chủ nhiệm
+  ở **năm học sau** (cùng khối hoặc khối trên). Lớp đích ghi khối, năm học, số chỗ còn; câu từ chối của máy chủ (đang làm bài kiểm tra, đủ sĩ số, năm học đã đóng) hiện trong hộp.
+- Em đã lên lớp (ghi danh đã học xong) vẫn ở danh sách lớp cũ để xem kết quả, nhãn "Đã lên lớp", không chọn và không thao tác được. Em đã chuyển lớp không còn ở lớp cũ.
+- Quản trị trường làm các việc này cho mọi lớp ở màn hình "Lớp và phân công giảng dạy" (`/truong/lop`).
+
 ### Sửa khối sang cấp khác
 
 Hộp thoại sửa lớp cảnh báo ngay khi đổi sang cấp khác. Nếu lớp đã có bài học, máy chủ trả 422 `CLASS_LEVEL_CHANGE_NEEDS_CONFIRMATION`

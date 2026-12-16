@@ -81,13 +81,14 @@ const TEACHER: readonly NavSpec[] = [
 ];
 
 /**
- * Thanh bên /truong: Tổng quan. Môn học và bài học: Thư viện bài mẫu. Lớp học, học và thi: Năm học.
+ * Thanh bên /truong: Tổng quan. Môn học và bài học: Thư viện bài mẫu. Lớp học, học và thi: Năm học · Lớp và phân công.
  * Trường và gói dịch vụ: Trường · Giáo viên · Gói đã mua.
  */
 const SCHOOL: readonly NavSpec[] = [
   { screen: 'schoolOverview', label: 'Tổng quan', icon: 'bar-chart' },
   { screen: 'schoolLessonLibrary', label: 'Thư viện bài mẫu', icon: 'cards', module: 'teaching' },
   { screen: 'schoolYears', label: 'Năm học', icon: 'calendar', module: 'classes' },
+  { screen: 'schoolClasses', label: 'Lớp và phân công', icon: 'users', module: 'classes' },
   { screen: 'schoolInfo', label: 'Trường', icon: 'building', module: 'school' },
   { screen: 'schoolTeachers', label: 'Giáo viên', icon: 'users', module: 'school' },
   { screen: 'schoolSubscription', label: 'Gói đã mua', icon: 'star', module: 'school' },

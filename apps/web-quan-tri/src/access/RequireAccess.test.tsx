@@ -120,6 +120,7 @@ describe('route guard theo ma trận phân quyền', () => {
       'Tổng quan',
       'Thư viện bài mẫu',
       'Năm học',
+      'Lớp và phân công',
       'Trường',
       'Giáo viên',
       'Gói đã mua',

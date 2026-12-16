@@ -365,7 +365,9 @@ function PlanBoard({ yearId, gradeSubjectId }: { yearId: number; gradeSubjectId:
                   setRemoveError(null);
                   setRemoving(item);
                 }}
-                onAssign={() => setAssigning({ id: item.lessonId, title: item.title, grade: data.grade, subjectName: data.subjectName, status: item.status })}
+                onAssign={() =>
+                  setAssigning({ id: item.lessonId, title: item.title, grade: data.grade, subjectName: data.subjectName, gradeSubjectId, status: item.status })
+                }
                 onDragStart={() => setDragIndex(index)}
                 onDragOver={(event) => {
                   if (dragIndex !== null) event.preventDefault();

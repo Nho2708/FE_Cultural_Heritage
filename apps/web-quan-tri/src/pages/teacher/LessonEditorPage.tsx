@@ -764,7 +764,14 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
       {codeTarget && <LessonCodeDialog target={codeTarget} onClose={() => setCodeTarget(null)} />}
       {assigning && (
         <AssignLessonDialog
-          lesson={{ id: lesson.id, title: lesson.title, grade: lesson.grade, subjectName: lesson.subjectName, status: lesson.status }}
+          lesson={{
+            id: lesson.id,
+            title: lesson.title,
+            grade: lesson.grade,
+            subjectName: lesson.subjectName,
+            gradeSubjectId: lesson.gradeSubjectId,
+            status: lesson.status,
+          }}
           notice={assigning.notice}
           onClose={() => {
             setAssigning(null);

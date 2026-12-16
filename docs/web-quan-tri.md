@@ -24,7 +24,7 @@ ma trận phân quyền. Khóa màn hình đặt theo nghĩa (`login`, `schoolTe
 | `/` | — | Mọi người | Khách → Đăng nhập; người đã đăng nhập → trang mặc định của vai trò |
 | Hồ sơ cá nhân | `/tai-khoan` | Ba vai trò | Hiện trong khu làm việc của người đang đăng nhập |
 | Giáo viên | `/giao-vien` | TEACHER | Thanh bên: nhóm "Môn học và bài học" (Bài học · Kế hoạch dạy học · Thư viện bài mẫu), nhóm "Lớp học, học và thi" (Lớp học · Ngân hàng câu hỏi · Bài kiểm tra). Bài học (danh sách, tạo theo môn học của khối, soạn, giao cho lớp, mã bài học của từng lớp, kế hoạch dạy học, nhân bản) dựng ở [bai-hoc-theo-cap.md](bai-hoc-theo-cap.md). Bài kiểm tra (danh sách, soạn và phát hành, chọn câu từ ngân hàng) dựng ở [bai-kiem-tra.md](bai-kiem-tra.md) |
-| Quản trị trường | `/truong` | ORG_ADMIN | Thanh bên: Tổng quan; nhóm "Môn học và bài học" (Thư viện bài mẫu); "Lớp học, học và thi" (Năm học); "Trường và gói dịch vụ" (Trường · Giáo viên · Gói đã mua) |
+| Quản trị trường | `/truong` | ORG_ADMIN | Thanh bên: Tổng quan; nhóm "Môn học và bài học" (Thư viện bài mẫu); "Lớp học, học và thi" (Năm học · Lớp và phân công); "Trường và gói dịch vụ" (Trường · Giáo viên · Gói đã mua) |
 | Quản trị hệ thống | `/quan-tri` | ADMIN | Thanh bên: Tổng quan · Nhật ký; nhóm "Di sản" (Di sản · Bản dịch · Khách tham quan); "Môn học và bài học" (Khối và môn học · Chủ đề chương trình · Thư viện bài mẫu); "Lớp học, học và thi" (Câu hỏi); "Trường và gói dịch vụ" (Trường · Gói dịch vụ); dark mode theo hệ điều hành |
 
 Ba khu làm việc và màn hình của chúng tách chunk riêng, chỉ tải sau khi cổng khu cho qua. Chân thanh bên của mọi khu có
@@ -44,6 +44,7 @@ Ba khu làm việc và màn hình của chúng tách chunk riêng, chỉ tải s
 | `/truong/chon-goi` | Chọn gói và thanh toán | ORG_ADMIN | Thẻ gói đang bán, khối xác nhận theo loại thao tác, hộp xác nhận rồi chuyển sang VNPay; `?goi=` chọn sẵn gói |
 | `/truong/ket-qua-thanh-toan` | Kết quả thanh toán | ORG_ADMIN | VNPay đưa trình duyệt về; chỉ đọc trạng thái do IPN ghi nhận, tự kiểm tra lại khi đang chờ |
 | `/truong/nam-hoc` | Năm học | ORG_ADMIN | Bảng năm học của trường (ngày bắt đầu, ngày kết thúc, số lớp, Đang mở / Đã đóng); thêm (tên gợi ý năm học hiện hành, bỏ trống ngày thì 05/09 và 31/05 năm sau), sửa ngày (tên khóa khi đã có lớp; máy chủ chặn 422 nếu vẫn đổi), đóng (xác nhận), mở lại. Giáo viên chỉ tạo lớp trong năm học đang mở |
+| `/truong/lop` | Lớp và phân công giảng dạy | ORG_ADMIN | Chọn năm học `?nam-hoc=` và khối `?khoi=`; mỗi lớp: giáo viên chủ nhiệm, sĩ số, bảng môn của khối kèm giáo viên dạy (phân công, đổi, bỏ phân công; câu 409, 422 của máy chủ hiện trong hộp); "Học sinh lớp …" (trạng thái ghi danh, chuyển lớp cùng năm học) và "Lên lớp …" sang lớp của năm học sau (cả lớp hoặc chọn từng em). Năm học đã đóng thì chỉ xem |
 | `/truong/giao-vien` | Giáo viên của trường | ORG_ADMIN | Bảng + bộ đếm "x / tối đa giáo viên"; "Thêm giáo viên" khóa khi đủ hạn mức hoặc không có gói hiệu lực; khóa / mở, xóa mềm; tìm, lọc trạng thái, trang trên URL |
 | (hộp thoại) | Biểu mẫu tài khoản | ORG_ADMIN (giáo viên), ADMIN (quản trị trường) | Họ tên, tên đăng nhập, email, số điện thoại; vai trò cố định theo nơi mở; lỗi trùng dưới đúng ô |
 | `/quan-tri` | Tổng quan và doanh thu | ADMIN | Tới khi dựng: chuyển tới Quản lý trường |

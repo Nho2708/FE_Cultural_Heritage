@@ -192,9 +192,14 @@ function minutesOf(text: string): number | null {
 
 /**
  * Kiểm thiết lập trước khi gửi. `forPublish` thêm điều kiện phát hành (đủ giờ mở, giờ đóng, cấp 3 có thời gian làm); khi soạn
- * thì giờ và thời gian làm cấp 3 được để trống. Cấp 1 không được nhập thời gian làm.
+ * thì giờ và thời gian làm cấp 3 được để trống. Cấp 1 không được nhập thời gian làm. `timesPerClass`: các lớp đang đặt giờ riêng
+ * nên ô giờ chung được để trống khi phát hành (máy chủ xét giờ của từng lớp).
  */
-export function validateQuizDraft(draft: QuizDraft, level: number, options: { forPublish?: boolean } = {}): QuizDraftErrors {
+export function validateQuizDraft(
+  draft: QuizDraft,
+  level: number,
+  options: { forPublish?: boolean; timesPerClass?: boolean } = {},
+): QuizDraftErrors {
   const errors: QuizDraftErrors = {};
   const name = draft.name.trim();
   if (name === '') errors.name = MESSAGES.required('tên bài kiểm tra');
@@ -219,7 +224,7 @@ export function validateQuizDraft(draft: QuizDraft, level: number, options: { fo
   const timeFormat = 'Giờ viết theo dạng giờ:phút ngày/tháng/năm, ví dụ 07:00 06/10/2026.';
   if (draft.openAt.trim() !== '' && open === null) errors.openAt = timeFormat;
   if (draft.closeAt.trim() !== '' && close === null) errors.closeAt = timeFormat;
-  if (options.forPublish && level !== 1) {
+  if (options.forPublish && level !== 1 && !options.timesPerClass) {
     if (draft.openAt.trim() === '') errors.openAt = MESSAGES.required('giờ mở');
     if (draft.closeAt.trim() === '') errors.closeAt = MESSAGES.required('giờ đóng');
   }
@@ -266,6 +271,17 @@ export function sameQuizDraft(a: QuizDraft, b: QuizDraft): boolean {
     a.shuffleQuestions === b.shuffleQuestions &&
     a.showAnswersAfterSubmit === b.showAnswersAfterSubmit
   );
+}
+
+/**
+ * Các lớp làm bài đang đặt giờ riêng: bài có từ hai lớp, có lớp đã đặt giờ mà giờ chung (mọi lớp cùng giờ) không có. Khi đó ô giờ chung
+ * để trống nghĩa là giữ giờ riêng của từng lớp.
+ */
+export function quizHasTimesPerClass(quiz: Pick<QuizDetail, 'openAt' | 'closeAt' | 'sessions'>): boolean {
+  const sessions = quiz.sessions ?? [];
+  if (sessions.length < 2) return false;
+  const anyTime = sessions.some((s) => s.openAt !== null || s.closeAt !== null);
+  return anyTime && (quiz.openAt === null || quiz.closeAt === null);
 }
 
 /** Bài còn nhận bài hoặc chưa tới giờ mở: đang chạy, chặn lưu trữ bài học. */

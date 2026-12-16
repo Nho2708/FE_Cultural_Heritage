@@ -65,6 +65,15 @@ function summaryOf(total: number, rows: QuizRow[]) {
 }
 
 function openCloseOf(row: QuizRow) {
+  // Bài có từ hai lớp mà không có giờ chung: mỗi lớp một giờ (xem bảng Lớp làm bài trong bài kiểm tra).
+  if (classesOf(row).length > 1 && !row.openAt && !row.closeAt) {
+    return (
+      <>
+        <span className="block">Giờ riêng từng lớp</span>
+        <span className="block type-body-s text-on-surface-variant">Xem trong bài kiểm tra</span>
+      </>
+    );
+  }
   if (row.status === 'DRAFT' && !row.openAt && !row.closeAt) {
     return (
       <>

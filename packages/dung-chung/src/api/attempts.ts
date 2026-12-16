@@ -102,6 +102,10 @@ export interface StudentQuizIntro {
   attemptId: number | null;
   attemptStatus: AttemptStatus | null;
   notice: string | null;
+  /** Đợt kiểm tra của lớp em (giờ mở, giờ đóng ở trên là của đợt này); vắng khi máy chủ cũ. */
+  quizSessionId?: number | null;
+  /** Mã bài kiểm tra của lớp em; vắng khi máy chủ cũ hoặc bài chưa phát hành. */
+  accessCode?: string | null;
 }
 
 export interface SavedAnswer {

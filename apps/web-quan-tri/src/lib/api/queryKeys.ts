@@ -35,6 +35,10 @@ export const queryKeys = {
 
   /** Năm học của trường: quản trị trường quản lý, giáo viên đọc để chọn khi tạo, sửa lớp (làm mới cả nhóm sau khi ghi). */
   orgSchoolYears: ['org', 'school-years'] as const,
+  /** Lớp và phân công giảng dạy của trường (quản trị trường): danh sách theo năm học và học sinh của một lớp (làm mới cả nhóm sau khi ghi). */
+  orgClasses: ['org', 'classes'] as const,
+  orgClassList: (schoolYearId: number | null) => ['org', 'classes', 'list', schoolYearId] as const,
+  orgClassStudents: (classId: number) => ['org', 'classes', 'students', classId] as const,
   teacherSchoolYears: ['teacher', 'school-years'] as const,
 
   /** Lớp của giáo viên: danh sách, chi tiết và học sinh của lớp (làm mới cả nhóm sau khi thêm, sửa, xóa). */

@@ -1,5 +1,6 @@
 import type {
   ClassInput,
+  ClassPromotionResult,
   ClassRoom,
   ClassStudent,
   ClassStudentList,
@@ -9,14 +10,17 @@ import type {
   ImportRowBody,
   LoginSheet,
   Paged,
+  PromoteClassBody,
   StudentsCreated,
   StudentStatusFilter,
+  StudentTransferResult,
 } from '@dsvhvn/dung-chung/api';
 import { apiClient, apiRequest } from './client';
 import type { PageQuery } from './endpoints';
 
-// Endpoint của luồng Lớp, học sinh và tài khoản học sinh (khu giáo viên). Giáo viên chỉ thấy lớp do mình phụ trách; lớp
-// hoặc học sinh của người khác trả 404 như không tồn tại. Mật khẩu tạm chỉ có trong phản hồi tạo hoặc đặt lại.
+// Endpoint của luồng Lớp, học sinh và tài khoản học sinh (khu giáo viên). Giáo viên thấy lớp mình chủ nhiệm hoặc được phân công dạy
+// một môn; lớp khác trả 404 như không tồn tại. Sửa, xóa lớp, thay đổi học sinh, chuyển lớp và lên lớp chỉ giáo viên chủ nhiệm làm được
+// (lớp chỉ được phân công dạy cũng trả 404). Mật khẩu tạm chỉ có trong phản hồi tạo hoặc đặt lại.
 
 export interface ClassListQuery extends PageQuery {
   keyword?: string;
@@ -39,6 +43,13 @@ export const classesApi = {
 
   /** Xóa mềm lớp và vô hiệu mọi học sinh đang hoạt động; lớp còn bài kiểm tra đang mở thì bị chặn. */
   remove: (classId: number) => apiRequest<null>(`/teacher/classes/${classId}`, { method: 'DELETE' }),
+
+  /**
+   * Lên lớp: các em đang học lớp (hoặc các em trong `studentIds`) sang lớp của năm học sau, cùng khối hoặc khối kế tiếp; giáo viên phải chủ nhiệm
+   * cả hai lớp. 400 lớp đích sai; 422 lớp không còn em nào, lớp đích không đủ chỗ, năm học đã đóng.
+   */
+  promote: (classId: number, body: PromoteClassBody) =>
+    apiRequest<ClassPromotionResult>(`/teacher/classes/${classId}/promote`, { method: 'POST', body }),
 };
 
 export interface StudentListQuery extends PageQuery {
@@ -92,6 +103,10 @@ export const studentsApi = {
 
   reactivate: (classId: number, studentId: number) =>
     apiRequest<ClassStudent>(`/teacher/classes/${classId}/students/${studentId}/reactivate`, { method: 'POST' }),
+
+  /** Chuyển một em sang lớp khác cùng năm học (giáo viên chủ nhiệm cả hai lớp); em đang làm dở bài kiểm tra, lớp đích đủ 60 em thì 422. */
+  transfer: (classId: number, studentId: number, targetClassId: number) =>
+    apiRequest<StudentTransferResult>(`/teacher/classes/${classId}/students/${studentId}/transfer`, { method: 'POST', body: { targetClassId } }),
 
   /** Xóa mềm học sinh cùng tài khoản; không mở lại được. */
   remove: (classId: number, studentId: number) =>

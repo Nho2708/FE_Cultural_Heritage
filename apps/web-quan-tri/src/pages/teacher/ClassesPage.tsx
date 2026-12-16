@@ -24,6 +24,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useRef, useState, type FormEvent } from 'react';
 import { PATHS } from '../../access/screens';
 import { ClassFields, LevelBadge } from '../../components/classroom/ClassFields';
+import { ClassRole } from '../../components/classroom/ClassRole';
 import { ClassFormDialog } from '../../components/classroom/ClassFormDialog';
 import {
   CLASS_FIELDS,
@@ -44,9 +45,9 @@ import { queryKeys } from '../../lib/api/queryKeys';
 import { teacherSchoolYearsApi } from '../../lib/api/schoolYearEndpoints';
 import { PAGE_SIZE, useListParams } from '../../lib/listParams';
 
-// Lớp học — giáo viên. Danh sách lớp của giáo viên (tên lớp, khối kèm cấp học, năm học, sĩ số, số bài học, số em chưa
-// đăng nhập lần nào); khối "Tạo lớp" ngay trên trang (tên lớp, khối, năm học chọn trong các năm học đang mở của trường); sửa và xóa
-// mềm ở từng dòng; lọc theo khối và năm học. Trường chưa mở năm học nào thì khối "Tạo lớp" nhắc nhờ quản trị trường. Bấm tên lớp
+// Lớp học — giáo viên. Danh sách lớp giáo viên chủ nhiệm hoặc được phân công dạy (tên lớp, khối kèm cấp học, năm học, vai trò của thầy cô
+// ở lớp: chủ nhiệm hay dạy môn nào, sĩ số, số bài học, số em chưa đăng nhập lần nào); khối "Tạo lớp" ngay trên trang (tên lớp, khối, năm học
+// chọn trong các năm học đang mở của trường; người tạo là giáo viên chủ nhiệm); sửa và xóa mềm ở từng dòng chỉ với lớp chủ nhiệm; lọc theo khối và năm học. Trường chưa mở năm học nào thì khối "Tạo lớp" nhắc nhờ quản trị trường. Bấm tên lớp
 // mở Chi tiết lớp. Xóa lớp vô hiệu mọi học sinh đang hoạt động của lớp; lớp còn bài kiểm tra đang mở thì máy chủ không cho xóa.
 
 const GRADE_FILTER = new Map(GRADE_FILTER_OPTIONS.map((o) => [o.value, o.label]));
@@ -244,6 +245,7 @@ export default function ClassesPage() {
                 <Th>Tên lớp</Th>
                 <Th>Khối</Th>
                 <Th>Năm học</Th>
+                <Th>Thầy cô ở lớp</Th>
                 <Th>Sĩ số</Th>
                 <Th>Số bài học</Th>
                 <Th>Chưa đăng nhập lần nào</Th>
@@ -268,6 +270,9 @@ export default function ClassesPage() {
                       {classRoom.schoolYearStatus === 'CLOSED' && <Badge tone="neutral">Đã đóng</Badge>}
                     </span>
                   </Td>
+                  <Td>
+                    <ClassRole classRoom={classRoom} />
+                  </Td>
                   <Td className="type-mono-label">{classRoom.activeStudentCount}</Td>
                   <Td className="type-mono-label">{classRoom.lessonCount}</Td>
                   <Td>
@@ -280,24 +285,26 @@ export default function ClassesPage() {
                     )}
                   </Td>
                   <Td>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Sửa lớp ${classRoom.name}`}
-                        onClick={() => setEditing(classRoom)}
-                      >
-                        <Icon name="pencil" size={18} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Xóa lớp ${classRoom.name}`}
-                        onClick={() => setDeleting(classRoom)}
-                      >
-                        <Icon name="trash" size={18} />
-                      </Button>
-                    </div>
+                    {classRoom.isHomeroom && (
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Sửa lớp ${classRoom.name}`}
+                          onClick={() => setEditing(classRoom)}
+                        >
+                          <Icon name="pencil" size={18} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Xóa lớp ${classRoom.name}`}
+                          onClick={() => setDeleting(classRoom)}
+                        >
+                          <Icon name="trash" size={18} />
+                        </Button>
+                      </div>
+                    )}
                   </Td>
                 </Tr>
               ))}
@@ -314,7 +321,8 @@ export default function ClassesPage() {
         </div>
       )}
       <p className="type-body-s text-on-surface-variant">
-        Bấm tên lớp để mở Chi tiết lớp. Xóa lớp là xóa mềm; lớp còn bài kiểm tra đang mở thì không xóa được.
+        Bấm tên lớp để mở Chi tiết lớp. Chỉ giáo viên chủ nhiệm sửa, xóa lớp và quản lý học sinh; lớp được phân công dạy môn thì thầy cô giao bài
+        của môn đó và xem kết quả. Xóa lớp là xóa mềm; lớp còn bài kiểm tra đang mở thì không xóa được.
       </p>
 
       {editing && (

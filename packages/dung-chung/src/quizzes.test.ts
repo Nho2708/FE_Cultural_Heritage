@@ -13,6 +13,7 @@ import {
   parseDateTimeInput,
   parsePoint,
   quizDraftToBody,
+  quizHasTimesPerClass,
   quizNeedsOpenWindow,
   sameQuizDraft,
   submissionRatio,
@@ -224,5 +225,25 @@ describe('giờ và mã của bài kiểm tra', () => {
     expect(isWellFormedAccessCode('KT4M9P2R')).toBe(true);
     expect(isWellFormedAccessCode('KT4M9P20')).toBe(false);
     expect(spacedLessonCode('KT4M9P2R')).toBe('KT 4M9 P2R');
+  });
+});
+
+describe('giờ riêng của từng lớp', () => {
+  const session = (id: number, openAt: string | null, closeAt: string | null) =>
+    ({ id, openAt, closeAt }) as NonNullable<QuizDetail['sessions']>[number];
+
+  it('bài có từ hai lớp, có lớp đã đặt giờ mà không có giờ chung thì là giờ riêng', () => {
+    const two = [session(1, '2026-10-06T00:00:00Z', '2026-10-07T10:00:00Z'), session(2, '2026-10-08T00:00:00Z', '2026-10-09T10:00:00Z')];
+    expect(quizHasTimesPerClass({ openAt: null, closeAt: null, sessions: two })).toBe(true);
+    expect(quizHasTimesPerClass({ openAt: '2026-10-06T00:00:00Z', closeAt: '2026-10-07T10:00:00Z', sessions: two })).toBe(false);
+    expect(quizHasTimesPerClass({ openAt: null, closeAt: null, sessions: [session(1, null, null), session(2, null, null)] })).toBe(false);
+    expect(quizHasTimesPerClass({ openAt: null, closeAt: null, sessions: [two[0]!] })).toBe(false);
+    expect(quizHasTimesPerClass({ openAt: null, closeAt: null })).toBe(false);
+  });
+
+  it('khi các lớp đặt giờ riêng, ô giờ chung được để trống lúc phát hành', () => {
+    const draft = { ...emptyQuizDraft('Bài kiểm tra'), timeLimitMinutes: '15' };
+    expect(validateQuizDraft(draft, 2, { forPublish: true })).toMatchObject({ openAt: 'Vui lòng nhập giờ mở.', closeAt: 'Vui lòng nhập giờ đóng.' });
+    expect(validateQuizDraft(draft, 2, { forPublish: true, timesPerClass: true })).toEqual({});
   });
 });

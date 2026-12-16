@@ -31,7 +31,9 @@ export interface QuizRow {
   statusLabel: string;
   openState: QuizOpenState;
   openStateLabel: string;
+  /** Giờ mở chung khi mọi lớp cùng giờ; các lớp đặt giờ riêng thì null. */
   openAt: string | null;
+  /** Giờ đóng chung khi mọi lớp cùng giờ; các lớp đặt giờ riêng thì null. */
   closeAt: string | null;
   timeLimitMinutes: number | null;
   difficultyLevel: QuestionDifficulty | null;
@@ -100,7 +102,9 @@ export interface QuizDetail {
   lessonId: number;
   lessonTitle: string | null;
   lessonStatus: ContentStatus | null;
-  /** Mã riêng của bài kiểm tra, có từ lúc phát hành lần đầu. */
+  /**
+   * Mã bài kiểm tra khi bài có đúng một lớp làm bài (một đợt); nhiều lớp thì mỗi lớp một mã ở `sessions`. Có từ lúc phát hành.
+   */
   accessCode: string | null;
   lessonAccessCode: string | null;
   /** Chỉ có khi bài học giao đúng một lớp; mọi lớp ở `classes`. */
@@ -113,7 +117,9 @@ export interface QuizDetail {
   timeLimitMinutes: number | null;
   timeLimitRule: TimeLimitRule;
   timeLimitRuleText: string;
+  /** Giờ mở chung: chỉ có khi mọi lớp cùng giờ mở; các lớp đặt giờ riêng thì null (xem `sessions`). */
   openAt: string | null;
+  /** Giờ đóng chung, như `openAt`. */
   closeAt: string | null;
   shuffleQuestions: boolean;
   showAnswersAfterSubmit: boolean;
@@ -135,6 +141,58 @@ export interface QuizDetail {
   updatedAt: string | null;
   /** Các lớp đã được giao bài học của bài kiểm tra; vắng khi máy chủ cũ. */
   classes?: LessonAssignmentBrief[];
+  /** Đợt kiểm tra của từng lớp làm bài: mã, giờ mở, giờ đóng, trạng thái, số lượt; vắng khi máy chủ cũ. */
+  sessions?: QuizSession[];
+}
+
+/** ACTIVE: lớp còn làm được bài (theo giờ); CLOSED: thầy cô hoặc hệ thống đã đóng bài của lớp này. */
+export type QuizSessionStatus = 'ACTIVE' | 'CLOSED';
+
+/**
+ * Đợt kiểm tra của một lớp: mỗi lớp được giao bài học có một đợt với mã bài kiểm tra, giờ mở và giờ đóng riêng.
+ * `needsSchedule` bật khi lớp cấp 2, 3 chưa có đủ giờ mở và giờ đóng (học sinh thấy "Chưa mở").
+ */
+export interface QuizSession {
+  id: number;
+  quizId: number;
+  assignedLessonId: number;
+  classId: number;
+  className: string | null;
+  /** Có từ lúc phát hành. */
+  accessCode: string | null;
+  openAt: string | null;
+  closeAt: string | null;
+  status: QuizSessionStatus;
+  openState: QuizOpenState;
+  openStateLabel: string;
+  needsSchedule: boolean;
+  /** Số học sinh của lớp. */
+  studentCount: number;
+  submittedCount: number;
+  inProgressCount: number;
+  createdAt: string;
+}
+
+export interface QuizSessionList {
+  quizId: number;
+  quizName: string | null;
+  quizStatus: QuizStatus | null;
+  items: QuizSession[];
+}
+
+/** Giờ riêng của một lớp; để trống là bỏ giờ đó. Bài đã phát hành ở cấp 2, 3 phải có đủ hai giờ. */
+export interface UpdateQuizSessionBody {
+  openAt: string | null;
+  closeAt: string | null;
+}
+
+export interface CloseQuizSessionResult {
+  session: QuizSession;
+  /** Số lượt đang dở của lớp được tự nộp. */
+  expiredAttempts: number;
+  /** Lớp cuối cùng vừa đóng nên bài kiểm tra cũng đã đóng. */
+  quizClosed: boolean;
+  message: string;
 }
 
 export interface CreateQuizBody {
@@ -206,6 +264,9 @@ export const QUIZ_ENDPOINTS = {
   close: (id: number) => `/teacher/quizzes/${id}/close`,
   duplicate: (id: number) => `/teacher/quizzes/${id}/duplicate`,
   notifyClass: (id: number) => `/teacher/quizzes/${id}/notify-class`,
+  sessions: (id: number) => `/teacher/quizzes/${id}/sessions`,
+  session: (sessionId: number) => `/teacher/quiz-sessions/${sessionId}`,
+  closeSession: (sessionId: number) => `/teacher/quiz-sessions/${sessionId}/close`,
 } as const;
 
 export function createQuizzesApi(client: ApiClient) {
@@ -258,6 +319,13 @@ export function createQuizzesApi(client: ApiClient) {
      */
     notifyClass: (id: number, message: string | null, classId?: number | null) =>
       request<NotifyClassResult>(QUIZ_ENDPOINTS.notifyClass(id), { method: 'POST', body: classId ? { message, classId } : { message } }),
+    /** Đợt kiểm tra của từng lớp làm bài. */
+    sessions: (id: number) => request<QuizSessionList>(QUIZ_ENDPOINTS.sessions(id)),
+    /** Đặt giờ mở, giờ đóng riêng cho một lớp; lớp đã có em làm bài thì không đổi được giờ mở (422). */
+    updateSession: (sessionId: number, body: UpdateQuizSessionBody) =>
+      request<QuizSession>(QUIZ_ENDPOINTS.session(sessionId), { method: 'PUT', body }),
+    /** Đóng bài của một lớp (không mở lại); lượt đang dở của lớp được tự nộp. Lớp cuối cùng đóng thì bài kiểm tra cũng đóng. */
+    closeSession: (sessionId: number) => request<CloseQuizSessionResult>(QUIZ_ENDPOINTS.closeSession(sessionId), { method: 'POST' }),
   };
 }
 

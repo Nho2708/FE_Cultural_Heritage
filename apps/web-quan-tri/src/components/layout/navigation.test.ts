@@ -17,11 +17,11 @@ describe('thanh bên gom theo mô-đun', () => {
     ]);
   });
 
-  it('quản trị trường: không có nhóm Di sản; Năm học nằm ở nhóm Lớp học, học và thi', () => {
+  it('quản trị trường: không có nhóm Di sản; Năm học, Lớp và phân công nằm ở nhóm Lớp học, học và thi', () => {
     expect(shape(schoolNav('ORG_ADMIN'))).toEqual([
       [null, ['Tổng quan']],
       ['Môn học và bài học', ['Thư viện bài mẫu']],
-      ['Lớp học, học và thi', ['Năm học']],
+      ['Lớp học, học và thi', ['Năm học', 'Lớp và phân công']],
       ['Trường và gói dịch vụ', ['Trường', 'Giáo viên', 'Gói đã mua']],
     ]);
   });

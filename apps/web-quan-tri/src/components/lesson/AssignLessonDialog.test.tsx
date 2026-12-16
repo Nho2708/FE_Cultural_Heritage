@@ -83,6 +83,24 @@ describe('Giao cho lớp', () => {
     expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
   });
 
+  it('lớp chỉ được phân công dạy môn khác thì không có trong danh sách giao; lớp được phân công đúng môn của bài thì có', async () => {
+    signInAs('TEACHER');
+    const page = {
+      ...classPage,
+      items: [
+        ...classPage.items,
+        classOf(6, { name: '7A4', isHomeroom: false, mySubjects: [{ gradeSubjectId: 99, subjectName: 'Ngữ văn' }] }),
+        classOf(7, { name: '7A5', isHomeroom: false, mySubjects: [{ gradeSubjectId: 7, subjectName: 'Lịch sử và Địa lí' }] }),
+      ],
+    };
+    api((call) => (call.path.startsWith('/teacher/classes?') ? envelope(200, { data: page }) : undefined));
+    const { dialog } = await openDialog();
+
+    expect(await within(dialog).findByRole('checkbox', { name: 'Lớp 7A5' })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(2);
+    expect(within(dialog).queryByRole('checkbox', { name: 'Lớp 7A4' })).not.toBeInTheDocument();
+  });
+
   it('giao thêm: chưa chọn lớp hoặc giờ sai thì báo ngay, không gọi máy chủ; đúng thì gửi giờ theo múi giờ Việt Nam', async () => {
     signInAs('TEACHER');
     const added = assignedOf(3, { classId: 4, className: '7A3', accessCode: 'BH4M8N2P', openAt: '2026-10-20T00:00:00Z' });

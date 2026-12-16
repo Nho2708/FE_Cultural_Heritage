@@ -33,6 +33,8 @@ export interface AssignTarget {
   title: string | null;
   grade: number;
   subjectName?: string | null;
+  /** Môn học của khối của bài: lớp chỉ được phân công dạy môn khác thì không giao được (máy chủ cũng chặn). */
+  gradeSubjectId?: number | null;
   status: ContentStatus | null;
 }
 
@@ -242,9 +244,11 @@ export function AssignLessonDialog({ lesson, notice, onClose }: AssignLessonDial
   const classes = useMyClasses();
 
   const assignedIds = new Set((assignments.data ?? []).map((a) => a.classId));
-  // Lớp chọn được: cùng khối với bài, năm học đang mở, chưa được giao bài này.
+  // Lớp chọn được: cùng khối với bài, năm học đang mở, chưa được giao bài này, thầy cô chủ nhiệm hoặc được phân công dạy đúng môn của bài.
+  const teachesSubject = (c: ClassRoom) =>
+    c.isHomeroom || !lesson.gradeSubjectId || (c.mySubjects ?? []).some((s) => s.gradeSubjectId === lesson.gradeSubjectId);
   const candidates: ClassRoom[] = (classes.data?.items ?? []).filter(
-    (c) => c.grade === lesson.grade && c.schoolYearStatus !== 'CLOSED' && !assignedIds.has(c.id),
+    (c) => c.grade === lesson.grade && c.schoolYearStatus !== 'CLOSED' && !assignedIds.has(c.id) && teachesSubject(c),
   );
   const published = lesson.status === 'PUBLISHED';
   const subject = gradeSubjectLabel(lesson.grade, lesson.subjectName);

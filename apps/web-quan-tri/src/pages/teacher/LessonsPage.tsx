@@ -297,7 +297,14 @@ export default function LessonsPage() {
                             variant="ghost"
                             size="icon"
                             aria-label={`Giao "${title}" cho lớp`}
-                            onClick={() => setAssigning({ id: row.id, title: row.title, grade: row.grade, subjectName: row.subjectName, status: row.status })}
+                            onClick={() => setAssigning({
+                                id: row.id,
+                                title: row.title,
+                                grade: row.grade,
+                                subjectName: row.subjectName,
+                                gradeSubjectId: row.gradeSubjectId,
+                                status: row.status,
+                              })}
                           >
                             <Icon name="users" size={18} />
                           </Button>

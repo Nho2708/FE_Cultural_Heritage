@@ -1,4 +1,4 @@
-// Bảng màn hình và ma trận phân quyền của web quản trị (48 màn hình: xác thực và tài khoản, khu giáo viên, khu quản
+// Bảng màn hình và ma trận phân quyền của web quản trị (54 màn hình: xác thực và tài khoản, khu giáo viên, khu quản
 // trị trường, khu quản trị hệ thống; 12 hộp thoại không có URL). Đây là nguồn duy nhất cho route guard, thanh bên và
 // menu tài khoản. Tên màn hình bằng lời, khóa đặt theo nghĩa. Học sinh không dùng web quản trị (web học tập riêng).
 // Ẩn menu ở giao diện chỉ để tiện dùng; backend tự kiểm vai trò ở mọi endpoint.
@@ -47,6 +47,9 @@ export const SCREENS = [
   { key: 'classDetail', name: 'Chi tiết lớp', area: 'teacher', actors: TEACHER, path: '/giao-vien/lop/:lop' },
   { key: 'addStudents', name: 'Thêm học sinh và tạo tài khoản', area: 'teacher', actors: TEACHER, path: null },
   { key: 'loginSlips', name: 'Phiếu đăng nhập của học sinh', area: 'teacher', actors: TEACHER, path: null },
+  // Giáo viên chủ nhiệm mở từ Chi tiết lớp; quản trị trường mở từ Lớp và phân công giảng dạy.
+  { key: 'studentTransfer', name: 'Chuyển lớp học sinh', area: 'teacher', actors: ['TEACHER', 'ORG_ADMIN'], path: null },
+  { key: 'classPromotion', name: 'Lên lớp', area: 'teacher', actors: ['TEACHER', 'ORG_ADMIN'], path: null },
   {
     key: 'studentRecord',
     name: 'Hồ sơ học tập của học sinh',
@@ -97,6 +100,8 @@ export const SCREENS = [
   { key: 'schoolSubscription', name: 'Gói đã mua', area: 'school', actors: ORG_ADMIN, path: '/truong/goi' },
   { key: 'schoolTeachers', name: 'Giáo viên của trường', area: 'school', actors: ORG_ADMIN, path: '/truong/giao-vien' },
   { key: 'schoolYears', name: 'Năm học', area: 'school', actors: ORG_ADMIN, path: '/truong/nam-hoc' },
+  { key: 'schoolClasses', name: 'Lớp và phân công giảng dạy', area: 'school', actors: ORG_ADMIN, path: '/truong/lop' },
+  { key: 'teachingAssignmentForm', name: 'Phân công giáo viên dạy môn', area: 'school', actors: ORG_ADMIN, path: null },
   { key: 'schoolLessonLibrary', name: 'Thư viện bài mẫu của trường', area: 'school', actors: ORG_ADMIN, path: '/truong/thu-vien-bai-mau' },
   // Quản trị trường mở để tạo giáo viên; quản trị hệ thống mở từ Chi tiết trường để tạo quản trị trường.
   { key: 'accountForm', name: 'Biểu mẫu tài khoản', area: 'school', actors: ['ORG_ADMIN', 'ADMIN'], path: null },

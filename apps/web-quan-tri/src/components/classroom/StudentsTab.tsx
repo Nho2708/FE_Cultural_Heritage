@@ -1,4 +1,4 @@
-import { MESSAGES, focusFirstInvalid, formatDateTime, splitApiError, validateFullName } from '@dsvhvn/dung-chung';
+import { ENROLLMENT_STATUS_LABEL, MESSAGES, focusFirstInvalid, formatDateTime, splitApiError, transferTargets, validateFullName } from '@dsvhvn/dung-chung';
 import { errorMessage, type ApiResult, type ClassRoom, type ClassStudent, type LoginSheet, type StudentStatusFilter } from '@dsvhvn/dung-chung/api';
 import {
   Badge,
@@ -27,12 +27,16 @@ import { PATHS } from '../../access/screens';
 import { studentsApi, type StudentListQuery } from '../../lib/api/classroomEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { PAGE_SIZE, slugMap, useListParams } from '../../lib/listParams';
+import { useMyClasses } from '../lesson/gradeSubjects';
 import { AddStudentsDialog, type AddMode, type StudentsAdded } from './AddStudentsDialog';
+import { TransferStudentDialog } from './TransferStudentDialog';
 
 // Tab Học sinh của Chi tiết lớp: bảng mã học sinh, họ tên, trạng thái (Hoạt động / Đã vô hiệu), lần đăng nhập gần nhất, đã
 // đổi mật khẩu lần đầu chưa (lớp cấp 1 không có cột này vì em không phải đổi). "Thêm học sinh" và "Nhập danh sách" mở hộp thoại Thêm học sinh; sửa họ tên tại chỗ; vô hiệu /
 // mở lại và xóa mềm qua hộp xác nhận chung; chọn một hoặc nhiều em đang hoạt động rồi "Đặt lại mật khẩu" (hộp xác nhận chung,
-// sau đó hiện Phiếu đăng nhập mới). Mã học sinh và lớp không sửa được; học sinh không chuyển sang lớp khác.
+// sau đó hiện Phiếu đăng nhập mới); "Chuyển lớp" từng em sang lớp khác thầy cô chủ nhiệm cùng năm học. Mã học sinh không sửa được.
+// Các thao tác này chỉ giáo viên chủ nhiệm làm được; giáo viên được phân công dạy môn chỉ xem danh sách. Em đã lên lớp (ghi danh đã học xong)
+// vẫn hiện để xem kết quả, đánh dấu "Đã lên lớp", không chọn và không thao tác được ở lớp này.
 
 const STATUS_SLUG = slugMap<Exclude<StudentStatusFilter, 'all'>>({ active: 'hoat-dong', inactive: 'da-vo-hieu' });
 
@@ -155,10 +159,15 @@ export function StudentsTab({ classRoom, onSlips }: StudentsTabProps) {
   const [adding, setAdding] = useState<AddMode | null>(null);
   const [action, setAction] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
+  const [transferring, setTransferring] = useState<ClassStudent | null>(null);
+  const canManage = classRoom.isHomeroom;
+  // Lớp chuyển đến: lớp khác thầy cô chủ nhiệm trong cùng năm học (chỉ tải khi mở hộp thoại).
+  const myClasses = useMyClasses(transferring !== null);
+  const transferTo = transferTargets((myClasses.data?.items ?? []).filter((c) => c.isHomeroom), classRoom);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.classes });
   const items = useMemo(() => list.data?.items ?? [], [list.data]);
-  const selectable = items.filter((s) => s.isActive);
+  const selectable = canManage ? items.filter((s) => s.isActive && s.enrollmentStatus !== 'COMPLETED') : [];
   const allSelected = selectable.length > 0 && selectable.every((s) => selected.has(s.id));
   const activeCount = list.data?.activeCount ?? classRoom.activeStudentCount;
   const maxStudents = list.data?.maxStudents ?? classRoom.maxStudents;
@@ -248,18 +257,26 @@ export function StudentsTab({ classRoom, onSlips }: StudentsTabProps) {
         <p className="type-body-m text-on-surface-variant">
           <strong className="type-mono-label text-on-surface">{`${activeCount} / ${maxStudents}`}</strong> học sinh đang hoạt động.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" onClick={() => setAdding('nhap-danh-sach')} disabled={full}>
-            <Icon name="upload" size={16} />
-            Nhập danh sách
-          </Button>
-          <Button onClick={() => setAdding('tung-em')} disabled={full}>
-            <Icon name="plus" size={16} />
-            Thêm học sinh
-          </Button>
-        </div>
+        {canManage && (
+          <div className="flex flex-wrap gap-3">
+            <Button variant="secondary" onClick={() => setAdding('nhap-danh-sach')} disabled={full}>
+              <Icon name="upload" size={16} />
+              Nhập danh sách
+            </Button>
+            <Button onClick={() => setAdding('tung-em')} disabled={full}>
+              <Icon name="plus" size={16} />
+              Thêm học sinh
+            </Button>
+          </div>
+        )}
       </div>
-      {full && <InlineMessage tone="warning">Lớp đã đủ {maxStudents} học sinh đang hoạt động. Vô hiệu hoặc xóa em không còn học để thêm học sinh mới.</InlineMessage>}
+      {!canManage && (
+        <InlineMessage tone="info">
+          Thầy cô được phân công dạy môn ở lớp này nên chỉ xem danh sách học sinh. Thêm, sửa học sinh, đặt lại mật khẩu và chuyển lớp do giáo viên
+          chủ nhiệm{classRoom.homeroomTeacherName ? ` ${classRoom.homeroomTeacherName}` : ''} thực hiện.
+        </InlineMessage>
+      )}
+      {canManage && full && <InlineMessage tone="warning">Lớp đã đủ {maxStudents} học sinh đang hoạt động. Vô hiệu hoặc xóa em không còn học để thêm học sinh mới.</InlineMessage>}
 
       <div className="flex flex-col gap-3 dsvmd:flex-row dsvmd:items-end">
         <SearchForm
@@ -317,81 +334,99 @@ export function StudentsTab({ classRoom, onSlips }: StudentsTabProps) {
           <Table caption="Học sinh của lớp" busy={list.isFetching}>
             <thead>
               <tr>
-                <Th className="w-12">
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-primary"
-                    aria-label="Chọn tất cả học sinh đang hoạt động trên trang này"
-                    checked={allSelected}
-                    disabled={selectable.length === 0}
-                    onChange={(e) => toggleAll(e.target.checked)}
-                  />
-                </Th>
+                {canManage && (
+                  <Th className="w-12">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-primary"
+                      aria-label="Chọn tất cả học sinh đang hoạt động trên trang này"
+                      checked={allSelected}
+                      disabled={selectable.length === 0}
+                      onChange={(e) => toggleAll(e.target.checked)}
+                    />
+                  </Th>
+                )}
                 <Th>Mã học sinh</Th>
                 <Th>Họ tên</Th>
                 <Th>Trạng thái</Th>
                 <Th>Đăng nhập gần nhất</Th>
                 {!isPrimary && <Th>Đã đổi mật khẩu lần đầu</Th>}
-                <Th className="text-right">Hành động</Th>
+                {canManage && <Th className="text-right">Hành động</Th>}
               </tr>
             </thead>
             <tbody>
-              {items.map((student) => (
-                <Tr key={student.id} className={selected.has(student.id) ? 'bg-primary-container/40' : undefined}>
-                  <Td>
-                    <input
-                      type="checkbox"
-                      className="size-5 accent-primary"
-                      aria-label={`Chọn ${student.fullName}`}
-                      checked={selected.has(student.id)}
-                      disabled={!student.isActive}
-                      onChange={(e) => toggle(student, e.target.checked)}
-                    />
-                  </Td>
-                  <Td className="type-mono-label whitespace-nowrap">{student.studentCode}</Td>
-                  <Td className="font-medium">
-                    {editingId === student.id ? (
-                      <RenameCell student={student} onSave={(name) => rename(student, name)} onCancel={() => setEditingId(null)} />
-                    ) : (
-                      <TextLink to={PATHS.studentRecord(classRoom.id, student.id)}>{student.fullName}</TextLink>
+              {items.map((student) => {
+                const left = student.enrollmentStatus === 'COMPLETED';
+                return (
+                  <Tr key={student.id} className={selected.has(student.id) ? 'bg-primary-container/40' : undefined}>
+                    {canManage && (
+                      <Td>
+                        <input
+                          type="checkbox"
+                          className="size-5 accent-primary"
+                          aria-label={`Chọn ${student.fullName}`}
+                          checked={selected.has(student.id)}
+                          disabled={!student.isActive || left}
+                          onChange={(e) => toggle(student, e.target.checked)}
+                        />
+                      </Td>
                     )}
-                  </Td>
-                  <Td>
-                    <Badge tone={student.isActive ? 'success' : 'danger'}>{student.isActive ? 'Hoạt động' : 'Đã vô hiệu'}</Badge>
-                  </Td>
-                  <Td className="whitespace-nowrap">
-                    {student.lastLoginAt ? (
-                      <span className="type-mono-label">{formatDateTime(student.lastLoginAt)}</span>
-                    ) : (
-                      <span className="text-on-surface-muted">Chưa đăng nhập lần nào</span>
-                    )}
-                  </Td>
-                  {!isPrimary && (
-                    <Td>
-                      {student.passwordChanged ? <Badge tone="success">Đã đổi</Badge> : student.isActive ? <Badge tone="warning">Chưa đổi</Badge> : <Blank />}
-                    </Td>
-                  )}
-                  <Td>
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon" aria-label={`Sửa họ tên ${student.fullName}`} onClick={() => setEditingId(student.id)}>
-                        <Icon name="pencil" size={18} />
-                      </Button>
-                      {student.isActive ? (
-                        <Button variant="ghost" size="icon" aria-label={`Vô hiệu ${student.fullName}`} onClick={() => setAction({ kind: 'deactivate', students: [student] })}>
-                          <Icon name="eye-off" size={18} />
-                        </Button>
+                    <Td className="type-mono-label whitespace-nowrap">{student.studentCode}</Td>
+                    <Td className="font-medium">
+                      {editingId === student.id ? (
+                        <RenameCell student={student} onSave={(name) => rename(student, name)} onCancel={() => setEditingId(null)} />
                       ) : (
-                        <Button variant="ghost" size="icon" aria-label={`Mở lại ${student.fullName}`} onClick={() => setAction({ kind: 'reactivate', students: [student] })}>
-                          <Icon name="eye" size={18} />
-                        </Button>
+                        <TextLink to={PATHS.studentRecord(classRoom.id, student.id)}>{student.fullName}</TextLink>
                       )}
-                      <Button variant="ghost" size="icon" aria-label={`Xóa ${student.fullName}`} onClick={() => setAction({ kind: 'delete', students: [student] })}>
-                        <Icon name="trash" size={18} />
-                      </Button>
-                    </div>
-                  </Td>
-                </Tr>
-              ))}
+                    </Td>
+                    <Td>
+                      {left ? (
+                        <Badge tone="neutral">{ENROLLMENT_STATUS_LABEL.COMPLETED}</Badge>
+                      ) : (
+                        <Badge tone={student.isActive ? 'success' : 'danger'}>{student.isActive ? 'Hoạt động' : 'Đã vô hiệu'}</Badge>
+                      )}
+                    </Td>
+                    <Td className="whitespace-nowrap">
+                      {student.lastLoginAt ? (
+                        <span className="type-mono-label">{formatDateTime(student.lastLoginAt)}</span>
+                      ) : (
+                        <span className="text-on-surface-muted">Chưa đăng nhập lần nào</span>
+                      )}
+                    </Td>
+                    {!isPrimary && (
+                      <Td>
+                        {student.passwordChanged ? <Badge tone="success">Đã đổi</Badge> : student.isActive ? <Badge tone="warning">Chưa đổi</Badge> : <Blank />}
+                      </Td>
+                    )}
+                    {canManage && (
+                      <Td>
+                        {!left && (
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="icon" aria-label={`Chuyển lớp ${student.fullName}`} onClick={() => setTransferring(student)}>
+                              <Icon name="chevron-right" size={18} />
+                            </Button>
+                            <Button variant="ghost" size="icon" aria-label={`Sửa họ tên ${student.fullName}`} onClick={() => setEditingId(student.id)}>
+                              <Icon name="pencil" size={18} />
+                            </Button>
+                            {student.isActive ? (
+                              <Button variant="ghost" size="icon" aria-label={`Vô hiệu ${student.fullName}`} onClick={() => setAction({ kind: 'deactivate', students: [student] })}>
+                                <Icon name="eye-off" size={18} />
+                              </Button>
+                            ) : (
+                              <Button variant="ghost" size="icon" aria-label={`Mở lại ${student.fullName}`} onClick={() => setAction({ kind: 'reactivate', students: [student] })}>
+                                <Icon name="eye" size={18} />
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" aria-label={`Xóa ${student.fullName}`} onClick={() => setAction({ kind: 'delete', students: [student] })}>
+                              <Icon name="trash" size={18} />
+                            </Button>
+                          </div>
+                        )}
+                      </Td>
+                    )}
+                  </Tr>
+                );
+              })}
             </tbody>
           </Table>
           <Pagination
@@ -404,10 +439,32 @@ export function StudentsTab({ classRoom, onSlips }: StudentsTabProps) {
           />
         </div>
       )}
-      <p className="type-body-s text-on-surface-variant">
-        Thao tác từng dòng: bút — sửa họ tên tại chỗ; mắt gạch — vô hiệu tài khoản, mắt — mở lại; thùng rác — xóa học sinh (hỏi xác nhận,
-        xóa mềm). Chọn một hoặc nhiều em rồi bấm "Đặt lại mật khẩu".
-      </p>
+      {canManage && (
+        <p className="type-body-s text-on-surface-variant">
+          Thao tác từng dòng: mũi tên — chuyển em sang lớp khác thầy cô chủ nhiệm cùng năm học; bút — sửa họ tên tại chỗ; mắt gạch — vô hiệu tài khoản, mắt — mở lại; thùng rác — xóa học sinh (hỏi xác nhận,
+          xóa mềm). Chọn một hoặc nhiều em rồi bấm "Đặt lại mật khẩu". Em "Đã lên lớp" chỉ còn để xem kết quả ở lớp này.
+        </p>
+      )}
+      {transferring && (
+        <TransferStudentDialog
+          student={transferring}
+          fromClassName={classRoom.name}
+          targets={transferTo}
+          targetsLoading={myClasses.isPending}
+          onTransfer={(targetClassId) => studentsApi.transfer(classRoom.id, transferring.id, targetClassId)}
+          onDone={(message) => {
+            setTransferring(null);
+            toast.success(message);
+            setSelected((current) => {
+              const next = new Map(current);
+              next.delete(transferring.id);
+              return next;
+            });
+            void refresh();
+          }}
+          onClose={() => setTransferring(null)}
+        />
+      )}
 
       {adding && <AddStudentsDialog classRoom={classRoom} initialMode={adding} onAdded={added} onClose={() => setAdding(null)} />}
       <ConfirmDialog

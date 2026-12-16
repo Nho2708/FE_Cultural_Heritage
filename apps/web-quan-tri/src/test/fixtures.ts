@@ -223,6 +223,9 @@ export function classOf(id: number, overrides: Partial<ClassRoom> = {}): ClassRo
     lessonCount: 0,
     neverLoggedInCount: 1,
     createdAt: '2026-10-06T01:00:00Z',
+    isHomeroom: true,
+    homeroomTeacherName: 'Nguyễn Văn An',
+    mySubjects: [],
     ...overrides,
   };
 }
@@ -252,6 +255,7 @@ export function classStudentOf(id: number, overrides: Partial<ClassStudent> = {}
     lastLoginAt: '2026-10-05T01:00:00Z',
     passwordChanged: true,
     createdAt: '2026-10-04T01:00:00Z',
+    enrollmentStatus: 'ACTIVE',
     ...overrides,
   };
 }
