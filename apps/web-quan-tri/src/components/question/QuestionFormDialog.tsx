@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { questionsApi } from '../../lib/api/questionEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { AnswerFields } from './QuestionAnswerFields';
-import { HeritageSelect } from './QuestionPickers';
+import { HeritageSelect, QuestionMultimediaFields } from './QuestionPickers';
 import { QuestionPreviewCard, ReviewStatusBadge } from './QuestionBits';
 
 // Biểu mẫu câu hỏi theo dạng (hộp thoại lớn): dùng chung cho tạo thủ công, sửa, duyệt câu AI và xem chỉ đọc. Cấu trúc đáp án đổi
@@ -111,6 +111,16 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
     setServerErrors({});
     setFormError(null);
   };
+
+  const previewWithMedia = checked?.preview
+    ? {
+        ...checked.preview,
+        imageUrl: checked.preview.imageUrl ?? (draft.imageUrl.trim() || null),
+        audioUrl: checked.preview.audioUrl ?? (draft.audioUrl.trim() || null),
+        videoUrl: checked.preview.videoUrl ?? (draft.videoUrl.trim() || null),
+        model3d: checked.preview.model3d ?? draft.model3d,
+      }
+    : null;
 
   // Kiểm hợp lệ không lưu, chờ nửa giây sau lần gõ cuối; bỏ kết quả của yêu cầu đã cũ.
   const body = useMemo(() => draftToBody(draft), [draft]);
@@ -273,7 +283,7 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 heritageName={draft.heritageName}
                 error={fieldError(errors, 'heritageId')}
                 disabled={readOnly}
-                onChange={(id, name) => edit({ ...draft, heritageId: id, heritageName: name })}
+                onChange={(id, name) => edit({ ...draft, heritageId: id, heritageName: name, model3d: id === draft.heritageId ? draft.model3d : null })}
               />
 
               <TextAreaField
@@ -289,6 +299,8 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
               />
 
               <AnswerFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
+
+              <QuestionMultimediaFields draft={draft} disabled={readOnly || busy !== null} onChange={edit} />
 
               <TextAreaField
                 label="Giải thích đáp án"
@@ -312,11 +324,11 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 onChange={(e) => setPreviewLevel(Number(e.target.value))}
               />
             )}
-            {checked?.preview ? (
+            {previewWithMedia ? (
               <QuestionPreviewCard
-                preview={checked.preview}
+                preview={previewWithMedia}
                 selectedIndex={pick}
-                onSelectOption={checked.preview.options.length > 0 && checked.isValid ? setPick : undefined}
+                onSelectOption={previewWithMedia.options.length > 0 && checked?.isValid ? setPick : undefined}
               />
             ) : (
               <p className="rounded-md border border-dashed border-border p-4 type-body-s text-on-surface-variant">

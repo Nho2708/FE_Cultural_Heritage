@@ -121,6 +121,9 @@ export interface QuestionDetail {
   levelMax: number;
   levels: number[];
   imageUrl: string | null;
+  audioUrl?: string | null;
+  videoUrl?: string | null;
+  model3d?: QuestionModel3D | null;
   passage: string | null;
   passageSource: string | null;
   answerIsTrue: boolean | null;
@@ -197,6 +200,13 @@ export interface GradeResult {
   fraction: number;
 }
 
+export interface QuestionModel3D {
+  title: string | null;
+  fileUrl: string;
+  posterUrl: string | null;
+  credit: string | null;
+}
+
 export interface QuestionPreviewOption {
   content: string | null;
   imageUrl: string | null;
@@ -211,6 +221,9 @@ export interface QuestionPreview {
   typeName: string;
   content: string;
   imageUrl: string | null;
+  audioUrl?: string | null;
+  videoUrl?: string | null;
+  model3d?: QuestionModel3D | null;
   passage: string | null;
   passageSource: string | null;
   options: QuestionPreviewOption[];

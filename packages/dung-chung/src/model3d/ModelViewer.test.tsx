@@ -26,7 +26,10 @@ class FakeModelViewer extends HTMLElement {
 
 const element = () => document.querySelector('model-viewer') as FakeModelViewer;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 beforeEach(() => {
   if (!customElements.get('model-viewer')) customElements.define('model-viewer', FakeModelViewer);
@@ -133,5 +136,23 @@ describe('trình xem 3D dùng chung', () => {
     vi.spyOn(webgl, 'loadModelViewerElement').mockRejectedValue(new Error('mạng lỗi'));
     renderViewer();
     expect(await screen.findByRole('alert')).toHaveTextContent('thay thế');
+  });
+
+  it('chế độ reveal="interaction" chỉ hiện ảnh xem trước nhẹ và nạp 3D sau khi bấm mở', async () => {
+    const load = vi.spyOn(webgl, 'loadModelViewerElement');
+    const user = userEvent.setup();
+    renderViewer({ reveal: 'interaction', activateLabel: 'Xem mô hình 3D' });
+
+    expect(element()).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    expect(screen.getByRole('img', { name: 'Mô hình 3D của Ngọ Môn' })).toHaveAttribute(
+      'src',
+      'http://localhost:5080/files/images/poster.jpg',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Xem mô hình 3D' }));
+    await waitFor(() => expect(element()).not.toBeNull());
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(element().getAttribute('src')).toBe('http://localhost:5080/files/models/abc.glb');
   });
 });

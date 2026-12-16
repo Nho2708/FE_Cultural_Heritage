@@ -1,7 +1,7 @@
 import type { ApiClient } from './client';
 import type { HeritageType } from './heritage';
 import type { StudentQuizState } from './lessons';
-import type { QuestionPreviewOption, QuestionSubmission, QuestionType } from './questions';
+import type { QuestionModel3D, QuestionPreviewOption, QuestionSubmission, QuestionType } from './questions';
 import type { Paged } from './types';
 
 // Luồng Học tập của học sinh theo cấp: kiểu dữ liệu và lớp gọi API làm bài kiểm tra (web học tập và app mobile dùng chung).
@@ -40,6 +40,9 @@ export interface AttemptQuestion {
   typeName: string;
   content: string;
   imageUrl: string | null;
+  audioUrl?: string | null;
+  videoUrl?: string | null;
+  model3d?: QuestionModel3D | null;
   passage: string | null;
   passageSource: string | null;
   options: QuestionPreviewOption[];

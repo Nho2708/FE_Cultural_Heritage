@@ -73,6 +73,8 @@ export const queryKeys = {
   questionQuota: (lessonId: number) => ['teacher', 'questions', 'quota', lessonId] as const,
   /** Ảnh trong thư viện của một di sản (để chọn hình cho câu hỏi). */
   heritageImages: (heritageId: number) => ['teacher', 'heritage-images', heritageId] as const,
+  /** Ảnh, âm thanh, video và mô hình 3D của một di sản (gắn đa phương tiện khi soạn câu hỏi). */
+  heritageMultimedia: (heritageId: number) => ['teacher', 'heritage-multimedia', heritageId] as const,
 
   /** Gói dịch vụ (quản trị hệ thống). */
   plans: ['admin', 'plans'] as const,
