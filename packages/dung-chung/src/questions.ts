@@ -264,6 +264,10 @@ export function draftToBody(draft: QuestionDraft): SaveQuestionBody {
     difficultyLevel: draft.difficultyLevel,
     levelMin: draft.levelMin,
     levelMax: draft.levelMax,
+    imageUrl: blankToNull(draft.imageUrl),
+    audioUrl: blankToNull(draft.audioUrl),
+    videoUrl: blankToNull(draft.videoUrl),
+    model3dId: draft.model3d?.id ?? null,
   };
   switch (draft.questionType) {
     case 'SINGLE_CHOICE':
@@ -276,7 +280,6 @@ export function draftToBody(draft: QuestionDraft): SaveQuestionBody {
       break;
     case 'TRUE_FALSE':
       body.answerIsTrue = draft.answerIsTrue;
-      body.imageUrl = blankToNull(draft.imageUrl);
       break;
     case 'IMAGE_CHOICE':
       body.options = draft.options.map((o) => ({ content: blankToNull(o.content), imageUrl: blankToNull(o.imageUrl), isCorrect: o.isCorrect }));

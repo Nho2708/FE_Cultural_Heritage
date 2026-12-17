@@ -51,6 +51,9 @@ const SHOWN_KEYS = [
   'levelMin',
   'levelMax',
   'imageUrl',
+  'audioUrl',
+  'videoUrl',
+  'model3dId',
   'passage',
   'passageSource',
   'distractors',
@@ -300,7 +303,7 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
 
               <AnswerFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
 
-              <QuestionMultimediaFields draft={draft} disabled={readOnly || busy !== null} onChange={edit} />
+              <QuestionMultimediaFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
 
               <TextAreaField
                 label="Giải thích đáp án"
