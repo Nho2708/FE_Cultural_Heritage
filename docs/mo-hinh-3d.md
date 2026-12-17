@@ -30,7 +30,7 @@ chỉ nằm ở `packages/dung-chung/src/model3d/procedural/presets.ts` (`@dsvhv
 - `ThreeJsModelViewer` (`@dsvhvn/dung-chung/model3d`) đọc cấu hình, nạp Three.js bằng `import()` động, báo tải xong và lỗi như `ModelViewer`. Học liệu 3D, trang nhúng `/nhung/3d/:diSan` và `/nhung/hoc-lieu` chọn trình xem theo `fileFormat`.
 - Góc nhìn của học liệu dùng chung cú pháp `camera-orbit` cho cả hai loại ("45deg 75deg 105%"); `procedural/orbit.ts` đổi sang vị trí máy quay, 105% ứng với khoảng cách toàn cảnh.
   Góc toàn cảnh cắt mất ngọn công trình (tháp nhiều tầng) thì `frameHeight` lùi máy quay theo chiều cao thật, áp dụng cả cho cấu hình đã lưu.
-- `ModelCover` là bìa nhẹ (ảnh xem trước và nút mở): học liệu 3D chỉ nạp trình xem sau khi bấm nút.
+- `ModelViewer` và `ThreeJsModelViewer` nhận `reveal="interaction"`, `activateLabel`: chỉ vẽ bìa nhẹ `ModelCover` (ảnh xem trước và nút mở), bấm nút mới nạp thư viện 3D và mô hình. Học liệu 3D và tư liệu của câu hỏi dùng cách này.
 - App gửi cấu hình Three.js tới `/nhung/hoc-lieu` ở phần sau dấu `#` của địa chỉ, nên cấu hình không đi lên máy chủ web và không vướng giới hạn độ dài địa chỉ.
 - Tab Mô hình 3D có nút **Dựng bằng Three.js** (`ThreeJsModelDialog.tsx`): chọn khuôn mẫu, màu, tham số, ghi công, JSON nâng cao, xem trước ngay.
 

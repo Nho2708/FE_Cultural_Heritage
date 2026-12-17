@@ -155,13 +155,14 @@ Giáo viên gắn tối đa 3 học liệu (ảnh, âm thanh, video, mô hình 3
 | Việc | Cách làm |
 |---|---|
 | Nơi gắn | Hộp "Sửa câu hỏi" / "Tạo câu hỏi": khối "Học liệu của câu hỏi" giữa lời câu và phương án, đếm "n/3 học liệu". Soạn bài học: khối "Học liệu của …" trong mỗi phần; lưu bài gửi lại `resourceIds` của mọi phần |
-| Thêm, sửa | Hộp "Thêm học liệu" / "Sửa học liệu" (`components/resource/ResourceDialog.tsx`): lấy từ thư viện ảnh, âm thanh, video, mô hình 3D của di sản, hoặc "Tải tệp lên" (ảnh JPG/PNG/WEBP 5 MB, âm thanh MP3/M4A/OGG 10 MB, video MP4/WEBM 30 MB; kiểm trước khi gửi, có tiến độ). Chữ thay thế bắt buộc với ảnh và mô hình 3D; ghi công với tệp tải lên; đoạn phát Bắt đầu / Kết thúc cho âm thanh, video; "Góc nhìn ban đầu" cho mô hình 3D. Khung "Xem trước như học sinh" cập nhật ngay |
+| Câu hỏi: chọn từ di sản | Nút "Chọn từ di sản" trong khối mở hộp "Chọn tư liệu đa phương tiện từ di sản" (`QuestionMultimediaFields` trong `components/question/QuestionPickers.tsx`): mô hình 3D, âm thanh, video, ảnh của di sản của câu. Chọn là tạo học liệu trên máy chủ rồi thêm vào danh sách; ảnh chưa có chú thích thì mở hộp điền chữ thay thế trước. Đoạn phát, góc nhìn đặt bằng nút "Sửa". Nút "Tải tệp lên" cho tệp của thầy cô. Đổi di sản thì học liệu của di sản cũ được gỡ khỏi câu |
+| Phần bài học: thêm; mọi nơi: sửa | Hộp "Thêm học liệu" / "Sửa học liệu" (`components/resource/ResourceDialog.tsx`): lấy từ thư viện ảnh, âm thanh, video, mô hình 3D của di sản, hoặc "Tải tệp lên" (ảnh JPG/PNG/WEBP 5 MB, âm thanh MP3/M4A/OGG 10 MB, video MP4/WEBM 30 MB; kiểm trước khi gửi, có tiến độ). Chữ thay thế bắt buộc với ảnh và mô hình 3D; ghi công với tệp tải lên; đoạn phát Bắt đầu / Kết thúc cho âm thanh, video; "Góc nhìn ban đầu" cho mô hình 3D. Khung "Xem trước như học sinh" cập nhật ngay |
 | Thứ tự, gỡ | "Đưa … lên trên / xuống dưới", "Gỡ …"; chỉ sửa được học liệu của mình. Cảnh báo học liệu đã xóa, nguồn không còn xuất bản, học liệu đang nằm trong bài kiểm tra |
 | Nơi hiện | Ngân hàng câu hỏi, Duyệt câu hỏi (" · N học liệu"), xem câu chỉ đọc, soạn bài kiểm tra ("Kèm …"), xem lại bài làm. Web học tập hiện học liệu trên lời câu và dưới phần bài học cấp 2, 3, không tự phát |
 | Máy chủ cũ | Không trả `resources` thì không hiện khối và không gửi `resourceIds` |
 
-Kiểu và endpoint dùng chung: `packages/dung-chung/src/api/resources.ts`, quy tắc `resources.ts`, hiển thị `resource/ResourceView.tsx`. Chưa có màn hình "Thư viện học liệu" riêng.
-Ảnh học liệu và ảnh minh họa riêng của câu (`imageUrl`) bấm để phóng to (`resource/ResourceImage.tsx`). Mô hình 3D có hai loại, tệp `.glb` và Three.js, trình xem chọn theo `fileFormat`, chỉ nạp khi bấm "Xem mô hình 3D" (riêng khung xem trước khi soạn thì nạp ngay).
+Kiểu và endpoint dùng chung: `packages/dung-chung/src/api/resources.ts`, quy tắc `resources.ts`, hiển thị `resource/ResourceView.tsx` (phần bài học) và `lesson/QuestionMediaBlock.tsx` (câu hỏi: làm bài, xem lại, xem trước, kiểm duyệt); cả hai dùng chung trình phát `ResourceMedia`. Chưa có màn hình "Thư viện học liệu" riêng.
+Ảnh học liệu và ảnh minh họa riêng của câu (`imageUrl`) bấm để phóng to (`resource/ResourceImage.tsx`). Mô hình 3D có hai loại, tệp `.glb` và Three.js, trình xem chọn theo `fileFormat`, chỉ nạp khi bấm "Mở & xoay mô hình 3D" (câu hỏi) hoặc "Xem mô hình 3D" (phần bài học) (riêng khung xem trước khi soạn thì nạp ngay).
 
 ## 7. Bộ lọc và quy tắc mới sau góp ý hội đồng
 
