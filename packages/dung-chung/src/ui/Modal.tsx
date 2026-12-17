@@ -45,11 +45,13 @@ export function Modal({ open, title, description, size = 'dialog', children, foo
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
-        // Esc: trình duyệt tự đóng <dialog>; khi đang lưu thì giữ lại.
+        // Esc: trình duyệt tự đóng <dialog>; khi đang lưu thì giữ lại. Chặn nổi bọt trong React để hộp thoại lồng nhau không đóng luôn hộp thoại cha.
         event.preventDefault();
+        event.stopPropagation();
         if (!busy) onClose();
       }}
-      onClose={() => {
+      onClose={(event) => {
+        event.stopPropagation();
         if (open) onClose();
       }}
       className={cn(
@@ -77,7 +79,10 @@ export function Modal({ open, title, description, size = 'dialog', children, foo
         {size !== 'dialog' && (
           <button
             type="button"
-            onClick={onClose}
+            onClick={(event) => {
+              event.stopPropagation();
+              onClose();
+            }}
             disabled={busy}
             aria-label={closeLabel}
             className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container disabled:opacity-50"

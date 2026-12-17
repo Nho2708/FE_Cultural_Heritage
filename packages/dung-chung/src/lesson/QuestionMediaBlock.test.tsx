@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as webgl from '../model3d/webgl';
 import { THREEJS_TEMPLATE_OPTIONS } from '../model3d/procedural/presets';
+import { Modal } from '../ui/Modal';
 import { QuestionMediaBlock } from './QuestionMediaBlock';
 
 vi.mock('@google/model-viewer', () => ({}));
@@ -108,5 +109,27 @@ describe('QuestionMediaBlock', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mở & xoay mô hình 3D' }));
     expect(await screen.findByTestId('mock-threejs-viewer')).toHaveTextContent('Mô hình 3D: Nhà bia Văn Miếu');
+  });
+
+  it('đóng ảnh phóng to nằm trong Modal cha không làm đóng luôn Modal cha', async () => {
+    const user = userEvent.setup();
+    const onParentClose = vi.fn<() => void>();
+    render(
+      <Modal open title="Tạo câu hỏi" size="wide" onClose={onParentClose}>
+        <QuestionMediaBlock imageUrl="https://cdn.example.com/van-mieu.jpg" imageAlt="Khuê Văn Các" />
+      </Modal>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Phóng to hình ảnh minh họa' }));
+    const dialogs = document.querySelectorAll('dialog');
+    expect(dialogs).toHaveLength(2);
+
+    const innerDialog = dialogs[1]!;
+    innerDialog.dispatchEvent(new Event('close'));
+    const closeButtons = screen.getAllByRole('button', { name: 'Đóng' });
+    await user.click(closeButtons[closeButtons.length - 1]!);
+
+    expect(onParentClose).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('dialog')).toHaveLength(1);
   });
 });
