@@ -149,7 +149,7 @@ function Dossier({ id }: { id: number }) {
         }
       />
 
-      {data.statusNote && (
+      {data.statusNote && data.status !== 'PUBLISHED' && (
         <InlineMessage tone={data.status === 'CANCELLED' ? 'danger' : 'info'}>
           {`${data.status === 'CANCELLED' ? 'Lý do hủy' : 'Lý do trả lại'}: ${data.statusNote}`}
         </InlineMessage>

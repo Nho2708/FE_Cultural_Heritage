@@ -349,6 +349,7 @@ describe('Hồ sơ dựng 3D — duyệt và xuất bản', () => {
         status: 'PUBLISHED',
         statusLabel: 'Đã xuất bản',
         publishedAt: '2026-12-16T08:00:00Z',
+        statusNote: 'Mái chưa đúng tỉ lệ.',
         reviewedBy: 2,
         reviewerName: 'Lê Thu Hà',
         reviewedAt: '2026-12-16T08:00:00Z',
@@ -359,6 +360,7 @@ describe('Hồ sơ dựng 3D — duyệt và xuất bản', () => {
     renderApp(PATH);
 
     expect(await screen.findByText(/Đã xuất bản lúc/)).toBeInTheDocument();
+    expect(screen.queryByText(/Lý do trả lại/)).not.toBeInTheDocument();
     expect(screen.getByText(/Người duyệt: Lê Thu Hà, duyệt xuất bản lúc/)).toBeInTheDocument();
     expect(screen.getByText('Cần xem lại 1 sự kiện')).toBeInTheDocument();
     expect(screen.getByText(/Có 1 sự kiện căn cứ không còn được xác nhận/)).toBeInTheDocument();

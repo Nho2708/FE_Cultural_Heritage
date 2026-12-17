@@ -185,40 +185,40 @@ export default function ProceduralHeritage3D({
     <div className={`flex flex-col gap-3 ${rootClassName}`}>
       <section aria-label={ariaLabel} className={`relative w-full overflow-hidden rounded-md border border-border bg-surface-container-low ${className}`}>
         <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" data-testid="threejs-procedural-viewer" />
-
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.full)}>
-              Toàn cảnh
-            </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.detail)}>
-              {config.detailLabel}
-            </Button>
-            {config.toggleLayer && (
-              <Button type="button" variant="secondary" size="sm" onClick={() => setLayerVisible((v) => !v)}>
-                {layerVisible ? config.toggleLayer.hide : config.toggleLayer.show}
-              </Button>
-            )}
-          </div>
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" onClick={() => setAutoRotate((v) => !v)}>
-              {autoRotate ? 'Dừng xoay' : 'Tự xoay'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setLayerVisible(true);
-                flyTo(home);
-              }}
-            >
-              <Icon name="refresh" size={14} />
-              {resetLabel}
-            </Button>
-          </div>
-        </div>
       </section>
+      {/* Nút điều khiển nằm dưới khung, không đè lên mô hình ở khung nhỏ (học liệu, điện thoại). */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.full)}>
+            Toàn cảnh
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.detail)}>
+            {config.detailLabel}
+          </Button>
+          {config.toggleLayer && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => setLayerVisible((v) => !v)}>
+              {layerVisible ? config.toggleLayer.hide : config.toggleLayer.show}
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" size="sm" onClick={() => setAutoRotate((v) => !v)}>
+            {autoRotate ? 'Dừng xoay' : 'Tự xoay'}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setLayerVisible(true);
+              flyTo(home);
+            }}
+          >
+            <Icon name="refresh" size={14} />
+            {resetLabel}
+          </Button>
+        </div>
+      </div>
       <p className="type-body-s text-on-surface-variant">{hint}</p>
     </div>
   );
