@@ -21,6 +21,8 @@
     "./embed": "./src/embed/index.ts",
     "./heritage-text": "./src/heritageText.ts",
     "./model3d": "./src/model3d/index.ts",
+    "./procedural3d": "./src/model3d/procedural/presets.ts",
+    "./procedural3d/viewer": "./src/model3d/procedural/ProceduralHeritage3D.tsx",
     "./lesson": "./src/lesson/index.ts",
     "./lesson-data": "./src/lesson/lessonData.ts",
     "./theme": "./src/theme/index.ts",
