@@ -3,9 +3,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as webgl from '../model3d/webgl';
+import { THREEJS_TEMPLATE_OPTIONS } from '../model3d/procedural/presets';
 import { QuestionMediaBlock } from './QuestionMediaBlock';
 
 vi.mock('@google/model-viewer', () => ({}));
+vi.mock('../model3d/procedural/ProceduralHeritage3D', () => ({
+  default: ({ ariaLabel }: { ariaLabel: string }) => <div data-testid="mock-threejs-viewer">{ariaLabel}</div>,
+}));
 
 class FakeModelViewer extends HTMLElement {
   cameraOrbit = '0deg 75deg 105%';
@@ -81,5 +85,28 @@ describe('QuestionMediaBlock', () => {
     const img = screen.getByRole('img', { name: 'Ảnh lỗi' });
     img.dispatchEvent(new Event('error'));
     expect(await screen.findByText('Không tải được hình ảnh minh họa.')).toBeInTheDocument();
+  });
+
+  it('hỗ trợ mô hình 3D định dạng THREEJS (Template + JSON) chỉ khởi tạo khi người học bấm mở', async () => {
+    const user = userEvent.setup();
+    const config = THREEJS_TEMPLATE_OPTIONS[0]!.defaultConfig;
+    render(
+      <QuestionMediaBlock
+        model3d={{
+          title: 'Nhà bia Văn Miếu',
+          fileUrl: 'threejs://stele-pavilion',
+          fileFormat: 'THREEJS',
+          sceneConfigJson: JSON.stringify(config),
+          posterUrl: null,
+          credit: 'Nhóm DSVHVN',
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Mô hình 3D: Nhà bia Văn Miếu')).toBeInTheDocument();
+    expect(screen.queryByTestId('mock-threejs-viewer')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mở & xoay mô hình 3D' }));
+    expect(await screen.findByTestId('mock-threejs-viewer')).toHaveTextContent('Mô hình 3D: Nhà bia Văn Miếu');
   });
 });

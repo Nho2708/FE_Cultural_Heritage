@@ -1,6 +1,7 @@
 import { hasAnswer } from '@dsvhvn/dung-chung';
-import type { AttemptQuestion, QuestionSubmission, StudentQuestionReview } from '@dsvhvn/dung-chung/api';
+import type { AttemptQuestion, ModelFormat, QuestionSubmission, StudentQuestionReview } from '@dsvhvn/dung-chung/api';
 import { LessonThemeScope } from '@dsvhvn/dung-chung/lesson';
+import { THREEJS_TEMPLATE_OPTIONS } from '@dsvhvn/dung-chung/procedural3d';
 import { Badge, Button, Icon, InlineMessage } from '@dsvhvn/dung-chung/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { discoveryApi } from '../lib/api/client';
@@ -80,9 +81,13 @@ interface LiveMediaOverride {
   heritageName: string | null;
   imageUrl: string | null;
   modelUrl: string | null;
+  modelFormat: ModelFormat;
+  modelSceneConfigJson: string | null;
   modelPosterUrl: string | null;
   modelCredit: string | null;
 }
+
+const DEFAULT_THREEJS_DEMO_CONFIG = JSON.stringify(THREEJS_TEMPLATE_OPTIONS[0]!.defaultConfig);
 
 const SAMPLE_VIDEO_URL = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
 
@@ -207,8 +212,10 @@ function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuest
       audioUrl: null,
       videoUrl: null,
       model3d: {
-        title: live.heritageName ? `3D ${live.heritageName} (dữ liệu thật)` : 'Hiện vật & kiến trúc di sản 3D (mẫu)',
-        fileUrl: live.modelUrl ?? 'https://modelviewer.dev/shared-assets/models/Astronaut.glb',
+        title: live.heritageName ? `3D ${live.heritageName} (dữ liệu thật)` : 'Nhà bia & Bia Tiến sĩ Văn Miếu (Three.js nhẹ)',
+        fileUrl: live.modelUrl ?? 'threejs://stele-pavilion',
+        fileFormat: live.modelUrl ? live.modelFormat : 'THREEJS',
+        sceneConfigJson: live.modelUrl ? live.modelSceneConfigJson : DEFAULT_THREEJS_DEMO_CONFIG,
         posterUrl: drumPoster,
         credit: live.modelCredit ?? 'Chế độ tải 3D theo tương tác DiViet',
       },
@@ -270,16 +277,20 @@ async function fetchLiveHeritageMedia(signal?: AbortSignal): Promise<LiveMediaOv
   const withCover = found.items.find((item) => Boolean(item.thumbnailUrl));
   let modelHeritageName: string | null = null;
   let modelUrl: string | null = null;
+  let modelFormat: ModelFormat = 'GLB';
+  let modelSceneConfigJson: string | null = null;
   let modelPosterUrl: string | null = null;
   let modelCredit: string | null = null;
 
   for (const item of found.items.slice(0, 6)) {
     try {
       const model = await discoveryApi.model(item.slug, { signal });
-      if (model.fileUrl) {
-        modelHeritageName = item.name;
-        modelUrl = model.fileUrl;
-        modelPosterUrl = item.thumbnailUrl;
+      if (model.fileUrl || (model.fileFormat === 'THREEJS' && model.sceneConfigJson)) {
+        modelHeritageName = model.title?.trim() || item.name;
+        modelUrl = model.fileUrl || 'threejs://live';
+        modelFormat = model.fileFormat ?? 'GLB';
+        modelSceneConfigJson = model.sceneConfigJson ?? null;
+        modelPosterUrl = model.posterUrl ?? item.thumbnailUrl;
         modelCredit = model.credit;
         break;
       }
@@ -292,6 +303,8 @@ async function fetchLiveHeritageMedia(signal?: AbortSignal): Promise<LiveMediaOv
     heritageName: modelHeritageName ?? withCover?.name ?? null,
     imageUrl: withCover?.thumbnailUrl ?? null,
     modelUrl,
+    modelFormat,
+    modelSceneConfigJson,
     modelPosterUrl: modelPosterUrl ?? withCover?.thumbnailUrl ?? null,
     modelCredit,
   };
@@ -309,6 +322,8 @@ export function DemoMultimediaQuizPage() {
     heritageName: null,
     imageUrl: null,
     modelUrl: null,
+    modelFormat: 'THREEJS',
+    modelSceneConfigJson: null,
     modelPosterUrl: null,
     modelCredit: null,
   });

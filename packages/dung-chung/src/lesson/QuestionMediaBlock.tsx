@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState, type ReactNode } from 'react';
 import type { QuestionModel3D } from '../api/questions';
 import { cn } from '../cn';
 import { resolveFileUrl } from '../files';
 import { ModelViewer, type ModelViewerLabels } from '../model3d/ModelViewer';
+import { parseSceneConfigJson } from '../model3d/procedural/presets';
+import type { ProceduralModelConfig } from '../model3d/procedural/types';
+import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
+
+const ProceduralHeritage3D = lazy(() => import('../model3d/procedural/ProceduralHeritage3D'));
 
 // Khối hiển thị đa phương tiện dùng chung cho câu hỏi Cấp 2 và Cấp 3 (ảnh phóng to được, âm thanh, video, mô hình 3D tải theo tương tác).
 // Dùng trong làm bài của học sinh, xem lại bài làm, và khung xem trước khi giáo viên soạn câu hỏi.
@@ -33,6 +38,73 @@ function makeModelLabels(title: string | null | undefined): ModelViewerLabels {
   };
 }
 
+function QuestionThreeJsViewer({
+  config,
+  poster,
+  labels,
+  viewerHeightClass,
+  fallback,
+}: {
+  config: ProceduralModelConfig;
+  poster: string | null;
+  labels: ModelViewerLabels;
+  viewerHeightClass: string;
+  fallback: ReactNode;
+}) {
+  const [activated, setActivated] = useState(false);
+
+  if (!activated) {
+    return (
+      <div className="flex flex-col gap-2">
+        <div className={cn('relative overflow-hidden rounded-md bg-surface-container-high', viewerHeightClass)}>
+          {poster ? (
+            <img src={poster} alt={labels.viewerAria} className="h-full w-full object-cover" loading="lazy" />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-surface-container-high">
+              <Icon name="box" size={40} className="text-on-surface-variant" />
+            </div>
+          )}
+          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface/90 px-4 py-2.5 backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 type-label text-on-surface">
+              <Icon name="box" size={16} className="text-primary" />
+              Mô hình 3D Three.js nhẹ (tải khi mở)
+            </span>
+            <Button type="button" size="sm" onClick={() => setActivated(true)}>
+              <Icon name="box" size={16} />
+              Mở & xoay mô hình 3D
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Suspense
+      fallback={
+        <div
+          aria-busy="true"
+          className={cn(
+            'flex items-center justify-center rounded-md bg-surface-container-high type-body-s text-on-surface-variant',
+            viewerHeightClass,
+          )}
+        >
+          {labels.loading}
+        </div>
+      }
+    >
+      <ProceduralHeritage3D
+        config={config}
+        ariaLabel={labels.viewerAria}
+        resetLabel={labels.resetView}
+        hint={labels.hint}
+        className={viewerHeightClass}
+        fallback={fallback}
+      />
+    </Suspense>
+  );
+}
+
 /** Khối tư liệu đa phương tiện đính kèm câu hỏi (ảnh + zoom, âm thanh, video, 3D mở theo bấm nút). */
 export function QuestionMediaBlock({
   imageUrl,
@@ -58,9 +130,13 @@ export function QuestionMediaBlock({
   const resolvedVideo = resolve(videoUrl);
   const resolvedModelSrc = resolve(model3d?.fileUrl);
   const resolvedModelPoster = resolve(model3d?.posterUrl) ?? resolvedImage;
+  const proceduralConfig =
+    model3d?.fileFormat === 'THREEJS' ? parseSceneConfigJson(model3d.sceneConfigJson, model3d.title) : null;
+  const hasGlbModel = Boolean(resolvedModelSrc && model3d?.fileFormat !== 'THREEJS');
+  const has3dModel = Boolean(proceduralConfig || hasGlbModel);
   const imageFailed = resolvedImage !== null && failedImageSrc === resolvedImage;
 
-  if (!resolvedImage && !resolvedAudio && !resolvedVideo && !resolvedModelSrc) {
+  if (!resolvedImage && !resolvedAudio && !resolvedVideo && !has3dModel) {
     return null;
   }
 
@@ -151,7 +227,7 @@ export function QuestionMediaBlock({
         </div>
       )}
 
-      {resolvedModelSrc && (
+      {has3dModel && (
         <div className={cn('flex flex-col gap-2 border border-border bg-surface-container-low p-3', radiusClass)}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="inline-flex items-center gap-1.5 type-label text-on-surface">
@@ -162,14 +238,9 @@ export function QuestionMediaBlock({
               <span className="type-label text-on-surface-variant">{model3d.credit.trim()}</span>
             )}
           </div>
-          <ModelViewer
-            src={resolvedModelSrc}
-            poster={resolvedModelPoster}
-            reveal="interaction"
-            activateLabel="Mở & xoay mô hình 3D"
-            className={viewerHeightClass}
-            labels={makeModelLabels(model3d?.title)}
-            fallback={
+          {(() => {
+            const labels = makeModelLabels(model3d?.title);
+            const fallback = (
               <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-3 type-body-s text-on-surface-variant">
                 {resolvedModelPoster && (
                   <img
@@ -181,8 +252,31 @@ export function QuestionMediaBlock({
                 )}
                 <p>Thiết bị chưa hỗ trợ WebGL hoặc chưa tải được tệp 3D. Em quan sát ảnh minh họa để làm bài nhé.</p>
               </div>
+            );
+            if (proceduralConfig) {
+              return (
+                <QuestionThreeJsViewer
+                  key={model3d?.sceneConfigJson ?? model3d?.fileUrl}
+                  config={proceduralConfig}
+                  poster={resolvedModelPoster}
+                  labels={labels}
+                  viewerHeightClass={viewerHeightClass}
+                  fallback={fallback}
+                />
+              );
             }
-          />
+            return (
+              <ModelViewer
+                src={resolvedModelSrc!}
+                poster={resolvedModelPoster}
+                reveal="interaction"
+                activateLabel="Mở & xoay mô hình 3D"
+                className={viewerHeightClass}
+                labels={labels}
+                fallback={fallback}
+              />
+            );
+          })()}
         </div>
       )}
     </div>
