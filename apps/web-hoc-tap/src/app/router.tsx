@@ -17,6 +17,7 @@ import { HeritagePreviewPage } from '../pages/HeritagePreviewPage';
 import { EnterCodePage } from '../pages/EnterCodePage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { HomePage } from '../pages/HomePage';
+import { DemoMultimediaQuizPage } from '../pages/DemoMultimediaQuizPage';
 import { LearnHomePage } from '../pages/LearnHomePage';
 import { LessonPage } from '../pages/LessonPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -79,7 +80,11 @@ export const routes: RouteObject[] = [
     children: [
       {
         element: <MainLayout />,
-        children: [...screenRoutes((fullScreen) => !fullScreen), { path: '*', element: <NotFoundPage /> }],
+        children: [
+          ...screenRoutes((fullScreen) => !fullScreen),
+          ...(import.meta.env.DEV ? [{ path: 'demo-quiz-da-phuong-tien', element: <DemoMultimediaQuizPage /> }] : []),
+          { path: '*', element: <NotFoundPage /> },
+        ],
       },
       { element: <FullScreenLayout />, children: screenRoutes((fullScreen) => fullScreen) },
       // Trang nhúng cho app mobile (WebView): bản đồ, trình xem 3D, video giới thiệu và chỉ đường, công khai, không thanh điều hướng.
