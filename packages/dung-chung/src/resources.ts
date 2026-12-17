@@ -114,6 +114,11 @@ export function clipLabel(start: number | null | undefined, end: number | null |
   return null;
 }
 
+/** Đoạn phát của âm thanh, video ("Đoạn 0:30 - 1:05"); null với loại khác hoặc khi phát cả tệp. */
+export function resourceClipLabel(resource: Pick<StudentResource, 'type' | 'startSecond' | 'endSecond'>): string | null {
+  return hasClip(resource.type) ? clipLabel(resource.startSecond, resource.endSecond) : null;
+}
+
 /** Câu lỗi của đoạn phát (null là hợp lệ), cùng quy tắc với máy chủ: giây trong khoảng, bắt đầu nhỏ hơn kết thúc. */
 export function clipProblem(start: number | null, end: number | null): { field: 'startSecond' | 'endSecond'; message: string } | null {
   if (start !== null && (Number.isNaN(start) || start < 0 || start > RESOURCE_MAX_SECOND)) {

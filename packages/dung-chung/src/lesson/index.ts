@@ -17,6 +17,7 @@ export * from './lessonData';
 export * from './lessonLinks';
 export * from './LessonLinksProvider';
 export * from './lessonScopeStyle';
+export * from './QuestionMediaBlock';
 export * from './SpeakButton';
 export * from './SpeechNotice';
 export * from './speechVoice';

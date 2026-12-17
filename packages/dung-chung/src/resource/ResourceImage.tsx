@@ -12,13 +12,17 @@ export interface ResourceImageProps {
   alt?: string | null;
   /** Tiêu đề hộp thoại phóng to; trống thì lấy chữ thay thế. */
   title?: string | null;
+  /** Tên nút phóng to cho trình đọc màn hình; trống thì ghép từ chữ thay thế. */
+  zoomLabel?: string;
+  /** Câu báo khi ảnh tải lỗi; trống thì báo chung kèm chữ thay thế. */
+  failedText?: string;
   /** Lớp của khung ảnh. */
   className?: string;
   /** Lớp của ảnh (chiều cao tối đa, cách lấp khung). */
   imageClassName?: string;
 }
 
-export function ResourceImage({ url, alt, title, className, imageClassName = 'max-h-96 object-contain' }: ResourceImageProps) {
+export function ResourceImage({ url, alt, title, zoomLabel, failedText, className, imageClassName = 'max-h-96 object-contain' }: ResourceImageProps) {
   const resolve = useResourceUrl();
   const [zoomed, setZoomed] = useState(false);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -31,7 +35,7 @@ export function ResourceImage({ url, alt, title, className, imageClassName = 'ma
     return (
       <div className={cn('flex items-center gap-2 rounded-md border border-border bg-surface-container-low p-4 type-body-s text-on-surface-variant', className)}>
         <Icon name="image" size={18} />
-        <span>Không tải được hình ảnh. {label}</span>
+        <span>{failedText ?? `Không tải được hình ảnh. ${label}`}</span>
       </div>
     );
   }
@@ -40,7 +44,7 @@ export function ResourceImage({ url, alt, title, className, imageClassName = 'ma
       <button
         type="button"
         onClick={() => setZoomed(true)}
-        aria-label={label ? `Phóng to hình ảnh: ${label}` : 'Phóng to hình ảnh'}
+        aria-label={zoomLabel ?? (label ? `Phóng to hình ảnh: ${label}` : 'Phóng to hình ảnh')}
         className="relative block w-full cursor-zoom-in overflow-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <img src={src} alt={label} loading="lazy" onError={() => setFailedSrc(src)} className={cn('w-full', imageClassName)} />

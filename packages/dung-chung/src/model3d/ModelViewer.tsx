@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Deta
 import { cn } from '../cn';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { ModelCover } from './ModelCover';
 import { loadModelViewerElement, prefersReducedMotion, supportsWebGL } from './webgl';
 
 // Trình xem 3D dùng chung của web quản trị (xem trước ngay trong tab Mô hình 3D) và web học tập (nút "Xem 3D" ở chi tiết di sản): bọc thành
@@ -37,6 +38,12 @@ export interface ModelViewerProps {
   className?: string;
   /** Lớp của khối ngoài cùng (khung xem cùng dòng gợi ý và nút đặt lại); trang nhúng dùng để khung xem lấp phần chiều cao còn lại thay vì đoán trước chiều cao của chữ. */
   rootClassName?: string;
+  /** 'auto' (mặc định): nạp trình xem ngay; 'interaction': chỉ hiện ảnh xem trước nhẹ, bấm nút mới nạp `@google/model-viewer` và tải tệp .glb. */
+  reveal?: 'auto' | 'interaction';
+  /** Nhãn nút kích hoạt khi `reveal="interaction"`. */
+  activateLabel?: string;
+  /** Chữ thay thế của ảnh xem trước khi chưa mở; trống thì lấy tên khung xem. */
+  posterAlt?: string;
   /** Góc nhìn ban đầu theo cú pháp `camera-orbit` (giáo viên chọn cho học liệu); nút đặt lại quay về góc này. Trống là góc mặc định. */
   cameraOrbit?: string | null;
   /** Tự xoay chậm sau vài giây (mặc định có, trừ khi người dùng muốn giảm chuyển động). Học liệu tắt để giữ đúng góc giáo viên chọn. */
@@ -87,7 +94,24 @@ export function ModelViewer(props: ModelViewerProps) {
   return <Viewer key={`${props.src}|${props.cameraOrbit ?? ''}`} {...props} />;
 }
 
-function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress, className, rootClassName, cameraOrbit, autoRotate: rotate = true }: ModelViewerProps) {
+function Viewer({
+  src,
+  poster,
+  labels,
+  fallback,
+  onFailure,
+  onLoaded,
+  onProgress,
+  className,
+  rootClassName,
+  reveal = 'auto',
+  activateLabel = 'Mở & xoay mô hình 3D',
+  posterAlt,
+  cameraOrbit,
+  autoRotate: rotate = true,
+}: ModelViewerProps) {
+  const [activated, setActivated] = useState(false);
+  const isActivated = reveal !== 'interaction' || activated;
   const homeOrbit = cameraOrbit?.trim() || HOME_ORBIT;
   const [defined, setDefined] = useState(false);
   const [unsupported] = useState(() => !supportsWebGL());
@@ -110,11 +134,13 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
   }, []);
 
   // Nạp thành phần `<model-viewer>`; thiết bị không có WebGL thì không nạp (thư viện nặng, vô ích).
+  // Khi `reveal="interaction"`, hoãn nạp thư viện và tệp .glb tới khi người học bấm mở.
   useEffect(() => {
     if (unsupported) {
       callbacks.current.onFailure?.('unsupported');
       return;
     }
+    if (!isActivated) return;
     let cancelled = false;
     loadModelViewerElement().then(
       () => {
@@ -127,7 +153,7 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
     return () => {
       cancelled = true;
     };
-  }, [unsupported, fail]);
+  }, [unsupported, isActivated, fail]);
 
   // Nghe tiến trình, tải xong và lỗi của phần tử. Phần tử có thể đã tải xong trước khi kịp nghe (tệp có sẵn trong bộ nhớ đệm).
   useEffect(() => {
@@ -172,6 +198,10 @@ function Viewer({ src, poster, labels, fallback, onFailure, onLoaded, onProgress
   };
 
   if (failure) return <>{fallback}</>;
+
+  if (!isActivated) {
+    return <ModelCover poster={poster} alt={posterAlt ?? labels.viewerAria} openLabel={activateLabel} onOpen={() => setActivated(true)} className={className ?? 'h-64'} />;
+  }
 
   const percent = Math.round(progress * 100);
   const autoRotate = rotate && !prefersReducedMotion();

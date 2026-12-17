@@ -1,25 +1,31 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudentResource } from '../api/resources';
+import * as webgl from '../model3d/webgl';
 import { ResourceItem, ResourceList, ResourceUrlProvider } from './ResourceView';
 
 // Học liệu trên web: ảnh có chữ thay thế, âm thanh và video không tự phát và dừng ở cuối đoạn, trang nhúng trong khung, mô hình 3D chỉ nạp khi bấm và mở đúng góc nhìn.
-// Trình xem 3D thật cần WebGL nên thay bằng khung giả ghi lại thuộc tính nhận được.
+// Trình xem 3D thật cần WebGL nên thay thư viện bằng phần tử giả ghi lại thuộc tính nhận được.
 
-vi.mock('../model3d/ModelViewer', () => ({
-  ModelViewer: ({ src, cameraOrbit, autoRotate, poster }: { src: string; cameraOrbit?: string | null; autoRotate?: boolean; poster?: string }) =>
-    createElement('div', { 'data-testid': 'trinh-xem-3d', 'data-src': src, 'data-goc': cameraOrbit ?? '', 'data-tu-xoay': String(autoRotate), 'data-anh': poster ?? '' }),
-}));
+vi.mock('@google/model-viewer', () => ({}));
 
 vi.mock('../model3d/procedural/ProceduralHeritage3D', () => ({
   default: ({ config, cameraOrbit, initialAutoRotate }: { config: { template: string }; cameraOrbit?: string | null; initialAutoRotate?: boolean }) =>
     createElement('div', { 'data-testid': 'mo-hinh-khuon-mau', 'data-khuon-mau': config.template, 'data-goc': cameraOrbit ?? '', 'data-tu-xoay': String(initialAutoRotate) }),
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  if (!customElements.get('model-viewer')) customElements.define('model-viewer', class extends HTMLElement {});
+  vi.spyOn(webgl, 'supportsWebGL').mockReturnValue(true);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function resourceOf(overrides: Partial<StudentResource>): StudentResource {
   return {
@@ -109,14 +115,15 @@ describe('Học liệu', () => {
       />,
     );
     expect(screen.getByRole('img', { name: 'Mô hình điện Kính Thiên' })).toBeInTheDocument();
-    expect(screen.queryByTestId('trinh-xem-3d')).not.toBeInTheDocument();
+    expect(document.querySelector('model-viewer')).toBeNull();
     const open = screen.getByRole('button', { name: 'Xem mô hình 3D' });
     open.focus();
     await user.keyboard('{Enter}');
-    const viewer = screen.getByTestId('trinh-xem-3d');
-    expect(viewer).toHaveAttribute('data-src', 'https://kho.test/kinh-thien.glb');
-    expect(viewer).toHaveAttribute('data-goc', '45deg 70deg 105%');
-    expect(viewer).toHaveAttribute('data-tu-xoay', 'false');
+    await waitFor(() => expect(document.querySelector('model-viewer')).not.toBeNull());
+    const viewer = document.querySelector('model-viewer')!;
+    expect(viewer).toHaveAttribute('src', 'https://kho.test/kinh-thien.glb');
+    expect(viewer).toHaveAttribute('camera-orbit', '45deg 70deg 105%');
+    expect(viewer).not.toHaveAttribute('auto-rotate');
   });
 
   it('mô hình Three.js: cũng chỉ nạp khi bấm, đúng khuôn mẫu và góc nhìn; cấu hình hỏng thì báo kèm chữ thay thế', async () => {
@@ -129,7 +136,7 @@ describe('Học liệu', () => {
     expect(viewer).toHaveAttribute('data-khuon-mau', 'citadel-gate');
     expect(viewer).toHaveAttribute('data-goc', '45deg 70deg 105%');
     expect(viewer).toHaveAttribute('data-tu-xoay', 'false');
-    expect(screen.queryByTestId('trinh-xem-3d')).not.toBeInTheDocument();
+    expect(document.querySelector('model-viewer')).toBeNull();
     unmount();
 
     render(<ResourceItem resource={{ ...scene, sceneConfigJson: '{"template":"la"}' }} />);

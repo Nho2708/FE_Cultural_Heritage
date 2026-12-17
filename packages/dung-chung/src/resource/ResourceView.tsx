@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { StudentResource } from '../api/resources';
 import { cn } from '../cn';
-import { ModelCover } from '../model3d/ModelCover';
 import { ModelViewer, type ModelViewerLabels } from '../model3d/ModelViewer';
 import { ThreeJsModelViewer } from '../model3d/ThreeJsModelViewer';
-import { clipLabel, embedPlayerUrl, mediaFragmentUrl, RESOURCE_TYPE_LABEL, resourceLabel, resourcesOf } from '../resources';
+import { embedPlayerUrl, mediaFragmentUrl, RESOURCE_TYPE_LABEL, resourceClipLabel, resourceLabel, resourcesOf } from '../resources';
 import { ResourceImage } from './ResourceImage';
 import { ResourceUrlContext, useResourceUrl } from './resourceUrl';
 
@@ -109,45 +108,67 @@ function EmbedPlayer({ resource }: { resource: StudentResource }) {
   );
 }
 
-function ModelPlayer({ resource, src, poster, autoLoad }: { resource: StudentResource; src: string; poster: string | undefined; autoLoad: boolean }) {
-  const [open, setOpen] = useState(autoLoad);
-  const [failed, setFailed] = useState(false);
+export interface ResourceMediaProps {
+  resource: StudentResource;
+  /** Nạp trình xem 3D ngay; mặc định chờ bấm nút. */
+  autoLoadModel?: boolean;
+  /** Nhãn nút mở mô hình 3D. */
+  modelOpenLabel?: string;
+  /** Lớp chiều cao của khung 3D. */
+  modelClassName?: string;
+  /** Câu báo khi máy không hiện được mô hình 3D (chữ thay thế của mô hình luôn đi kèm). */
+  modelFailedText?: string;
+  /** Lớp của ảnh (chiều cao tối đa, cách lấp khung). */
+  imageClassName?: string;
+}
+
+function ModelPlayer({
+  resource,
+  src,
+  poster,
+  autoLoadModel = false,
+  modelOpenLabel = 'Xem mô hình 3D',
+  modelClassName = 'aspect-video w-full',
+  modelFailedText = 'Máy này chưa hiện được mô hình 3D.',
+}: ResourceMediaProps & { src: string; poster: string | undefined }) {
   const alt = resource.altText ?? resource.title;
-  if (!open) return <ModelCover poster={poster} alt={alt} onOpen={() => setOpen(true)} />;
-  if (failed) {
-    return (
+  const shared = {
+    poster,
+    posterAlt: alt,
+    reveal: autoLoadModel ? 'auto' : 'interaction',
+    activateLabel: modelOpenLabel,
+    cameraOrbit: resource.cameraOrbit,
+    autoRotate: false,
+    labels: viewerLabels(resource.title),
+    className: modelClassName,
+    fallback: (
       <div className="flex flex-col gap-2 rounded-md border border-border p-3">
         {poster && <img src={poster} alt={alt} loading="lazy" className="aspect-video w-full rounded-sm object-cover" />}
-        <p className="type-body-s text-on-surface-variant">Máy này chưa hiện được mô hình 3D. {alt}</p>
+        <p className="type-body-s text-on-surface-variant">
+          {modelFailedText} {alt}
+        </p>
       </div>
-    );
-  }
-  if (resource.fileFormat === 'THREEJS') {
-    return (
-      <ThreeJsModelViewer
-        sceneConfigJson={resource.sceneConfigJson}
-        title={resource.title}
-        cameraOrbit={resource.cameraOrbit}
-        autoRotate={false}
-        labels={viewerLabels(resource.title)}
-        className="aspect-video w-full"
-        fallback={null}
-        onFailure={() => setFailed(true)}
-      />
-    );
-  }
-  return (
-    <ModelViewer
-      src={src}
-      poster={poster}
-      cameraOrbit={resource.cameraOrbit}
-      autoRotate={false}
-      labels={viewerLabels(resource.title)}
-      className="aspect-video w-full"
-      fallback={null}
-      onFailure={() => setFailed(true)}
-    />
+    ),
+  } as const;
+  // Khóa theo mô hình và góc nhìn: đổi sang học liệu khác thì quay về ảnh xem trước.
+  return resource.fileFormat === 'THREEJS' ? (
+    <ThreeJsModelViewer key={`${resource.sceneConfigJson ?? ''}|${resource.cameraOrbit ?? ''}`} sceneConfigJson={resource.sceneConfigJson} title={resource.title} {...shared} />
+  ) : (
+    <ModelViewer src={src} {...shared} />
   );
+}
+
+/** Ảnh, trình phát hoặc trình xem 3D của một học liệu, không kèm tiêu đề: phần dùng chung của học liệu trong bài học và tư liệu của câu hỏi. */
+export function ResourceMedia(props: ResourceMediaProps) {
+  const { resource, imageClassName } = props;
+  const resolve = useResourceUrl();
+  const src = resolve(resource.url);
+  const poster = resource.posterUrl ? resolve(resource.posterUrl) : undefined;
+  if (resource.type === 'IMAGE') return <ResourceImage url={resource.url} alt={resource.altText} title={resource.title} imageClassName={imageClassName} />;
+  if (resource.embed && (resource.type === 'AUDIO' || resource.type === 'VIDEO')) return <EmbedPlayer resource={resource} />;
+  if (resource.type === 'AUDIO') return <AudioPlayer resource={resource} src={src} />;
+  if (resource.type === 'VIDEO') return <VideoPlayer resource={resource} src={src} poster={poster} />;
+  return <ModelPlayer {...props} src={src} poster={poster} />;
 }
 
 export interface ResourceItemProps {
@@ -159,27 +180,10 @@ export interface ResourceItemProps {
 
 /** Một học liệu kèm tiêu đề, đoạn phát và ghi công. */
 export function ResourceItem({ resource, autoLoadModel = false, className }: ResourceItemProps) {
-  const resolve = useResourceUrl();
-  const src = resolve(resource.url);
-  const poster = resource.posterUrl ? resolve(resource.posterUrl) : undefined;
-  const clip = resource.type === 'AUDIO' || resource.type === 'VIDEO' ? clipLabel(resource.startSecond, resource.endSecond) : null;
-
-  let media: ReactNode;
-  if (resource.type === 'IMAGE') {
-    media = <ResourceImage url={resource.url} alt={resource.altText} title={resource.title} />;
-  } else if (resource.embed && (resource.type === 'AUDIO' || resource.type === 'VIDEO')) {
-    media = <EmbedPlayer resource={resource} />;
-  } else if (resource.type === 'AUDIO') {
-    media = <AudioPlayer resource={resource} src={src} />;
-  } else if (resource.type === 'VIDEO') {
-    media = <VideoPlayer resource={resource} src={src} poster={poster} />;
-  } else {
-    media = <ModelPlayer resource={resource} src={src} poster={poster} autoLoad={autoLoadModel} />;
-  }
-
+  const clip = resourceClipLabel(resource);
   return (
     <figure className={cn('flex min-w-0 flex-col gap-2', className)} data-loai-hoc-lieu={resource.type}>
-      {media}
+      <ResourceMedia resource={resource} autoLoadModel={autoLoadModel} />
       <figcaption className="type-body-s text-on-surface-variant break-words">
         <span className="font-medium text-on-surface">{resource.title}</span>
         {clip && <span> · {clip}</span>}

@@ -1,6 +1,6 @@
 import { cn, formatNumber, hasAnswer, optionLetter, splitBlanks } from '@dsvhvn/dung-chung';
 import type { StudentQuestionReview } from '@dsvhvn/dung-chung/api';
-import { ResourceImage, ResourceList } from '@dsvhvn/dung-chung/resource';
+import { QuestionMediaBlock } from '@dsvhvn/dung-chung/lesson';
 import { Badge, Icon } from '@dsvhvn/dung-chung/ui';
 import type { QuizLevel } from './QuestionInput';
 
@@ -215,9 +215,9 @@ export function QuestionReview({ review, index, total, level }: { review: Studen
           {q.passageSource && <span className="mt-1 block not-italic text-on-surface-variant">Nguồn: {q.passageSource}</span>}
         </blockquote>
       )}
-      <ResourceList resources={q.resources} label={`Học liệu của câu ${index + 1}`} className="mt-3" />
+      <QuestionMediaBlock resources={q.resources} label={`Học liệu của câu ${index + 1}`} variant="compact" className="mt-3" />
       {q.questionType !== 'FILL_BLANK' && <h3 className={cn('mt-3 text-on-surface', level === 1 ? 'type-h3' : 'type-body-m font-medium')}>{q.content}</h3>}
-      <ResourceImage url={q.imageUrl} title={`Hình ảnh của câu ${index + 1}`} className="mt-3" imageClassName="max-h-64 object-cover" />
+      <QuestionMediaBlock imageUrl={q.imageUrl} imageAlt={`Hình ảnh của câu ${index + 1}`} variant="compact" className="mt-3" />
       <div className="mt-4">
         <Body review={review} level={level} />
       </div>

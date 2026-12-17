@@ -1,8 +1,7 @@
 import { ATTEMPT_ENDPOINTS, type AttemptQuestion, type StudentResource } from '@dsvhvn/dung-chung/api';
 import { embedResourceUrl, parseEmbedMessage } from '@dsvhvn/dung-chung/embed';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { envelope, mockApi, studentOf, studentServer } from '../test/fixtures';
 import { studentLessonOf, studentSectionOf } from '../test/lessonFixtures';
@@ -20,9 +19,9 @@ vi.mock('@dsvhvn/dung-chung/model3d', async (original) => {
       h('div', { 'data-testid': 'trinh-xem-3d', 'data-src': src, 'data-goc': cameraOrbit ?? '' }, h('button', { type: 'button', onClick: () => onLoaded?.() }, 'Tải xong')),
   };
 });
-vi.mock('../../../../packages/dung-chung/src/model3d/ModelViewer', () => ({
-  ModelViewer: ({ src, cameraOrbit }: { src: string; cameraOrbit?: string | null }) => createElement('div', { 'data-testid': 'trinh-xem-3d', 'data-src': src, 'data-goc': cameraOrbit ?? '' }),
-}));
+// Khối tư liệu của câu hỏi dùng trình xem thật với thư viện `<model-viewer>` giả.
+vi.mock('@google/model-viewer', () => ({}));
+vi.mock('../../../../packages/dung-chung/src/model3d/webgl', async (original) => ({ ...(await original<object>()), supportsWebGL: () => true, loadModelViewerElement: () => Promise.resolve() }));
 
 vi.mock('@dsvhvn/dung-chung/procedural3d/viewer', async () => {
   const { createElement: h } = await import('react');
@@ -81,9 +80,9 @@ describe('Học liệu khi làm bài và xem lại', () => {
     expect(audio).toHaveAttribute('src', 'https://kho.test/nha-nhac.mp3#t=30,65');
     expect(audio).not.toHaveAttribute('autoplay');
     expect(within(list).getByText(/Đoạn 0:30 - 1:05/)).toBeInTheDocument();
-    expect(screen.queryByTestId('trinh-xem-3d')).not.toBeInTheDocument();
-    await user.click(within(list).getByRole('button', { name: 'Xem mô hình 3D' }));
-    expect(screen.getByTestId('trinh-xem-3d')).toHaveAttribute('data-goc', '45deg 70deg 105%');
+    expect(document.querySelector('model-viewer')).toBeNull();
+    await user.click(within(list).getByRole('button', { name: 'Mở & xoay mô hình 3D' }));
+    await waitFor(() => expect(document.querySelector('model-viewer')).toHaveAttribute('camera-orbit', '45deg 70deg 105%'));
 
     await user.click(screen.getByRole('button', { name: /Câu sau/ }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Câu hỏi số 2?' })).toBeInTheDocument();
