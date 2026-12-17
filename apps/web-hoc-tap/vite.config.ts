@@ -9,8 +9,10 @@ export default defineConfig({
   resolve: {
     dedupe: ['react', 'react-dom'],
   },
-  // Leaflet và plugin gom nhóm ghim chỉ được nạp khi mở trang có bản đồ; khai báo trước để Vite không tải lại trang giữa chừng.
-  optimizeDeps: { include: ['react', 'react-dom', 'react-router', 'leaflet', 'leaflet.markercluster'] },
+  // Leaflet và plugin gom nhóm ghim chỉ được nạp khi mở trang có bản đồ, trình xem 3D chỉ được nạp khi mở mô hình; khai báo trước để Vite không tải lại trang giữa chừng.
+  optimizeDeps: {
+    include: ['react', 'react-dom', 'react-router', 'leaflet', 'leaflet.markercluster', '@google/model-viewer', 'three', 'three/examples/jsm/controls/OrbitControls.js'],
+  },
   server: { port: 5174, strictPort: true },
   preview: { port: 5174, strictPort: true },
 });
