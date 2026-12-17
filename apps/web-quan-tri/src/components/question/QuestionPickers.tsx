@@ -229,14 +229,18 @@ function useHeritageMultimedia(heritageId: number | null, heritageName: string, 
         else if (m.mediaType === 'AUDIO') audios.push(item);
         else if (m.mediaType === 'VIDEO') videos.push(item);
       }
-      const model3d: QuestionModel3D | null = model?.fileUrl
-        ? {
-            title: detail.name,
-            fileUrl: model.fileUrl,
-            posterUrl: images[0]?.url ?? null,
-            credit: model.credit ?? null,
-          }
-        : null;
+      const hasModel = Boolean(model && (model.fileUrl || (model.fileFormat === 'THREEJS' && model.sceneConfigJson)));
+      const model3d: QuestionModel3D | null =
+        hasModel && model
+          ? {
+              title: model.title ?? detail.name,
+              fileUrl: model.fileUrl ?? '',
+              fileFormat: model.fileFormat,
+              sceneConfigJson: model.sceneConfigJson ?? null,
+              posterUrl: model.posterUrl ?? images[0]?.url ?? null,
+              credit: model.credit ?? null,
+            }
+          : null;
       return { images, audios, videos, model3d };
     },
   });
@@ -345,7 +349,10 @@ export function QuestionMultimediaFields({ draft, disabled, onChange }: Question
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-container-low p-3">
                     <div>
                       <p className="type-body-m text-on-surface">{media.data.model3d.title ?? draft.heritageName}</p>
-                      {media.data.model3d.credit && <p className="type-body-s text-on-surface-variant">{media.data.model3d.credit}</p>}
+                      <p className="type-body-s text-on-surface-variant">
+                        {media.data.model3d.fileFormat === 'THREEJS' ? 'Three.js (JSON nhẹ)' : 'Tệp .glb'}
+                        {media.data.model3d.credit ? ` · ${media.data.model3d.credit}` : ''}
+                      </p>
                     </div>
                     <Button
                       type="button"

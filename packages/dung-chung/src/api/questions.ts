@@ -1,5 +1,6 @@
 import type { ApiClient } from './client';
 import type { AiQuota } from './lessons';
+import type { ModelFormat } from './models';
 import type { Paged } from './types';
 
 // Luồng Ngân hàng câu hỏi theo dạng, AI sinh câu: kiểu dữ liệu và lớp gọi API (khu giáo viên của web quản trị). JSON camelCase,
@@ -203,6 +204,8 @@ export interface GradeResult {
 export interface QuestionModel3D {
   title: string | null;
   fileUrl: string;
+  fileFormat?: ModelFormat;
+  sceneConfigJson?: string | null;
   posterUrl: string | null;
   credit: string | null;
 }
