@@ -8,7 +8,6 @@ import { parseSceneConfigJson } from '@dsvhvn/dung-chung/procedural3d';
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Icon, InlineMessage, LoadingState, useToast, type BadgeTone } from '@dsvhvn/dung-chung/ui';
 import { PATHS } from '../../access/screens';
 import { adminModelsApi } from '../../lib/api/endpoints';
-import { adminReconstructionsApi } from '../../lib/api/reconstructionEndpoints';
 import { fileUrl } from '../../lib/fileUrl';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { ModelFormDialog } from './ModelFormDialog';
@@ -20,7 +19,8 @@ const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/
 // Tab Mô hình 3D của Biên tập di sản (chỉ quản trị hệ thống): khai báo mô hình 3D của di sản (tải tệp .glb lên hoặc dùng tệp đã lưu trong kho),
 // ghi công bắt buộc, xem thử ngay trong trình xem 3D dùng chung, hiện hoặc ẩn, thay tệp, sửa, gỡ. Mỗi di sản chỉ có một mô hình đang hiển thị;
 // khách chỉ thấy khi mô hình đang hiển thị và di sản đã xuất bản. Gỡ là xóa mềm, tệp trong kho được giữ lại.
-// Mô hình là kết quả của hồ sơ dựng 3D thì ghi "Dựng từ hồ sơ …" kèm liên kết; mô hình của hồ sơ chưa xuất bản thì máy chủ từ chối hiện trực tiếp
+// Mô hình là kết quả của hồ sơ dựng 3D thì ghi "Dựng từ hồ sơ …" kèm liên kết. Hồ sơ đang chờ duyệt thì khóa sửa, thay tệp, gỡ, hiện; hồ sơ đã xuất bản thì
+// chỉ sửa thông tin và ghi công, nội dung 3D giữ đúng bản đã duyệt. Mô hình của hồ sơ chưa xuất bản thì máy chủ từ chối hiện trực tiếp
 // (câu của máy chủ hiện ở thông báo): phải gửi duyệt và xuất bản hồ sơ.
 
 const STATUS_TONE: Record<ContentStatus, BadgeTone> = { DRAFT: 'neutral', PUBLISHED: 'success', ARCHIVED: 'warning' };
@@ -71,14 +71,6 @@ export function ModelTab({ heritage }: ModelTabProps) {
     queryFn: () => adminModelsApi.list(heritage.id).then((r) => r.data),
   });
   const models = list.data ?? [];
-  const fromDossier = models.some((m) => m.reconstructionId != null);
-  const dossierQuery = { heritageId: heritage.id, page: 1, pageSize: 100 };
-  const dossiers = useQuery({
-    queryKey: queryKeys.reconstructionList(dossierQuery),
-    queryFn: () => adminReconstructionsApi.list(dossierQuery).then((r) => r.data.items),
-    enabled: fromDossier,
-  });
-  const dossierTitle = (id: number) => dossiers.data?.find((d) => d.id === id)?.title ?? `số ${id}`;
   const visible = models.find((m) => m.status === 'PUBLISHED');
   const published = heritage.status === 'PUBLISHED';
 
@@ -156,6 +148,9 @@ export function ModelTab({ heritage }: ModelTabProps) {
           {models.map((model) => {
             const name = model.title || 'Mô hình chưa đặt tên';
             const isVisible = model.status === 'PUBLISHED';
+            const waiting = model.dossier?.status === 'REVIEWING';
+            const approved = model.dossier?.status === 'PUBLISHED';
+            const lockId = waiting || approved ? `khoa-mo-hinh-${model.id}` : undefined;
             return (
               <li key={model.id} className="flex flex-col gap-4 rounded-md border border-border bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -170,12 +165,19 @@ export function ModelTab({ heritage }: ModelTabProps) {
                         {model.isVisibleToPublic && <Badge tone="success">Khách đang thấy</Badge>}
                       </p>
                       <p className="type-body-s text-on-surface-variant">{model.credit}</p>
-                      {model.reconstructionId != null && (
+                      {model.dossier && (
                         <p className="type-body-s text-on-surface">
                           {'Dựng từ hồ sơ '}
-                          <Link to={PATHS.reconstruction(model.reconstructionId)} className="text-link underline underline-offset-4">
-                            {dossierTitle(model.reconstructionId)}
+                          <Link to={PATHS.reconstruction(model.dossier.id)} className="text-link underline underline-offset-4">
+                            {model.dossier.title}
                           </Link>
+                        </p>
+                      )}
+                      {lockId && (
+                        <p id={lockId} className="type-body-s text-on-surface-variant">
+                          {waiting
+                            ? 'Mô hình đang chờ duyệt trong hồ sơ dựng 3D. Trả lại hồ sơ rồi mới sửa.'
+                            : 'Nội dung 3D đã được duyệt: chỉ sửa được thông tin và ghi công. Muốn đổi mô hình, hãy lập hồ sơ dựng 3D mới.'}
                         </p>
                       )}
                       <p className="type-mono-label text-on-surface-muted">
@@ -203,7 +205,8 @@ export function ModelTab({ heritage }: ModelTabProps) {
                     ) : (
                       <Button
                         size="sm"
-                        disabled={busy || visible !== undefined}
+                        disabled={busy || waiting || visible !== undefined}
+                        aria-describedby={waiting ? lockId : undefined}
                         title={visible ? 'Di sản đã có một mô hình đang hiển thị. Hãy ẩn mô hình đó trước.' : undefined}
                         onClick={() => void run(() => adminModelsApi.show(model.id), MESSAGES.success('Hiện mô hình 3D'))}
                       >
@@ -211,7 +214,13 @@ export function ModelTab({ heritage }: ModelTabProps) {
                       </Button>
                     )}
                     {model.fileFormat !== 'THREEJS' && (
-                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDialog({ kind: 'replace', model })}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busy || waiting || approved}
+                        aria-describedby={lockId}
+                        onClick={() => setDialog({ kind: 'replace', model })}
+                      >
                         <Icon name="upload" size={16} />
                         Thay tệp
                       </Button>
@@ -220,13 +229,22 @@ export function ModelTab({ heritage }: ModelTabProps) {
                       size="icon"
                       variant="ghost"
                       aria-label={`Sửa ${name}`}
+                      aria-describedby={lockId}
+                      disabled={busy || waiting}
                       onClick={() =>
-                        setDialog(model.fileFormat === 'THREEJS' ? { kind: 'threejs', model } : { kind: 'form', model, source: 'upload' })
+                        setDialog(model.fileFormat === 'THREEJS' && !approved ? { kind: 'threejs', model } : { kind: 'form', model, source: 'upload' })
                       }
                     >
                       <Icon name="pencil" size={20} />
                     </Button>
-                    <Button size="icon" variant="ghost" aria-label={`Gỡ ${name}`} disabled={busy} onClick={() => setDialog({ kind: 'remove', model })}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Gỡ ${name}`}
+                      aria-describedby={waiting ? lockId : undefined}
+                      disabled={busy || waiting}
+                      onClick={() => setDialog({ kind: 'remove', model })}
+                    >
                       <Icon name="trash" size={20} />
                     </Button>
                   </div>

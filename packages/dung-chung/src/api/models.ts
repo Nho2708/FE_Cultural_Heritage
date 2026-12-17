@@ -2,6 +2,7 @@
 // đăng nhập, ở trình xem 3D dùng chung. Chỉ nhận tệp .glb (glTF 2.0 một tệp), tối đa 15 MB, ghi công đủ ba phần.
 
 import type { ContentStatus } from './heritage';
+import type { ReconstructionStatus } from './reconstructions';
 
 /** `heritage_models.file_format`: tệp `.glb` hoặc mô hình dựng trực tiếp bằng Three.js (Template + JSON). */
 export type ModelFormat = 'GLB' | 'THREEJS';
@@ -34,6 +35,11 @@ export interface HeritageModel {
   updatedAt: string | null;
   /** Hồ sơ dựng 3D đã cho ra mô hình này (gắn làm kết quả); null với mô hình tải từ ngoài. Vắng khi máy chủ cũ. */
   reconstructionId?: number | null;
+  /**
+   * Hồ sơ dựng 3D (chưa hủy) có mô hình này là kết quả, kể cả khi chưa xuất bản. Đang chờ duyệt thì máy chủ không cho sửa, thay tệp, gỡ mô hình;
+   * đã xuất bản thì chỉ sửa được thông tin và ghi công.
+   */
+  dossier?: { id: number; title: string; status: ReconstructionStatus } | null;
 }
 
 /** Thông tin gửi lên khi khai báo bằng đường dẫn tệp đã có trong kho. Khi tải tệp lên thì gửi cùng các trường này (trừ `fileUrl`) dạng biểu mẫu. */

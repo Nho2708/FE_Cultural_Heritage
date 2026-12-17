@@ -28,7 +28,8 @@ Ngoài tệp `.glb` (`fileFormat` `GLB`), mô hình có thể là `THREEJS`: kh�
 chỉ nằm ở `packages/dung-chung/src/model3d/procedural/presets.ts` (`@dsvhvn/dung-chung/procedural3d`); trình vẽ là `ProceduralHeritage3D.tsx` cùng thư mục.
 
 - `ThreeJsModelViewer` (`@dsvhvn/dung-chung/model3d`) đọc cấu hình, nạp Three.js bằng `import()` động, báo tải xong và lỗi như `ModelViewer`. Học liệu 3D, trang nhúng `/nhung/3d/:diSan` và `/nhung/hoc-lieu` chọn trình xem theo `fileFormat`.
-- Góc nhìn của học liệu dùng chung cú pháp `camera-orbit` cho cả hai loại ("45deg 75deg 105%"); `procedural/orbit.ts` đổi sang vị trí máy quay, 105% ứng với khoảng cách toàn cảnh của khuôn mẫu.
+- Góc nhìn của học liệu dùng chung cú pháp `camera-orbit` cho cả hai loại ("45deg 75deg 105%"); `procedural/orbit.ts` đổi sang vị trí máy quay, 105% ứng với khoảng cách toàn cảnh.
+  Góc toàn cảnh cắt mất ngọn công trình (tháp nhiều tầng) thì `frameHeight` lùi máy quay theo chiều cao thật, áp dụng cả cho cấu hình đã lưu.
 - `ModelCover` là bìa nhẹ (ảnh xem trước và nút mở): học liệu 3D chỉ nạp trình xem sau khi bấm nút.
 - App gửi cấu hình Three.js tới `/nhung/hoc-lieu` ở phần sau dấu `#` của địa chỉ, nên cấu hình không đi lên máy chủ web và không vướng giới hạn độ dài địa chỉ.
 - Tab Mô hình 3D có nút **Dựng bằng Three.js** (`ThreeJsModelDialog.tsx`): chọn khuôn mẫu, màu, tham số, ghi công, JSON nâng cao, xem trước ngay.
@@ -94,7 +95,9 @@ dựng từ khuôn mẫu kiến trúc), ghi chú; khuôn mẫu chọn sau ở gi
 Đầu trang: giai đoạn, dấu cần xem lại, di sản, cách dựng, thời điểm dựng, người lập; **Sửa thông tin** (trừ khi đã hủy), **Hủy hồ sơ** (lý do tùy chọn; không mở lại được), **Xóa hồ sơ** (khi chưa xuất bản).
 Lý do trả lại hoặc hủy gần nhất (`statusNote`) hiện thành dòng thông báo. Mỗi thao tác nhận lại chi tiết hồ sơ mới nhất từ máy chủ.
 
-**Tab Mô hình 3D**: mô hình có `reconstructionId` ghi "Dựng từ hồ sơ <tên hồ sơ>" kèm liên kết sang chi tiết hồ sơ. Bấm **Hiện** với mô hình của hồ sơ chưa xuất bản thì máy chủ từ chối (422), câu hiện ở thông báo.
+**Tab Mô hình 3D**: mô hình có `dossier` (hồ sơ chưa hủy, kể cả chưa xuất bản) ghi "Dựng từ hồ sơ <tên hồ sơ>" kèm liên kết sang chi tiết hồ sơ. Bấm **Hiện** với mô hình của hồ sơ chưa xuất bản thì máy chủ từ chối (422), câu hiện ở thông báo.
+Hồ sơ **đang chờ duyệt**: khóa Sửa, Thay tệp, Gỡ, Hiện và ghi lý do trong dòng. Hồ sơ **đã xuất bản**: nội dung 3D giữ đúng bản đã duyệt; **Sửa** mở biểu mẫu chỉ có thông tin, ghi công và ảnh xem trước
+(cả `.glb` và Three.js), **Thay tệp** bị khóa, vẫn ẩn và hiện lại được; muốn đổi mô hình thì lập hồ sơ mới.
 
 Tệp: dùng chung `api/reconstructions.ts` (kiểu), `reconstructions.ts` (nhãn, kiểm biểu mẫu thẩm định và tư liệu); web quản trị `lib/api/reconstructionEndpoints.ts`,
 `components/reconstruction/*`, `pages/admin/ReconstructionsPage.tsx`, `ReconstructionDetailPage.tsx`. Test: `reconstructions.test.ts`, `components/reconstruction/EventVerification.test.tsx`,
