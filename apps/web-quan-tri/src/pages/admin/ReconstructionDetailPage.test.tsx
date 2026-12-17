@@ -1,13 +1,19 @@
 import type { ReconstructionDetail } from '@dsvhvn/dung-chung/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { envelope, heritageDetailOf, heritageModelOf, heritageReferenceOf, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { dossierEventOf, eventStateOf, materialOf, reconstructionDetailOf, stepOf, verificationSummaryOf } from '../../test/reconstructionFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 
 // Chi tiết hồ sơ dựng 3D theo ba giai đoạn: nút chuyển giai đoạn chỉ bấm được khi máy chủ báo đủ điều kiện (liệt kê điều kiện còn thiếu), gắn / gỡ sự kiện,
 // thêm tư liệu (đường dẫn, tải tệp có kiểm dung lượng), đổi trạng thái bước, gắn mô hình bản nháp, khuôn mẫu cùng tham số, xuất bản, trả lại, hủy; câu từ chối của máy chủ.
+
+// Trình xem Three.js thật cần WebGL nên thay bằng khung giả ghi lại khuôn mẫu nhận được.
+vi.mock('@dsvhvn/dung-chung/procedural3d/viewer', () => ({
+  default: ({ config }: { config: { template: string } }) => createElement('div', { 'data-testid': 'mo-hinh-khuon-mau', 'data-khuon-mau': config.template }),
+}));
 
 const PATH = '/quan-tri/dung-mo-hinh-3d/7';
 
@@ -25,15 +31,13 @@ function api(state: { detail: ReconstructionDetail }, extra?: (call: FetchCall) 
           data: [
             heritageModelOf(31, { title: 'Ngọ Môn bản nháp', status: 'DRAFT', statusLabel: 'Nháp' }),
             heritageModelOf(32, { title: 'Ngọ Môn đang hiện', status: 'PUBLISHED', statusLabel: 'Đang hiển thị' }),
+            heritageModelOf(34, { title: 'Cổng khuôn mẫu', status: 'DRAFT', statusLabel: 'Nháp', fileFormat: 'THREEJS', fileUrl: 'threejs://citadel-gate', sceneConfigJson: '{"template":"citadel-gate"}' }),
             heritageModelOf(33, { title: 'Của hồ sơ khác', status: 'DRAFT', statusLabel: 'Nháp', reconstructionId: 99 }),
           ],
         });
       }
       if (call.path === '/admin/heritages/1/event-verifications') {
         return envelope(200, { data: [eventStateOf(101, { latest: verificationSummaryOf('CONFIRMED') }), eventStateOf(102), eventStateOf(103)] });
-      }
-      if (call.path === '/admin/reconstructions/templates') {
-        return envelope(200, { data: [{ key: 'citadel-gate', name: 'Cổng thành' }, { key: 'stele-pavilion', name: 'Nhà bia' }] });
       }
       return undefined;
     },
@@ -216,6 +220,7 @@ describe('Hồ sơ dựng 3D — giai đoạn dựng mô hình', () => {
     await within(model).findByRole('option', { name: 'Ngọ Môn bản nháp · Nháp' });
     expect(within(model).queryByRole('option', { name: /Ngọ Môn đang hiện/ })).not.toBeInTheDocument();
     expect(within(model).queryByRole('option', { name: /Của hồ sơ khác/ })).not.toBeInTheDocument();
+    expect(within(model).queryByRole('option', { name: /Cổng khuôn mẫu/ })).not.toBeInTheDocument();
     await user.selectOptions(picker, '31');
     await user.click(within(model).getByRole('button', { name: 'Gắn làm kết quả' }));
     expect(calls.find((c) => c.path === '/admin/reconstructions/7/model')?.body).toEqual({ heritageModelId: 31 });
@@ -226,48 +231,58 @@ describe('Hồ sơ dựng 3D — giai đoạn dựng mô hình', () => {
     expect(await screen.findByText('Gửi duyệt thành công.')).toBeInTheDocument();
   });
 
-  it('hồ sơ dựng từ khuôn mẫu: chọn khuôn mẫu, sửa tham số dạng cặp tên - giá trị, gửi một đối tượng JSON', async () => {
+  it('hồ sơ dựng từ khuôn mẫu: dựng bằng trình soạn Three.js, lỗi ô của máy chủ, lưu làm kết quả rồi xem thử khi bấm mở', async () => {
     signInAs('ADMIN');
     const state = {
-      detail: reconstructionDetailOf({
-        method: 'FROM_TEMPLATE',
-        methodLabel: 'Dựng từ khuôn mẫu kiến trúc',
-        status: 'MODELING',
-        statusLabel: 'Đang dựng',
-        templateKey: 'citadel-gate',
-        templateName: 'Cổng thành',
-        templateParams: '{"roofColor":"#9e3b24"}',
-      }),
+      detail: reconstructionDetailOf({ method: 'FROM_TEMPLATE', methodLabel: 'Dựng từ khuôn mẫu kiến trúc', status: 'MODELING', statusLabel: 'Đang dựng' }),
     };
-    const calls = api(state, (call) =>
-      call.path === '/admin/reconstructions/7/template'
-        ? envelope(200, { data: { ...state.detail, templateKey: 'stele-pavilion', templateParams: '{"roofColor":"#8c1d18","floors":2}' }, message: 'Lưu khuôn mẫu thành công.' })
-        : undefined,
-    );
+    let refused = false;
+    const calls = api(state, (call) => {
+      if (call.path !== '/admin/reconstructions/7/template') return undefined;
+      if (!refused) {
+        refused = true;
+        return envelope(400, { errorCode: 'VALIDATION', message: 'Dữ liệu không hợp lệ.', errors: { sourceUrl: 'Vui lòng nhập đường dẫn nguồn.' } });
+      }
+      const body = call.body as { sceneConfigJson: string; title: string };
+      state.detail = {
+        ...state.detail,
+        model: heritageModelOf(41, { title: body.title, fileFormat: 'THREEJS', fileUrl: 'threejs://citadel-gate', sceneConfigJson: body.sceneConfigJson, credit: 'Nhóm DiViet · CC BY 4.0' }),
+      };
+      return envelope(200, { data: state.detail, message: 'Lưu mô hình khuôn mẫu thành công.' });
+    });
     const user = userEvent.setup();
     renderApp(PATH);
 
     const model = (await screen.findByRole('heading', { name: /Giai đoạn 2: Dựng mô hình/ })).closest('section')!;
-    expect(within(model).queryByLabelText('Mô hình 3D bản nháp của di sản')).not.toBeInTheDocument();
-    await within(model).findByRole('option', { name: 'Nhà bia' });
-    expect(within(model).getByLabelText('Tên tham số 1')).toHaveValue('roofColor');
-    expect(within(model).getByLabelText('Giá trị 1')).toHaveValue('#9e3b24');
+    // Chỉ chọn được mô hình Three.js bản nháp, không có mô hình tệp .glb.
+    await within(model).findByRole('option', { name: 'Cổng khuôn mẫu · Nháp' });
+    expect(within(model).queryByRole('option', { name: /Ngọ Môn bản nháp/ })).not.toBeInTheDocument();
 
-    await user.selectOptions(within(model).getByLabelText('Khuôn mẫu kiến trúc'), 'stele-pavilion');
-    await user.clear(within(model).getByLabelText('Giá trị 1'));
-    await user.type(within(model).getByLabelText('Giá trị 1'), '#8c1d18');
-    await user.click(within(model).getByRole('button', { name: 'Thêm tham số' }));
-    await user.type(within(model).getByLabelText('Giá trị 2'), '2');
-    await user.click(within(model).getByRole('button', { name: 'Lưu khuôn mẫu' }));
-    expect(within(model).getByText('Tham số khuôn mẫu không hợp lệ: mỗi giá trị cần có tên tham số.')).toBeInTheDocument();
-    await user.type(within(model).getByLabelText('Tên tham số 2'), 'floors');
-    await user.click(within(model).getByRole('button', { name: 'Lưu khuôn mẫu' }));
+    await user.click(within(model).getByRole('button', { name: 'Dựng từ khuôn mẫu' }));
+    const dialog = await screen.findByRole('dialog', { name: /Dựng mô hình 3D bằng Three.js/ });
+    expect(within(dialog).queryByLabelText('Hiện luôn cho khách và học sinh')).not.toBeInTheDocument();
+    expect(await within(dialog).findByTestId('mo-hinh-khuon-mau')).toHaveAttribute('data-khuon-mau', 'stele-pavilion');
+    await user.selectOptions(within(dialog).getByLabelText('Khuôn mẫu kiến trúc (Template)'), 'citadel-gate');
+    expect(within(dialog).getByTestId('mo-hinh-khuon-mau')).toHaveAttribute('data-khuon-mau', 'citadel-gate');
+    await user.selectOptions(within(dialog).getByLabelText('Số cửa vòm'), '1');
+    await user.clear(within(dialog).getByLabelText('Giấy phép'));
+    await user.type(within(dialog).getByLabelText('Giấy phép'), 'CC BY 4.0');
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu làm kết quả' }));
+    expect(await within(dialog).findByText('Vui lòng nhập đường dẫn nguồn.')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Đường dẫn nguồn'), 'https://example.org/cong-thanh');
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu làm kết quả' }));
 
-    expect(await screen.findByText('Lưu khuôn mẫu thành công.')).toBeInTheDocument();
-    expect(calls.find((c) => c.path === '/admin/reconstructions/7/template')?.body).toEqual({
-      templateKey: 'stele-pavilion',
-      templateParams: '{"roofColor":"#8c1d18","floors":2}',
-    });
+    expect(await screen.findByText('Lưu mô hình khuôn mẫu thành công.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const body = calls.filter((c) => c.path === '/admin/reconstructions/7/template')[1]!.body as Record<string, string>;
+    expect(body).toMatchObject({ author: 'Nhóm thực hiện DiViet', license: 'CC BY 4.0', licenseUrl: null, sourceUrl: 'https://example.org/cong-thanh' });
+    expect(JSON.parse(body.sceneConfigJson!)).toMatchObject({ template: 'citadel-gate', slug: 'quan-the-di-tich-co-do-hue', params: { archCount: 1 } });
+
+    expect(within(model).getByText(/Khuôn mẫu: Cổng thành đá vòm cuốn/)).toBeInTheDocument();
+    expect(within(model).getByRole('button', { name: 'Sửa mô hình khuôn mẫu' })).toBeInTheDocument();
+    expect(screen.queryByTestId('mo-hinh-khuon-mau')).not.toBeInTheDocument();
+    await user.click(within(model).getByRole('button', { name: 'Xem thử mô hình' }));
+    expect(await within(model).findByTestId('mo-hinh-khuon-mau')).toHaveAttribute('data-khuon-mau', 'citadel-gate');
   });
 });
 
@@ -302,6 +317,31 @@ describe('Hồ sơ dựng 3D — duyệt và xuất bản', () => {
     expect(calls.find((c) => c.path === '/admin/reconstructions/7/return')?.body).toEqual({ note: 'Mái chưa đúng tỉ lệ.' });
   });
 
+  it('người lập hồ sơ không tự duyệt được: nút tắt kèm lý do; người khác duyệt bị máy chủ từ chối trả lại thì hiện câu trong hộp', async () => {
+    signInAs('ADMIN');
+    const reason = 'Người lập hồ sơ không được tự duyệt. Cần một quản trị hệ thống khác duyệt.';
+    const state = { detail: reconstructionDetailOf({ status: 'REVIEWING', statusLabel: 'Chờ duyệt', canReview: false }) };
+    const first = api(state);
+    const { unmount } = renderApp(PATH);
+    const review = (await screen.findByRole('heading', { name: /Giai đoạn 3/ })).closest('section')!;
+    expect(within(review).getByRole('button', { name: 'Xuất bản' })).toBeDisabled();
+    expect(within(review).getByRole('button', { name: 'Trả lại giai đoạn dựng' })).toBeDisabled();
+    expect(within(review).getByRole('button', { name: 'Xuất bản' })).toHaveAccessibleDescription(reason);
+    expect(first.some((c) => c.path.endsWith('/publish'))).toBe(false);
+    unmount();
+
+    api({ detail: { ...state.detail, id: 7, canReview: true } }, (call) =>
+      call.path === '/admin/reconstructions/7/return' ? envelope(422, { errorCode: 'BLOCKED', message: reason }) : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp(PATH);
+    await user.click(await screen.findByRole('button', { name: 'Trả lại giai đoạn dựng' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Trả lại giai đoạn dựng' });
+    await user.type(within(dialog).getByLabelText('Lý do trả lại *'), 'Sai mái.');
+    await user.click(within(dialog).getByRole('button', { name: 'Trả lại' }));
+    expect(await within(dialog).findByText(reason)).toBeInTheDocument();
+  });
+
   it('đã xuất bản: hiện thời điểm xuất bản, không còn nút hủy, xóa; dấu cần xem lại khi thẩm định lại không xác nhận', async () => {
     signInAs('ADMIN');
     api({
@@ -309,6 +349,9 @@ describe('Hồ sơ dựng 3D — duyệt và xuất bản', () => {
         status: 'PUBLISHED',
         statusLabel: 'Đã xuất bản',
         publishedAt: '2026-12-16T08:00:00Z',
+        reviewedBy: 2,
+        reviewerName: 'Lê Thu Hà',
+        reviewedAt: '2026-12-16T08:00:00Z',
         attentionCount: 1,
         events: [dossierEventOf(101, { latest: verificationSummaryOf('REJECTED'), confirmed: false, needsAttention: true })],
       }),
@@ -316,6 +359,7 @@ describe('Hồ sơ dựng 3D — duyệt và xuất bản', () => {
     renderApp(PATH);
 
     expect(await screen.findByText(/Đã xuất bản lúc/)).toBeInTheDocument();
+    expect(screen.getByText(/Người duyệt: Lê Thu Hà, duyệt xuất bản lúc/)).toBeInTheDocument();
     expect(screen.getByText('Cần xem lại 1 sự kiện')).toBeInTheDocument();
     expect(screen.getByText(/Có 1 sự kiện căn cứ không còn được xác nhận/)).toBeInTheDocument();
     expect(within(screen.getByText('Sự kiện số 101').closest('li')!).getByText('Cần xem lại')).toBeInTheDocument();

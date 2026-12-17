@@ -9,7 +9,7 @@ import { formatFileSize, IMAGE_UPLOAD, validateImageFile, type PickedFile } from
 import { MESSAGES } from './messages';
 
 // Thẩm định sự kiện và hồ sơ dựng mô hình 3D: nhãn tiếng Việt (cùng câu với máy chủ), kiểm biểu mẫu phía giao diện theo đúng quy tắc của máy chủ
-// (máy chủ vẫn kiểm lại và là nơi quyết định), tham số khuôn mẫu dạng cặp khóa - giá trị.
+// (máy chủ vẫn kiểm lại và là nơi quyết định).
 
 export const VERIFICATION_RESULT_LABEL: Record<VerificationResult, string> = {
   CONFIRMED: 'Đã xác nhận',
@@ -56,7 +56,6 @@ export const RECONSTRUCTION_LIMITS = {
   sourceName: 255,
   licenseName: 100,
   stepName: 255,
-  templateParams: 8000,
   maxReferences: 20,
   maxSteps: 30,
 } as const;
@@ -158,54 +157,8 @@ export function validateMaterial(values: MaterialValues, withFile: boolean): Par
   return errors;
 }
 
-/** Một dòng của trình sửa tham số khuôn mẫu. Giá trị viết như JSON (số, true/false, mảng) thì giữ kiểu đó, còn lại là chữ. */
-export interface TemplateParamRow {
-  key: string;
-  value: string;
-}
-
-/** Đọc tham số đã lưu thành các dòng khóa - giá trị; chuỗi rỗng hoặc không phải đối tượng JSON thì không có dòng nào. */
-export function templateParamRows(json: string | null | undefined): TemplateParamRow[] {
-  if (!json) return [];
-  try {
-    const parsed: unknown = JSON.parse(json);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
-    return Object.entries(parsed as Record<string, unknown>).map(([key, value]) => ({
-      key,
-      value: typeof value === 'string' ? value : JSON.stringify(value),
-    }));
-  } catch {
-    return [];
-  }
-}
-
-function valueOf(text: string): unknown {
-  const trimmed = text.trim();
-  if (/^(-?\d+(\.\d+)?|true|false|null)$/.test(trimmed) || /^[[{]/.test(trimmed)) {
-    try {
-      return JSON.parse(trimmed);
-    } catch {
-      return text;
-    }
-  }
-  return text;
-}
-
-/** Ghép các dòng thành đối tượng JSON; trả lỗi khi khóa trống, trùng khóa hoặc quá 8000 ký tự. Không có dòng nào thì `json` là null. */
-export function templateParamsJson(rows: readonly TemplateParamRow[]): { json: string | null; error: string | null } {
-  const used = rows.filter((r) => r.key.trim() || r.value.trim());
-  if (used.length === 0) return { json: null, error: null };
-  const result: Record<string, unknown> = {};
-  for (const row of used) {
-    const key = row.key.trim();
-    if (!key) return { json: null, error: 'Tham số khuôn mẫu không hợp lệ: mỗi giá trị cần có tên tham số.' };
-    if (key in result) return { json: null, error: `Tham số khuôn mẫu không hợp lệ: tên "${key}" bị lặp.` };
-    result[key] = valueOf(row.value);
-  }
-  const json = JSON.stringify(result);
-  if (json.length > RECONSTRUCTION_LIMITS.templateParams) return { json: null, error: 'Tham số khuôn mẫu không hợp lệ: tối đa 8000 ký tự.' };
-  return { json, error: null };
-}
+/** Lý do người lập hồ sơ không xuất bản, không trả lại được hồ sơ của mình (cùng câu với máy chủ). */
+export const SELF_REVIEW_REASON = 'Người lập hồ sơ không được tự duyệt. Cần một quản trị hệ thống khác duyệt.';
 
 /** Ba giai đoạn của quy trình dựng 3D theo sơ đồ. */
 export type ReconstructionStage = 'collect' | 'model' | 'review';

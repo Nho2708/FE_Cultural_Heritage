@@ -1,116 +1,68 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { templateParamRows, templateParamsJson, type TemplateParamRow } from '@dsvhvn/dung-chung';
-import { ApiError, errorMessage, type ApiResult, type ReconstructionDetail } from '@dsvhvn/dung-chung/api';
-import { Button, Icon, InlineMessage, SelectField, TextField } from '@dsvhvn/dung-chung/ui';
-import { queryKeys } from '../../lib/api/queryKeys';
+import type { HeritageModel, ReconstructionDetail } from '@dsvhvn/dung-chung/api';
+import { MESSAGES } from '@dsvhvn/dung-chung';
+import { ModelCover, ThreeJsModelViewer } from '@dsvhvn/dung-chung/model3d';
+import { Button, Icon, InlineMessage } from '@dsvhvn/dung-chung/ui';
 import { adminReconstructionsApi } from '../../lib/api/reconstructionEndpoints';
+import { fileUrl } from '../../lib/fileUrl';
+import { ThreeJsModelDialog } from '../model/ThreeJsModelDialog';
 
-// Kết quả của hồ sơ dựng từ khuôn mẫu: chọn khuôn mẫu kiến trúc (lấy từ máy chủ) và sửa tham số dạng cặp tên - giá trị (ví dụ roofColor = #9e3b24, floors = 3).
-// Giá trị viết như JSON (số, true/false, mảng) giữ đúng kiểu; còn lại là chữ. Gửi lên một đối tượng JSON.
+// Kết quả của hồ sơ dựng từ khuôn mẫu: một mô hình Three.js bản nháp của di sản, dựng và sửa bằng đúng trình soạn khuôn mẫu của tab Mô hình 3D (chọn khuôn mẫu,
+// màu, tham số, ghi công, xem trước ngay). Lưu thì máy chủ tạo hoặc sửa mô hình rồi gắn vào hồ sơ; mô hình chỉ hiện với khách khi hồ sơ được xuất bản.
+
+/** Xem thử mô hình Three.js; chỉ nạp trình xem khi bấm mở. */
+export function SceneResultPreview({ model }: { model: HeritageModel }) {
+  const [open, setOpen] = useState(false);
+  const name = model.title?.trim() || 'Mô hình chưa đặt tên';
+  if (!open) return <ModelCover poster={fileUrl(model.posterUrl)} alt={`Mô hình 3D ${name}`} openLabel="Xem thử mô hình" onOpen={() => setOpen(true)} className="h-56 w-full" />;
+  return (
+    <ThreeJsModelViewer
+      sceneConfigJson={model.sceneConfigJson}
+      title={name}
+      labels={{
+        viewerAria: `Mô hình 3D ${name}`,
+        loading: 'Đang tải mô hình 3D…',
+        resetView: 'Đặt lại góc nhìn',
+        hint: 'Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to, thu nhỏ.',
+      }}
+      className="h-[min(60dvh,440px)]"
+      fallback={<InlineMessage tone="warning">Không hiện được mô hình 3D: cấu hình khuôn mẫu hỏng hoặc trình duyệt không hỗ trợ WebGL.</InlineMessage>}
+    />
+  );
+}
 
 interface TemplateEditorProps {
   detail: ReconstructionDetail;
   disabled: boolean;
-  onSave: (action: () => Promise<ApiResult<ReconstructionDetail>>) => Promise<boolean>;
+  onSaved: (detail: ReconstructionDetail, message: string | null, fallback: string) => void;
 }
 
-export function TemplateEditor({ detail, disabled, onSave }: TemplateEditorProps) {
-  const [templateKey, setTemplateKey] = useState(detail.templateKey ?? '');
-  const [rows, setRows] = useState<TemplateParamRow[]>(() => templateParamRows(detail.templateParams));
-  const [error, setError] = useState<string | null>(null);
-  const templates = useQuery({
-    queryKey: queryKeys.reconstructionTemplates,
-    queryFn: () => adminReconstructionsApi.templates().then((r) => r.data),
-    staleTime: Infinity,
-  });
-
-  const setRow = (index: number, patch: Partial<TemplateParamRow>) => {
-    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-    setError(null);
-  };
-
-  const save = async () => {
-    setError(null);
-    if (!templateKey) {
-      setError('Vui lòng chọn khuôn mẫu kiến trúc.');
-      return;
-    }
-    const { json, error: paramsError } = templateParamsJson(rows);
-    if (paramsError) {
-      setError(paramsError);
-      return;
-    }
-    await onSave(async () => {
-      try {
-        return await adminReconstructionsApi.setTemplate(detail.id, templateKey, json);
-      } catch (err) {
-        if (err instanceof ApiError) setError(err.fieldErrors.templateKey ?? err.fieldErrors.templateParams ?? err.message);
-        else setError(errorMessage(err));
-        throw err;
-      }
-    });
-  };
-
+export function TemplateEditor({ detail, disabled, onSaved }: TemplateEditorProps) {
+  const [open, setOpen] = useState(false);
+  const model = detail.model?.fileFormat === 'THREEJS' ? detail.model : null;
   return (
-    <div className="flex flex-col gap-3">
-      <SelectField
-        label="Khuôn mẫu kiến trúc"
-        name="templateKey"
-        value={templateKey}
-        disabled={disabled}
-        options={[
-          { value: '', label: templates.isPending ? 'Đang tải khuôn mẫu…' : 'Chọn khuôn mẫu' },
-          ...(templates.data ?? []).map((t) => ({ value: t.key, label: t.name })),
-        ]}
-        onChange={(e) => {
-          setTemplateKey(e.target.value);
-          setError(null);
-        }}
-      />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="type-label text-on-surface-variant">Tham số khuôn mẫu</legend>
-        {rows.length === 0 && <p className="type-body-s text-on-surface-variant">Chưa có tham số. Khuôn mẫu dùng giá trị mặc định.</p>}
-        {rows.map((row, index) => (
-          <div key={index} className="flex flex-wrap items-end gap-2">
-            <TextField
-              label={`Tên tham số ${index + 1}`}
-              value={row.key}
-              disabled={disabled}
-              containerClassName="min-w-40 flex-1"
-              onChange={(e) => setRow(index, { key: e.target.value })}
-            />
-            <TextField
-              label={`Giá trị ${index + 1}`}
-              value={row.value}
-              disabled={disabled}
-              containerClassName="min-w-40 flex-[2]"
-              onChange={(e) => setRow(index, { value: e.target.value })}
-            />
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Bỏ tham số ${row.key || index + 1}`}
-              disabled={disabled}
-              onClick={() => setRows((current) => current.filter((_, i) => i !== index))}
-            >
-              <Icon name="trash" size={20} />
-            </Button>
-          </div>
-        ))}
-        <div>
-          <Button variant="link" disabled={disabled} onClick={() => setRows((current) => [...current, { key: '', value: '' }])}>
-            <Icon name="plus" size={16} />
-            Thêm tham số
-          </Button>
-        </div>
-      </fieldset>
-      {error && <InlineMessage tone="danger">{error}</InlineMessage>}
-      <div>
-        <Button variant="secondary" disabled={disabled} onClick={() => void save()}>
-          Lưu khuôn mẫu
-        </Button>
-      </div>
+    <div>
+      <Button variant="secondary" disabled={disabled} onClick={() => setOpen(true)}>
+        <Icon name={model ? 'pencil' : 'box'} size={16} />
+        {model ? 'Sửa mô hình khuôn mẫu' : 'Dựng từ khuôn mẫu'}
+      </Button>
+      {open && (
+        <ThreeJsModelDialog
+          heritageId={detail.heritageId}
+          heritageName={detail.heritageName ?? ''}
+          heritageSlug={detail.heritageSlug}
+          model={model}
+          hasVisible={false}
+          heritagePublished={false}
+          saveToDossier={async (input) => {
+            const result = await adminReconstructionsApi.setTemplate(detail.id, input);
+            onSaved(result.data, result.message, MESSAGES.success('Lưu mô hình khuôn mẫu'));
+            return result;
+          }}
+          onSaved={() => setOpen(false)}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </div>
   );
 }

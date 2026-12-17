@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { cn, formatDateTime, MESSAGES, STEP_STATUS_LABEL } from '@dsvhvn/dung-chung';
+import { cn, formatDateTime, MESSAGES, SELF_REVIEW_REASON, STEP_STATUS_LABEL } from '@dsvhvn/dung-chung';
 import type { HeritageReference, ReconstructionDetail, ReconstructionStep, StepStatus } from '@dsvhvn/dung-chung/api';
 import { Badge, Button, ConfirmDialog, Icon, InlineMessage, SelectField, type BadgeTone } from '@dsvhvn/dung-chung/ui';
 import { PATHS } from '../../access/screens';
@@ -9,19 +9,19 @@ import { adminModelsApi } from '../../lib/api/endpoints';
 import { fileUrl } from '../../lib/fileUrl';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { adminReconstructionsApi } from '../../lib/api/reconstructionEndpoints';
-import { permissionsOf, type DossierAction } from './dossier';
+import { permissionsOf, reviewSummary, templateLabelOf, type DossierAction } from './dossier';
 import { LinkEventsDialog } from './LinkEventsDialog';
 import { MaterialDialog } from './MaterialDialog';
 import { NoteDialog } from './NoteDialog';
 import { StepDialog } from './StepDialog';
-import { TemplateEditor } from './TemplateEditor';
+import { SceneResultPreview, TemplateEditor } from './TemplateEditor';
 import { VerificationBadge } from './VerificationBadge';
 import { VerificationDialog, type VerificationTarget } from './VerificationDialog';
 
 // Ba giai đoạn của hồ sơ dựng 3D theo sơ đồ quy trình, mỗi giai đoạn một khối:
 //   1. Thu thập và thẩm định: sự kiện căn cứ kèm nhãn thẩm định (gắn, gỡ, thẩm định ngay), tư liệu (thêm bằng đường dẫn hoặc tải ảnh, PDF; gỡ), nút "Bắt đầu dựng".
-//   2. Dựng mô hình: danh sách bước (trạng thái, ghi chú, ảnh kết quả; thêm, sửa, gỡ), kết quả (mô hình 3D bản nháp của di sản hoặc khuôn mẫu cùng tham số), "Gửi duyệt".
-//   3. Duyệt và xuất bản: xuất bản, trả lại giai đoạn dựng (bắt buộc lý do); thời điểm xuất bản, liên kết tới tab Mô hình 3D của di sản.
+//   2. Dựng mô hình: danh sách bước (trạng thái, ghi chú, ảnh kết quả; thêm, sửa, gỡ), kết quả (mô hình 3D bản nháp của di sản: tệp .glb, hoặc mô hình Three.js dựng ngay từ khuôn mẫu), "Gửi duyệt".
+//   3. Duyệt và xuất bản: xuất bản, trả lại giai đoạn dựng (bắt buộc lý do), người lập hồ sơ không tự duyệt được; người duyệt và thời điểm xuất bản, liên kết tới tab Mô hình 3D của di sản.
 // Nút chuyển giai đoạn chỉ bấm được khi máy chủ báo đủ điều kiện (`readiness`); chưa đủ thì liệt kê điều kiện còn thiếu ngay dưới nút.
 
 interface StagesProps {
@@ -112,15 +112,18 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
   const [returning, setReturning] = useState(false);
   const status = detail.status;
   const stageIndex = status === 'COLLECTING' ? 1 : status === 'MODELING' ? 2 : 3;
+  // Máy chủ cũ không trả `canReview`: vẫn cho bấm, máy chủ quyết định.
+  const selfReview = detail.canReview === false;
   const usesTemplate = detail.method === 'FROM_TEMPLATE';
 
   const models = useQuery({
     queryKey: queryKeys.heritageModels(detail.heritageId),
     queryFn: () => adminModelsApi.list(detail.heritageId).then((r) => r.data),
-    enabled: !usesTemplate,
   });
   const draftModels = (models.data ?? []).filter(
-    (m) => m.status !== 'PUBLISHED' && (m.reconstructionId == null || m.reconstructionId === detail.id) && m.id !== detail.model?.id,
+    (m) =>
+      (m.fileFormat === 'THREEJS') === usesTemplate &&
+      m.status !== 'PUBLISHED' && (m.reconstructionId == null || m.reconstructionId === detail.id) && m.id !== detail.model?.id,
   );
   const [modelChoice, setModelChoice] = useState('');
 
@@ -329,21 +332,16 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
 
         <div className="flex flex-col gap-3">
           <h3 className="type-h4 text-on-surface">Kết quả</h3>
-          {usesTemplate ? (
-            <TemplateEditor
-              key={`${detail.templateKey ?? ''}|${detail.templateParams ?? ''}`}
-              detail={detail}
-              disabled={busy || !can.editBasis}
-              onSave={(action) => act(action, MESSAGES.success('Lưu khuôn mẫu'))}
-            />
-          ) : (
+          {detail.model ? (
             <>
-              {detail.model ? (
                 <div className="flex flex-wrap items-center gap-3 rounded-sm border border-border p-3">
                   <Icon name="box" size={24} className="text-on-surface-muted" />
                   <div className="min-w-0 flex-1">
                     <p className="type-body-m font-medium text-on-surface">{detail.model.title || 'Mô hình chưa đặt tên'}</p>
                     <p className="type-body-s text-on-surface-variant">{`${detail.model.statusLabel} · ${detail.model.credit}`}</p>
+                    {usesTemplate && templateLabelOf(detail.model) && (
+                      <p className="type-body-s text-on-surface-variant">{`Khuôn mẫu: ${templateLabelOf(detail.model)}`}</p>
+                    )}
                   </div>
                   {can.editBasis && (
                     <Button size="sm" variant="secondary" disabled={busy} onClick={() => void act(() => adminReconstructionsApi.attachModel(detail.id, null), MESSAGES.success('Gỡ kết quả'))}>
@@ -351,9 +349,14 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
                     </Button>
                   )}
                 </div>
-              ) : (
-                <p className="type-body-s text-on-surface-variant">Chưa gắn mô hình 3D làm kết quả.</p>
-              )}
+              {detail.model.fileFormat === 'THREEJS' && <SceneResultPreview key={detail.model.sceneConfigJson} model={detail.model} />}
+            </>
+          ) : (
+            <p className="type-body-s text-on-surface-variant">
+              {usesTemplate ? 'Chưa có mô hình. Dựng từ khuôn mẫu hoặc chọn mô hình khuôn mẫu bản nháp của di sản.' : 'Chưa gắn mô hình 3D làm kết quả.'}
+            </p>
+          )}
+          {usesTemplate && can.editBasis && <TemplateEditor detail={detail} disabled={busy} onSaved={onAdopt} />}
               {can.editBasis && (
                 <div className="flex flex-wrap items-end gap-3">
                   <SelectField
@@ -361,7 +364,7 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
                     value={modelChoice}
                     disabled={busy || models.isPending}
                     containerClassName="min-w-64 flex-1"
-                    hint="Chỉ mô hình chưa hiển thị và chưa là kết quả của hồ sơ khác. Tải mô hình lên ở tab Mô hình 3D của di sản."
+                    hint="Chỉ mô hình chưa hiển thị và chưa là kết quả của hồ sơ khác. Mô hình tải lên hoặc dựng thêm ở tab Mô hình 3D của di sản."
                     options={[
                       { value: '', label: models.isPending ? 'Đang tải mô hình…' : draftModels.length === 0 ? 'Không có mô hình bản nháp' : 'Chọn mô hình' },
                       ...draftModels.map((m) => ({ value: String(m.id), label: `${m.title || 'Mô hình chưa đặt tên'} · ${m.statusLabel}` })),
@@ -386,8 +389,6 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
                   Mở tab Mô hình 3D của di sản
                 </Link>
               </p>
-            </>
-          )}
         </div>
 
         <Gate
@@ -402,10 +403,10 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
       <Stage index={3} title="Duyệt, xuất bản và dùng lại" current={status === 'REVIEWING'} done={status === 'PUBLISHED'}>
         {status === 'PUBLISHED' && (
           <InlineMessage tone="success">
-            {`Đã xuất bản lúc ${formatDateTime(detail.publishedAt)}. `}
-            {usesTemplate ? 'Mô hình dựng từ khuôn mẫu kiến trúc cùng tham số đã lưu.' : 'Mô hình kết quả đang hiển thị ở tab Mô hình 3D của di sản.'}
+            {`Đã xuất bản lúc ${formatDateTime(detail.publishedAt)}. Mô hình kết quả đang hiển thị ở tab Mô hình 3D của di sản.`}
           </InlineMessage>
         )}
+        {reviewSummary(detail) && <p className="type-body-s text-on-surface">{reviewSummary(detail)}</p>}
         {status === 'CANCELLED' && <InlineMessage tone="info">Hồ sơ đã hủy. Muốn dựng lại thì lập hồ sơ mới.</InlineMessage>}
         {(status === 'COLLECTING' || status === 'MODELING') && (
           <p className="type-body-s text-on-surface-variant">Gửi duyệt ở giai đoạn dựng thì hồ sơ sang bước này để xuất bản hoặc trả lại.</p>
@@ -414,15 +415,26 @@ export function ReconstructionStages({ detail, references, busy, act, onAdopt, o
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-3">
               <Button
-                disabled={busy || detail.readiness.publish.length > 0}
+                disabled={busy || selfReview || detail.readiness.publish.length > 0}
+                aria-describedby={selfReview ? 'ly-do-khong-duyet' : undefined}
                 onClick={() => void act(() => adminReconstructionsApi.publish(detail.id), MESSAGES.success('Xuất bản hồ sơ'))}
               >
                 Xuất bản
               </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => setReturning(true)}>
+              <Button
+                variant="secondary"
+                disabled={busy || selfReview}
+                aria-describedby={selfReview ? 'ly-do-khong-duyet' : undefined}
+                onClick={() => setReturning(true)}
+              >
                 Trả lại giai đoạn dựng
               </Button>
             </div>
+            {selfReview && (
+              <p id="ly-do-khong-duyet" className="type-body-s text-on-surface-variant">
+                {SELF_REVIEW_REASON}
+              </p>
+            )}
             {detail.readiness.publish.length > 0 && (
               <div className="type-body-s text-on-surface-variant">
                 <p>Chưa đủ điều kiện xuất bản:</p>

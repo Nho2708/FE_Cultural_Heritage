@@ -72,12 +72,6 @@ export type MaterialType = 'MAP' | 'DRAWING' | 'PHOTO' | 'TEXT';
 
 export type StepStatus = 'TODO' | 'DOING' | 'DONE';
 
-/** Khuôn mẫu kiến trúc của trình dựng 3D theo tham số. */
-export interface ReconstructionTemplate {
-  key: string;
-  name: string;
-}
-
 export interface ReconstructionListQuery {
   heritageId?: number | '';
   status?: ReconstructionStatus | '';
@@ -107,6 +101,10 @@ export interface ReconstructionRow {
   createdAt: string | null;
   updatedAt: string | null;
   publishedAt: string | null;
+  /** Người quyết định gần nhất (xuất bản hoặc trả lại) và lúc quyết định; chưa có quyết định thì null. */
+  reviewedBy?: number | null;
+  reviewerName?: string | null;
+  reviewedAt?: string | null;
 }
 
 export interface ReconstructionEvent {
@@ -169,16 +167,19 @@ export interface ReconstructionDetail {
   note: string | null;
   /** Lý do trả lại hoặc hủy gần nhất. */
   statusNote: string | null;
-  templateKey: string | null;
-  templateName: string | null;
-  /** Đối tượng JSON dạng chuỗi. */
-  templateParams: string | null;
+  /** Mô hình kết quả: THREEJS với cách dựng từ khuôn mẫu, GLB với hai cách còn lại. */
   model: HeritageModel | null;
   createdBy: number;
   creatorName: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   publishedAt: string | null;
+  /** Người quyết định gần nhất (xuất bản hoặc trả lại) và lúc quyết định; chưa có quyết định thì null. */
+  reviewedBy?: number | null;
+  reviewerName?: string | null;
+  reviewedAt?: string | null;
+  /** Người đang xem có được xuất bản, trả lại hồ sơ này không (người lập hồ sơ không được tự duyệt). Vắng thì để máy chủ quyết định. */
+  canReview?: boolean;
   attentionCount: number;
   events: ReconstructionEvent[];
   materials: ReconstructionMaterial[];
@@ -193,8 +194,16 @@ export interface CreateReconstructionInput {
   method: ReconstructionMethod;
   note?: string | null;
   eventIds?: number[];
-  templateKey?: string | null;
-  templateParams?: string | null;
+}
+
+/** Mô hình Three.js dựng từ khuôn mẫu làm kết quả của hồ sơ: máy chủ tạo (hoặc sửa) mô hình bản nháp của di sản rồi gắn vào hồ sơ. */
+export interface ReconstructionSceneInput {
+  sceneConfigJson: string;
+  title: string | null;
+  author: string;
+  license: string;
+  licenseUrl: string | null;
+  sourceUrl: string | null;
 }
 
 export interface UpdateReconstructionInput {

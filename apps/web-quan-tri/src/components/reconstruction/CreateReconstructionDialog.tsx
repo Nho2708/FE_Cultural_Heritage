@@ -1,22 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { focusFirstInvalid, MESSAGES, RECONSTRUCTION_METHOD_LABEL, splitApiError } from '@dsvhvn/dung-chung';
 import type { ReconstructionDetail, ReconstructionMethod } from '@dsvhvn/dung-chung/api';
 import { Button, InlineMessage, Modal, SelectField, TextAreaField, TextField } from '@dsvhvn/dung-chung/ui';
-import { queryKeys } from '../../lib/api/queryKeys';
 import { adminReconstructionsApi } from '../../lib/api/reconstructionEndpoints';
 import { HeritageChooser } from './HeritageChooser';
 
-// Lập hồ sơ dựng 3D (hộp thoại): di sản, tên hồ sơ, thời điểm dựng (vd "Thời Lý, thế kỷ XI"), cách dựng, khuôn mẫu (chỉ cách dựng từ khuôn mẫu), ghi chú.
+// Lập hồ sơ dựng 3D (hộp thoại): di sản, tên hồ sơ, thời điểm dựng (vd "Thời Lý, thế kỷ XI"), cách dựng, ghi chú.
 // Hồ sơ mới ở giai đoạn thu thập, có sẵn các bước theo cách dựng; cách dựng không đổi được sau khi lập.
 
-type Field = 'heritageId' | 'title' | 'targetPeriod' | 'method' | 'templateKey' | 'note';
-const FIELDS: readonly Field[] = ['heritageId', 'title', 'targetPeriod', 'method', 'templateKey', 'note'];
+type Field = 'heritageId' | 'title' | 'targetPeriod' | 'method' | 'note';
+const FIELDS: readonly Field[] = ['heritageId', 'title', 'targetPeriod', 'method', 'note'];
 
 const METHOD_HINT: Record<ReconstructionMethod, string> = {
   FROM_PHOTOS: 'Công trình còn tồn tại: chụp quanh công trình rồi ghép ảnh thành mô hình (5 bước sẵn).',
   FROM_DRAWINGS: 'Công trình không còn: dựng tay từ bản đồ, bản vẽ, mô tả; phần không có tư liệu ghi là phỏng dựng (6 bước sẵn).',
-  FROM_TEMPLATE: 'Dựng bằng khuôn mẫu kiến trúc Three.js của web học tập và tham số theo tư liệu (3 bước sẵn).',
+  FROM_TEMPLATE: 'Dựng bằng khuôn mẫu kiến trúc Three.js, chỉnh màu và tham số theo tư liệu; chọn khuôn mẫu ở giai đoạn dựng (3 bước sẵn).',
 };
 
 interface CreateReconstructionDialogProps {
@@ -34,17 +32,10 @@ export function CreateReconstructionDialog({ initialHeritage, onCreated, onClose
   const [title, setTitle] = useState('');
   const [targetPeriod, setTargetPeriod] = useState('');
   const [method, setMethod] = useState<ReconstructionMethod | ''>('');
-  const [templateKey, setTemplateKey] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const templates = useQuery({
-    queryKey: queryKeys.reconstructionTemplates,
-    queryFn: () => adminReconstructionsApi.templates().then((r) => r.data),
-    staleTime: Infinity,
-    enabled: method === 'FROM_TEMPLATE',
-  });
 
   const clear = (field: Field) => setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
 
@@ -66,7 +57,6 @@ export function CreateReconstructionDialog({ initialHeritage, onCreated, onClose
         targetPeriod: targetPeriod.trim(),
         method: method as ReconstructionMethod,
         note: note.trim() || null,
-        templateKey: method === 'FROM_TEMPLATE' && templateKey ? templateKey : null,
       });
       onCreated(data, message);
     } catch (error) {
@@ -132,23 +122,6 @@ export function CreateReconstructionDialog({ initialHeritage, onCreated, onClose
             clear('method');
           }}
         />
-        {method === 'FROM_TEMPLATE' && (
-          <SelectField
-            label="Khuôn mẫu kiến trúc"
-            name="templateKey"
-            value={templateKey}
-            hint="Có thể chọn sau ở giai đoạn dựng."
-            error={errors.templateKey}
-            options={[
-              { value: '', label: templates.isPending ? 'Đang tải khuôn mẫu…' : 'Chọn sau' },
-              ...(templates.data ?? []).map((t) => ({ value: t.key, label: t.name })),
-            ]}
-            onChange={(e) => {
-              setTemplateKey(e.target.value);
-              clear('templateKey');
-            }}
-          />
-        )}
         <TextAreaField label="Ghi chú" name="note" rows={3} maxLength={2000} value={note} error={errors.note} onChange={(e) => setNote(e.target.value)} />
         <div className="flex justify-end gap-3">
           <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>

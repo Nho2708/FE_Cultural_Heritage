@@ -17,12 +17,11 @@ function api(extra?: (call: FetchCall) => Response | undefined) {
       if (call.path.startsWith('/admin/heritages?')) {
         return envelope(200, { data: page([heritageSummaryOf(1, { name: 'Quần thể di tích Cố đô Huế' }), heritageSummaryOf(2, { name: 'Hoàng thành Thăng Long' })]) });
       }
-      if (call.path === '/admin/reconstructions/templates') return envelope(200, { data: [{ key: 'citadel-gate', name: 'Cổng thành' }] });
       if (call.path.startsWith('/admin/reconstructions?')) {
         return envelope(200, {
           data: page([
             reconstructionRowOf(7, { status: 'MODELING', statusLabel: 'Đang dựng', stepsDone: 2, attentionCount: 1 }),
-            reconstructionRowOf(8, { title: 'Cổng thành nhà Hồ', method: 'FROM_TEMPLATE', methodLabel: 'Dựng từ khuôn mẫu kiến trúc' }),
+            reconstructionRowOf(8, { title: 'Cổng thành nhà Hồ', method: 'FROM_TEMPLATE', methodLabel: 'Dựng từ khuôn mẫu kiến trúc', status: 'PUBLISHED', statusLabel: 'Đã xuất bản', reviewedBy: 2, reviewerName: 'Lê Thu Hà', reviewedAt: '2026-12-16T08:00:00Z' }),
           ]),
         });
       }
@@ -48,6 +47,8 @@ describe('Dựng mô hình 3D — danh sách hồ sơ', () => {
     expect(within(row).getByRole('link', { name: 'Dựng lại Ngọ Môn 7' })).toHaveAttribute('href', '/quan-tri/dung-mo-hinh-3d/7');
     const other = screen.getByRole('link', { name: 'Cổng thành nhà Hồ' }).closest('tr')!;
     expect(within(other).queryByText(/Cần xem lại/)).not.toBeInTheDocument();
+    expect(within(other).getByText(/Người duyệt: Lê Thu Hà, duyệt xuất bản lúc/)).toBeInTheDocument();
+    expect(within(row).queryByText(/Người duyệt/)).not.toBeInTheDocument();
   });
 
   it('lọc theo giai đoạn, di sản và từ khóa gửi đúng tham số', async () => {
@@ -67,7 +68,7 @@ describe('Dựng mô hình 3D — danh sách hồ sơ', () => {
     await waitFor(() => expect(calls.some((c) => c.path.startsWith('/admin/reconstructions?') && c.path.includes('keyword='))).toBe(true));
   });
 
-  it('lập hồ sơ: kiểm ô bắt buộc, gửi đúng thân (khuôn mẫu chỉ khi dựng từ khuôn mẫu) rồi sang chi tiết', async () => {
+  it('lập hồ sơ: kiểm ô bắt buộc, gửi đúng thân (khuôn mẫu chọn sau ở giai đoạn dựng) rồi sang chi tiết', async () => {
     signInAs('ADMIN');
     const calls = api((call) =>
       call.path === '/admin/reconstructions' && call.method === 'POST'
@@ -89,9 +90,6 @@ describe('Dựng mô hình 3D — danh sách hồ sơ', () => {
     await user.type(within(dialog).getByLabelText('Tên hồ sơ *'), 'Điện Kính Thiên');
     await user.type(within(dialog).getByLabelText('Thời điểm dựng *'), 'Thời Lê sơ, thế kỷ XV');
     await user.selectOptions(within(dialog).getByLabelText('Cách dựng *'), 'FROM_TEMPLATE');
-    await user.selectOptions(await within(dialog).findByLabelText('Khuôn mẫu kiến trúc'), 'citadel-gate');
-    await user.selectOptions(within(dialog).getByLabelText('Cách dựng *'), 'FROM_DRAWINGS');
-    expect(within(dialog).queryByLabelText('Khuôn mẫu kiến trúc')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Lập hồ sơ' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Điện Kính Thiên' })).toBeInTheDocument();
@@ -99,9 +97,8 @@ describe('Dựng mô hình 3D — danh sách hồ sơ', () => {
       heritageId: 2,
       title: 'Điện Kính Thiên',
       targetPeriod: 'Thời Lê sơ, thế kỷ XV',
-      method: 'FROM_DRAWINGS',
+      method: 'FROM_TEMPLATE',
       note: null,
-      templateKey: null,
     });
   });
 });

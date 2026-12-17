@@ -7,7 +7,7 @@ import type {
   ReconstructionDetail,
   ReconstructionListQuery,
   ReconstructionRow,
-  ReconstructionTemplate,
+  ReconstructionSceneInput,
   StepInput,
   UpdateReconstructionInput,
   VerificationInput,
@@ -33,8 +33,6 @@ const base = '/admin/reconstructions';
 const one = (id: number) => `${base}/${id}`;
 
 export const adminReconstructionsApi = {
-  templates: () => apiRequest<ReconstructionTemplate[]>(`${base}/templates`),
-
   list: (query: ReconstructionListQuery) =>
     apiRequest<Paged<ReconstructionRow>>(base, {
       query: {
@@ -86,8 +84,9 @@ export const adminReconstructionsApi = {
   attachModel: (id: number, heritageModelId: number | null) =>
     apiRequest<ReconstructionDetail>(`${one(id)}/model`, { method: 'PUT', body: { heritageModelId } }),
 
-  setTemplate: (id: number, templateKey: string, templateParams: string | null) =>
-    apiRequest<ReconstructionDetail>(`${one(id)}/template`, { method: 'PUT', body: { templateKey, templateParams } }),
+  /** Dựng (hoặc sửa) mô hình Three.js bản nháp từ khuôn mẫu và gắn làm kết quả của hồ sơ. */
+  setTemplate: (id: number, body: ReconstructionSceneInput) =>
+    apiRequest<ReconstructionDetail>(`${one(id)}/template`, { method: 'PUT', body }),
 
   startModeling: (id: number) => apiRequest<ReconstructionDetail>(`${one(id)}/start-modeling`, { method: 'POST' }),
 

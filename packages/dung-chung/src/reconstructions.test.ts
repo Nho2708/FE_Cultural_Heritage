@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   stageOf,
-  templateParamRows,
-  templateParamsJson,
   validateMaterial,
   validateMaterialFile,
   validateVerification,
@@ -60,26 +58,6 @@ describe('tư liệu', () => {
       materialType: 'Vui lòng nhập loại tư liệu.',
       title: 'Vui lòng nhập tên tư liệu.',
     });
-  });
-});
-
-describe('tham số khuôn mẫu', () => {
-  it('đọc đối tượng JSON thành dòng và ghép lại giữ kiểu số, chữ', () => {
-    const rows = templateParamRows('{"roofColor":"#9e3b24","floors":3,"lit":true}');
-    expect(rows).toEqual([
-      { key: 'roofColor', value: '#9e3b24' },
-      { key: 'floors', value: '3' },
-      { key: 'lit', value: 'true' },
-    ]);
-    expect(templateParamsJson(rows)).toEqual({ json: '{"roofColor":"#9e3b24","floors":3,"lit":true}', error: null });
-    expect(templateParamRows('[1,2]')).toEqual([]);
-    expect(templateParamRows('hỏng')).toEqual([]);
-  });
-
-  it('báo lỗi khi thiếu tên hoặc trùng tên; không có dòng nào thì gửi null', () => {
-    expect(templateParamsJson([{ key: '', value: '3' }]).error).toMatch(/cần có tên tham số/);
-    expect(templateParamsJson([{ key: 'a', value: '1' }, { key: 'a', value: '2' }]).error).toMatch(/"a" bị lặp/);
-    expect(templateParamsJson([{ key: ' ', value: '' }])).toEqual({ json: null, error: null });
   });
 });
 

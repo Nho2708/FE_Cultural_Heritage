@@ -21,6 +21,7 @@ import {
 } from '@dsvhvn/dung-chung/ui';
 import { PATHS } from '../../access/screens';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
+import { reviewSummary } from '../../components/reconstruction/dossier';
 import { CreateReconstructionDialog } from '../../components/reconstruction/CreateReconstructionDialog';
 import { HeritageChooser } from '../../components/reconstruction/HeritageChooser';
 import { AttentionBadge, ReconstructionStatusBadge } from '../../components/reconstruction/ReconstructionStatusBadge';
@@ -168,6 +169,7 @@ export default function ReconstructionsPage() {
                   <Td>{row.methodLabel}</Td>
                   <Td>
                     <ReconstructionStatusBadge status={row.status} label={row.statusLabel} />
+                    {reviewSummary(row) && <p className="mt-1 type-body-s text-on-surface-variant">{reviewSummary(row)}</p>}
                   </Td>
                   <Td className="text-right type-mono-label whitespace-nowrap">
                     {row.stepsDone}/{row.stepCount} bước

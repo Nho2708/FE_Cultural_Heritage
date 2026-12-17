@@ -30,7 +30,6 @@ export const queryKeys = {
   reconstructions: ['admin', 'reconstructions'] as const,
   reconstructionList: (query: ReconstructionListQuery) => ['admin', 'reconstructions', 'list', query] as const,
   reconstruction: (id: number) => ['admin', 'reconstructions', 'detail', id] as const,
-  reconstructionTemplates: ['admin', 'reconstruction-templates'] as const,
 
   /** Bản dịch và tóm tắt: bảng của một di sản, hàng chờ duyệt, số đếm các tab, nội dung hai cột (làm mới cả nhóm sau khi dịch, sửa, duyệt, từ chối). */
   translations: ['admin', 'translations'] as const,
