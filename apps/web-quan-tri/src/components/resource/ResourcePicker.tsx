@@ -22,6 +22,11 @@ export interface ResourcePickerProps {
   error?: string | null;
   /** Câu nhắc thêm dưới tiêu đề. */
   hint?: string;
+  /**
+   * Nơi dùng có hộp thoại riêng để chọn tư liệu của di sản (câu hỏi): hiện nút "Chọn từ di sản" mở hộp thoại đó, còn hộp thoại của khối chỉ để tải tệp lên.
+   * `disabledReason` là lý do chưa chọn được (chưa có di sản).
+   */
+  heritagePicker?: { disabledReason: string | null; onOpen: () => void };
 }
 
 function details(resource: LearningResource): string {
@@ -34,7 +39,7 @@ function details(resource: LearningResource): string {
   return parts.join(' · ');
 }
 
-export function ResourcePicker({ title, target, heritages, value, onChange, readOnly = false, error, hint }: ResourcePickerProps) {
+export function ResourcePicker({ title, target, heritages, value, onChange, readOnly = false, error, hint, heritagePicker }: ResourcePickerProps) {
   const headingId = useId();
   const [dialog, setDialog] = useState<{ editing: LearningResource | null } | null>(null);
   const full = !canAddResource(value.length);
@@ -55,12 +60,21 @@ export function ResourcePicker({ title, target, heritages, value, onChange, read
           {value.length}/{MAX_RESOURCES} học liệu
         </span>
         {!readOnly && (
-          <Button variant="secondary" size="sm" className="ml-auto" disabled={full} onClick={() => setDialog({ editing: null })}>
-            <Icon name="plus" size={16} />
-            Thêm học liệu
-          </Button>
+          <div className="ml-auto flex flex-wrap gap-2">
+            {heritagePicker && (
+              <Button variant="secondary" size="sm" disabled={full || heritagePicker.disabledReason !== null} onClick={heritagePicker.onOpen}>
+                <Icon name="box" size={16} />
+                Chọn từ di sản
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" disabled={full} onClick={() => setDialog({ editing: null })}>
+              <Icon name={heritagePicker ? 'upload' : 'plus'} size={16} />
+              {heritagePicker ? 'Tải tệp lên' : 'Thêm học liệu'}
+            </Button>
+          </div>
         )}
       </div>
+      {!readOnly && !full && heritagePicker?.disabledReason && <p className="type-body-s text-on-surface-variant">{heritagePicker.disabledReason}</p>}
       {!readOnly && (
         <p className="type-body-s text-on-surface-variant">
           {full ? `Đã đủ ${MAX_RESOURCES} học liệu. Gỡ bớt một học liệu để thêm học liệu khác.` : (hint ?? 'Ảnh, âm thanh, video hoặc mô hình 3D của di sản, hoặc tệp thầy cô tải lên. Học sinh thấy học liệu ngay trong bài.')}
@@ -116,7 +130,7 @@ export function ResourcePicker({ title, target, heritages, value, onChange, read
           })}
         </ol>
       )}
-      {dialog && <ResourceDialog heritages={heritages} editing={dialog.editing} target={target} onDone={done} onClose={() => setDialog(null)} />}
+      {dialog && <ResourceDialog heritages={heritages} editing={dialog.editing} uploadOnly={heritagePicker !== undefined} target={target} onDone={done} onClose={() => setDialog(null)} />}
     </section>
   );
 }

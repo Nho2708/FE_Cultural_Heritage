@@ -21,9 +21,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { questionsApi } from '../../lib/api/questionEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
-import { ResourcePicker } from '../resource/ResourcePicker';
 import { AnswerFields } from './QuestionAnswerFields';
-import { HeritageSelect } from './QuestionPickers';
+import { HeritageSelect, QuestionMultimediaFields } from './QuestionPickers';
 import { QuestionPreviewCard, ReviewStatusBadge } from './QuestionBits';
 
 // Biểu mẫu câu hỏi theo dạng (hộp thoại lớn): dùng chung cho tạo thủ công, sửa, duyệt câu AI và xem chỉ đọc. Cấu trúc đáp án đổi
@@ -114,6 +113,15 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
     setServerErrors({});
     setFormError(null);
   };
+
+  // Bản xem trước của máy chủ kèm ảnh và học liệu đang soạn (chưa lưu) để thấy ngay như học sinh.
+  const previewWithMedia = checked?.preview
+    ? {
+        ...checked.preview,
+        imageUrl: checked.preview.imageUrl ?? (draft.imageUrl.trim() || null),
+        resources: draft.resources?.map(toStudentResource).filter((r) => r !== null) ?? checked.preview.resources,
+      }
+    : null;
 
   // Kiểm hợp lệ không lưu, chờ nửa giây sau lần gõ cuối; bỏ kết quả của yêu cầu đã cũ.
   const body = useMemo(() => draftToBody(draft), [draft]);
@@ -276,7 +284,10 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 heritageName={draft.heritageName}
                 error={fieldError(errors, 'heritageId')}
                 disabled={readOnly}
-                onChange={(id, name) => edit({ ...draft, heritageId: id, heritageName: name })}
+                onChange={(id, name) =>
+                  // Đổi di sản thì gỡ học liệu lấy từ di sản cũ (máy chủ chỉ nhận học liệu của di sản của câu hoặc tệp tải lên).
+                  edit({ ...draft, heritageId: id, heritageName: name, resources: draft.resources?.filter((r) => r.heritageId === null || r.heritageId === id) ?? null })
+                }
               />
 
               <TextAreaField
@@ -291,18 +302,7 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 }}
               />
 
-              {draft.resources !== null && (
-                <ResourcePicker
-                  title="Học liệu của câu hỏi"
-                  target="câu hỏi"
-                  heritages={draft.heritageId === null ? [] : [{ id: draft.heritageId, name: draft.heritageName || null }]}
-                  value={draft.resources}
-                  readOnly={readOnly}
-                  error={fieldError(errors, 'resourceIds')}
-                  hint="Ảnh, âm thanh, video hoặc mô hình 3D của di sản của câu, hoặc tệp thầy cô tải lên. Học sinh thấy học liệu ngay trên câu hỏi; đổi di sản thì học liệu lấy từ di sản cũ phải gỡ."
-                  onChange={(resources) => edit({ ...draft, resources })}
-                />
-              )}
+              <QuestionMultimediaFields draft={draft} disabled={readOnly} error={fieldError(errors, 'resourceIds')} onChange={edit} />
 
               <AnswerFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
 
@@ -328,12 +328,11 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 onChange={(e) => setPreviewLevel(Number(e.target.value))}
               />
             )}
-            {checked?.preview ? (
+            {previewWithMedia ? (
               <QuestionPreviewCard
-                preview={checked.preview}
-                resources={draft.resources?.map(toStudentResource).filter((r) => r !== null)}
+                preview={previewWithMedia}
                 selectedIndex={pick}
-                onSelectOption={checked.preview.options.length > 0 && checked.isValid ? setPick : undefined}
+                onSelectOption={previewWithMedia.options.length > 0 && checked?.isValid ? setPick : undefined}
               />
             ) : (
               <p className="rounded-md border border-dashed border-border p-4 type-body-s text-on-surface-variant">

@@ -24,12 +24,11 @@ import {
 } from '@dsvhvn/dung-chung/api';
 import { ResourceItem } from '@dsvhvn/dung-chung/resource';
 import { Button, EmptyState, ErrorState, InlineMessage, LoadingState, Modal, SelectField, TabPanel, Tabs, TextAreaField, TextField } from '@dsvhvn/dung-chung/ui';
-import { useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { queryKeys } from '../../lib/api/queryKeys';
 import { resourcesApi } from '../../lib/api/resourceEndpoints';
 import { fileUrl } from '../../lib/fileUrl';
+import { useHeritageMultimedia } from './useHeritageMultimedia';
 
 // Hộp thoại thêm hoặc sửa một học liệu: chọn ảnh, âm thanh, video, mô hình 3D trong thư viện của di sản (bốn tab theo loại) hoặc tải tệp lên, rồi đặt tiêu đề,
 // chữ thay thế (bắt buộc với ảnh và mô hình 3D), đoạn phát (âm thanh, video), góc nhìn (mô hình 3D, kèm xem trước đúng góc). Bấm lưu là tạo học liệu trên máy chủ
@@ -53,6 +52,9 @@ type Picked =
   | { kind: 'model'; model: ResourceModelSource }
   | { kind: 'file'; type: Exclude<LearningResourceType, 'MODEL_3D'>; file: File; previewUrl: string };
 
+/** Nguồn trong thư viện di sản đã chọn sẵn từ ngoài hộp thoại. */
+export type HeritageSource = Exclude<Picked, { kind: 'file' }>;
+
 interface FormValues {
   title: string;
   altText: string;
@@ -73,6 +75,10 @@ interface ResourceDialogProps {
   heritages: ResourceHeritage[];
   /** Có thì sửa học liệu này (không đổi nguồn); không có là thêm mới. */
   editing?: LearningResource | null;
+  /** Nguồn đã chọn ở hộp thoại chọn tư liệu của di sản: chỉ còn điền thông tin (ví dụ ảnh chưa có chú thích nên thiếu chữ thay thế). */
+  source?: HeritageSource | null;
+  /** Chỉ tải tệp lên: nơi gọi đã có hộp thoại riêng để chọn tư liệu của di sản. */
+  uploadOnly?: boolean;
   /** Tên nơi gắn, cho chữ trên nút: "câu hỏi", "phần bài học". */
   target: string;
   onDone: (resource: LearningResource) => void;
@@ -90,6 +96,10 @@ function valuesOf(resource: LearningResource | null | undefined): FormValues {
     orbitChoice: orbit === '' ? '' : CAMERA_PRESETS.some((p) => p.value === orbit) ? orbit : CUSTOM_ORBIT,
     orbit,
   };
+}
+
+function captionOf(source: HeritageSource): string {
+  return (source.kind === 'media' ? source.media.caption : source.model.title) ?? '';
 }
 
 function typeOfPicked(picked: Picked): LearningResourceType {
@@ -126,23 +136,19 @@ function previewOf(picked: Picked | null, editing: LearningResource | null | und
   };
 }
 
-export function ResourceDialog({ heritages, editing, target, onDone, onClose }: ResourceDialogProps) {
+export function ResourceDialog({ heritages, editing, source, uploadOnly = false, target, onDone, onClose }: ResourceDialogProps) {
   const idPrefix = useId().replace(/:/g, '');
   const [heritageId, setHeritageId] = useState<number | null>(heritages[0]?.id ?? null);
-  const [tab, setTab] = useState<SourceTab>(heritages.length > 0 ? 'IMAGE' : 'UPLOAD');
-  const [picked, setPicked] = useState<Picked | null>(null);
-  const [values, setValues] = useState<FormValues>(() => valuesOf(editing));
+  const [tab, setTab] = useState<SourceTab>(heritages.length > 0 && !uploadOnly ? 'IMAGE' : 'UPLOAD');
+  const [picked, setPicked] = useState<Picked | null>(source ?? null);
+  const [values, setValues] = useState<FormValues>(() => ({ ...valuesOf(editing), ...(source ? { title: captionOf(source).slice(0, 255), altText: captionOf(source).slice(0, 500) } : {}) }));
   const [fileError, setFileError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
 
-  const sources = useQuery({
-    queryKey: queryKeys.resourceSources(heritageId ?? 0),
-    queryFn: ({ signal }) => resourcesApi.sources(heritageId!, signal).then((r) => r.data),
-    enabled: !editing && heritageId !== null,
-  });
+  const sources = useHeritageMultimedia(heritageId, !editing && !source && !uploadOnly);
 
   const type: LearningResourceType | null = editing ? editing.type : picked ? typeOfPicked(picked) : null;
   const orbit = values.orbitChoice === CUSTOM_ORBIT ? values.orbit.trim() : values.orbitChoice;
@@ -159,7 +165,7 @@ export function ResourceDialog({ heritages, editing, target, onDone, onClose }: 
     setPicked(next);
     setErrors({});
     setFormError(null);
-    const caption = next.kind === 'media' ? (next.media.caption ?? '') : next.kind === 'model' ? (next.model.title ?? '') : next.file.name.replace(/\.[^.]+$/, '');
+    const caption = next.kind === 'file' ? next.file.name.replace(/\.[^.]+$/, '') : captionOf(next);
     setValues((current) => ({ ...current, title: current.title.trim() === '' ? caption.slice(0, 255) : current.title, altText: current.altText || (next.kind !== 'file' ? caption.slice(0, 500) : '') }));
   };
 
@@ -240,8 +246,14 @@ export function ResourceDialog({ heritages, editing, target, onDone, onClose }: 
       open
       size="wide"
       busy={busy}
-      title={editing ? 'Sửa học liệu' : 'Thêm học liệu'}
-      description={editing ? `${RESOURCE_TYPE_LABEL[editing.type]} · ${editing.heritageName ?? 'tệp tải lên'}` : `Chọn từ thư viện của di sản hoặc tải tệp lên. Tối đa 3 học liệu cho một ${target}.`}
+      title={editing ? 'Sửa học liệu' : uploadOnly ? 'Tải học liệu lên' : 'Thêm học liệu'}
+      description={
+        editing
+          ? `${RESOURCE_TYPE_LABEL[editing.type]} · ${editing.heritageName ?? 'tệp tải lên'}`
+          : source
+            ? 'Điền tiêu đề và chữ thay thế rồi gắn.'
+            : `${uploadOnly ? 'Tải tệp của thầy cô lên' : 'Chọn từ thư viện của di sản hoặc tải tệp lên'}. Tối đa 3 học liệu cho một ${target}.`
+      }
       onClose={onClose}
       footer={
         <>
@@ -266,7 +278,12 @@ export function ResourceDialog({ heritages, editing, target, onDone, onClose }: 
           </InlineMessage>
         )}
 
-        {!editing && (
+        {!editing && !source && uploadOnly && (
+          <section aria-label="Nguồn học liệu">
+            <UploadPanel picked={picked?.kind === 'file' ? picked : null} error={fileError ?? errors.file ?? null} progress={progress} onFile={chooseFile} />
+          </section>
+        )}
+        {!editing && !source && !uploadOnly && (
           <section aria-label="Nguồn học liệu" className="flex flex-col gap-3">
             {heritages.length > 1 && (
               <SelectField

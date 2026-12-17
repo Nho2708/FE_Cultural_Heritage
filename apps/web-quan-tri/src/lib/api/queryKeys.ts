@@ -93,10 +93,11 @@ export const queryKeys = {
   questionCounts: ['teacher', 'questions', 'counts'] as const,
   questionTypes: ['teacher', 'questions', 'types'] as const,
   questionDetail: (id: number) => ['teacher', 'questions', 'detail', id] as const,
-  resourceSources: (heritageId: number) => ['teacher', 'resources', 'sources', heritageId] as const,
   questionQuota: (lessonId: number) => ['teacher', 'questions', 'quota', lessonId] as const,
   /** Ảnh trong thư viện của một di sản (để chọn hình cho câu hỏi). */
   heritageImages: (heritageId: number) => ['teacher', 'heritage-images', heritageId] as const,
+  /** Ảnh, âm thanh, video và mô hình 3D của một di sản (nguồn học liệu của câu hỏi và phần bài học). */
+  heritageMultimedia: (heritageId: number) => ['teacher', 'heritage-multimedia', heritageId] as const,
 
   /** Gói dịch vụ (quản trị hệ thống). */
   plans: ['admin', 'plans'] as const,

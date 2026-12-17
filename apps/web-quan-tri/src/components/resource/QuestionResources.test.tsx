@@ -2,11 +2,12 @@ import { ERROR_CODES, type LearningResource, type ResourceSources } from '@dsvhv
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { heritageCardOf } from '../../test/curriculumFixtures';
 import { envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { COUNTS, TYPE_TABLE, pageOf, previewOf, questionDetailOf, questionRowOf } from '../../test/questionFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 
-// Khối "Học liệu của câu hỏi" trong trình soạn câu: chọn ảnh, âm thanh, mô hình 3D trong thư viện của di sản, tải tệp lên, chữ thay thế bắt buộc với ảnh và 3D,
+// Khối "Học liệu của câu hỏi" trong trình soạn câu: chọn nhanh ảnh, âm thanh, mô hình 3D trong thư viện của di sản, tải tệp lên, chữ thay thế bắt buộc với ảnh và 3D,
 // đoạn phát, góc nhìn, tối đa 3 học liệu, đổi thứ tự, gỡ, và gửi `resourceIds` khi lưu câu.
 
 const SOURCES: ResourceSources = {
@@ -14,12 +15,22 @@ const SOURCES: ResourceSources = {
   heritageName: 'Hoàng thành Thăng Long',
   images: [
     { mediaId: 101, type: 'IMAGE', url: '/files/anh/doan-mon.jpg', previewUrl: null, caption: 'Đoan Môn', credit: 'Ảnh: Cục Di sản', eventId: null, eventName: null, embed: false },
+    { mediaId: 102, type: 'IMAGE', url: '/files/anh/cong-thanh.jpg', previewUrl: null, caption: null, credit: null, eventId: null, eventName: null, embed: false },
   ],
   audios: [
     { mediaId: 201, type: 'AUDIO', url: '/files/am-thanh/nha-nhac.mp3', previewUrl: null, caption: 'Nhã nhạc cung đình', credit: null, eventId: 5, eventName: 'Lễ tế Nam Giao', embed: false },
   ],
   videos: [],
-  model: { heritageModelId: 301, title: 'Điện Kính Thiên', fileUrl: '/files/models/kinh-thien.glb', fileSizeBytes: 2_400_000, posterUrl: null, credit: 'Nhóm dựng 3D' },
+  model: {
+    heritageModelId: 301,
+    title: 'Điện Kính Thiên',
+    fileUrl: 'threejs://citadel-gate',
+    fileSizeBytes: 0,
+    posterUrl: null,
+    credit: 'Nhóm dựng 3D',
+    fileFormat: 'THREEJS',
+    sceneConfigJson: '{"template":"citadel-gate"}',
+  },
 };
 
 function resourceOf(id: number, overrides: Partial<LearningResource> = {}): LearningResource {
@@ -56,6 +67,7 @@ function resourceOf(id: number, overrides: Partial<LearningResource> = {}): Lear
 }
 
 let nextId = 900;
+const store = new Map<number, LearningResource>();
 
 function api(resources: LearningResource[], extra?: (call: FetchCall) => Response | undefined) {
   return mockApi(
@@ -71,7 +83,13 @@ function api(resources: LearningResource[], extra?: (call: FetchCall) => Respons
       if (call.path === '/teacher/resources' && call.method === 'POST') {
         const body = call.body as { mediaId?: number; heritageModelId?: number; title: string; altText: string | null; startSecond: number | null; endSecond: number | null; cameraOrbit: string | null };
         const type = body.heritageModelId ? 'MODEL_3D' : body.mediaId === 201 ? 'AUDIO' : 'IMAGE';
-        return envelope(201, { data: resourceOf(++nextId, { ...body, type, typeName: type, credit: null }), message: 'Tạo học liệu thành công.' });
+        const saved = resourceOf(++nextId, { ...body, type, typeName: type, credit: null, ...(type === 'MODEL_3D' ? { fileFormat: 'THREEJS' as const, sceneConfigJson: SOURCES.model!.sceneConfigJson } : {}) });
+        store.set(saved.id, saved);
+        return envelope(201, { data: saved, message: 'Tạo học liệu thành công.' });
+      }
+      if (call.path.startsWith('/teacher/resources/') && call.method === 'PUT') {
+        const id = Number(call.path.split('/').at(-1));
+        return envelope(200, { data: { ...store.get(id)!, ...(call.body as Partial<LearningResource>) } });
       }
       if (call.path === '/teacher/resources/upload') {
         const body = call.body as Record<string, string>;
@@ -92,66 +110,109 @@ async function openEditor(options?: Parameters<typeof userEvent.setup>[0]) {
   return { user, dialog, block };
 }
 
-async function openAdd(user: ReturnType<typeof userEvent.setup>, block: HTMLElement) {
-  await user.click(within(block).getByRole('button', { name: 'Thêm học liệu' }));
-  return screen.findByRole('dialog', { name: 'Thêm học liệu' });
+const LIBRARY = 'Chọn tư liệu đa phương tiện từ di sản';
+
+async function openLibrary(user: ReturnType<typeof userEvent.setup>, block: HTMLElement) {
+  await user.click(within(block).getByRole('button', { name: 'Chọn từ di sản' }));
+  return screen.findByRole('dialog', { name: LIBRARY });
 }
 
+const created = (calls: FetchCall[]) => calls.filter((c) => c.path === '/teacher/resources' && c.method === 'POST').at(-1)?.body;
+const updated = (calls: FetchCall[]) => calls.filter((c) => c.path.startsWith('/teacher/resources/') && c.method === 'PUT').at(-1)?.body;
 const sentBody = (calls: FetchCall[]) => calls.find((c) => c.method === 'PUT' && c.path === '/teacher/questions/1')?.body as Record<string, unknown>;
 
 describe('Học liệu của câu hỏi', () => {
-  it('thêm ảnh của di sản (chữ thay thế bắt buộc), âm thanh có đoạn phát và mô hình 3D có góc nhìn; đủ 3 thì không thêm được; lưu gửi resourceIds theo thứ tự', async () => {
+  it('chọn từ di sản: âm thanh, mô hình Three.js, ảnh tạo học liệu ngay; sửa đoạn phát và góc nhìn; đủ 3 thì không thêm được; lưu gửi resourceIds theo thứ tự', async () => {
     signInAs('TEACHER');
     const calls = api([]);
     const { user, dialog, block } = await openEditor();
     expect(within(block).getByText('0/3 học liệu')).toBeInTheDocument();
 
-    // Ảnh: xóa chữ thay thế gợi ý thì bị chặn ngay trên giao diện.
-    let add = await openAdd(user, block);
-    await user.click(await within(add).findByRole('button', { name: 'Chọn ảnh: Đoan Môn' }));
-    const alt = within(add).getByLabelText('Chữ thay thế (bắt buộc)');
-    await user.clear(alt);
-    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
-    expect(await within(add).findByText(/Vui lòng nhập chữ thay thế/)).toBeInTheDocument();
-    expect(calls.some((c) => c.path === '/teacher/resources' && c.method === 'POST')).toBe(false);
-    await user.type(alt, 'Cổng Đoan Môn');
-    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm học liệu' })).not.toBeInTheDocument());
-    expect(calls.find((c) => c.path === '/teacher/resources' && c.method === 'POST')?.body).toMatchObject({ mediaId: 101, title: 'Đoan Môn', altText: 'Cổng Đoan Môn' });
+    let library = await openLibrary(user, block);
+    expect(await within(library).findByText(/Sự kiện: Lễ tế Nam Giao/)).toBeInTheDocument();
+    await user.click(within(library).getByRole('button', { name: 'Chọn âm thanh: Nhã nhạc cung đình' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: LIBRARY })).not.toBeInTheDocument());
+    expect(created(calls)).toMatchObject({ mediaId: 201, heritageModelId: null, title: 'Nhã nhạc cung đình', altText: null });
 
-    // Âm thanh: đoạn phát sai (bắt đầu sau kết thúc) bị chặn, sửa rồi gửi bằng giây.
-    add = await openAdd(user, block);
-    await user.click(within(add).getByRole('tab', { name: 'Âm thanh' }));
-    await user.click(await within(add).findByRole('button', { name: 'Chọn âm thanh: Nhã nhạc cung đình' }));
-    await user.type(within(add).getByLabelText('Bắt đầu'), '1:30');
-    await user.type(within(add).getByLabelText('Kết thúc'), '0:45');
-    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
-    expect(await within(add).findByText(/giây bắt đầu phải nhỏ hơn giây kết thúc/)).toBeInTheDocument();
-    await user.clear(within(add).getByLabelText('Kết thúc'));
-    await user.type(within(add).getByLabelText('Kết thúc'), '2:05');
-    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm học liệu' })).not.toBeInTheDocument());
-    expect(calls.filter((c) => c.path === '/teacher/resources' && c.method === 'POST').at(-1)?.body).toMatchObject({ mediaId: 201, startSecond: 90, endSecond: 125 });
+    library = await openLibrary(user, block);
+    expect(await within(library).findByText('Three.js (JSON nhẹ) · Nhóm dựng 3D')).toBeInTheDocument();
+    await user.click(within(library).getByRole('button', { name: 'Gắn mô hình 3D này' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: LIBRARY })).not.toBeInTheDocument());
+    expect(created(calls)).toMatchObject({ mediaId: null, heritageModelId: 301, title: 'Điện Kính Thiên', altText: 'Điện Kính Thiên' });
 
-    // Mô hình 3D với góc nhìn dựng sẵn.
-    add = await openAdd(user, block);
-    await user.click(within(add).getByRole('tab', { name: 'Mô hình 3D' }));
-    await user.click(await within(add).findByRole('button', { name: 'Chọn mô hình 3D: Điện Kính Thiên' }));
-    await user.selectOptions(within(add).getByLabelText('Góc nhìn ban đầu'), 'Chếch bên phải');
-    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Thêm học liệu' })).not.toBeInTheDocument());
-    expect(calls.filter((c) => c.path === '/teacher/resources' && c.method === 'POST').at(-1)?.body).toMatchObject({ heritageModelId: 301, cameraOrbit: '45deg 70deg 105%', altText: 'Điện Kính Thiên' });
-
-    expect(within(block).getByText('3/3 học liệu')).toBeInTheDocument();
-    expect(within(block).getByRole('button', { name: 'Thêm học liệu' })).toBeDisabled();
+    // Mô hình đã gắn thì không gắn lại được.
+    library = await openLibrary(user, block);
+    expect(await within(library).findByRole('button', { name: 'Đã gắn mô hình 3D' })).toBeDisabled();
+    await user.click(within(library).getByRole('button', { name: 'Chọn ảnh: Đoan Môn' }));
+    await waitFor(() => expect(within(block).getByText('3/3 học liệu')).toBeInTheDocument());
+    expect(created(calls)).toMatchObject({ mediaId: 101, title: 'Đoan Môn', altText: 'Đoan Môn' });
+    expect(within(block).getByRole('button', { name: 'Chọn từ di sản' })).toBeDisabled();
+    expect(within(block).getByRole('button', { name: 'Tải tệp lên' })).toBeDisabled();
     expect(within(block).getByText(/Đã đủ 3 học liệu/)).toBeInTheDocument();
 
-    // Đưa mô hình 3D lên đầu rồi lưu câu.
-    await user.click(within(block).getByRole('button', { name: /^Đưa mô hình 3d .* lên trên$/i }));
-    await user.click(within(block).getByRole('button', { name: /^Đưa mô hình 3d .* lên trên$/i }));
+    // Xem trước như học sinh hiện ngay học liệu đang soạn, bằng khối tư liệu của câu hỏi.
+    const preview = await within(dialog).findByTestId('xem-truoc');
+    expect(within(preview).getByRole('list', { name: 'Học liệu của câu' })).toHaveTextContent(/Âm thanh: Nhã nhạc cung đình.*Mô hình 3D: Điện Kính Thiên.*Ảnh: Đoan Môn/);
+
+    // Sửa âm thanh: đoạn phát sai (bắt đầu sau kết thúc) bị chặn, sửa rồi gửi bằng giây.
+    await user.click(within(block).getByRole('button', { name: 'Sửa âm thanh Nhã nhạc cung đình' }));
+    let edit = await screen.findByRole('dialog', { name: 'Sửa học liệu' });
+    await user.type(within(edit).getByLabelText('Bắt đầu'), '1:30');
+    await user.type(within(edit).getByLabelText('Kết thúc'), '0:45');
+    await user.click(within(edit).getByRole('button', { name: 'Lưu học liệu' }));
+    expect(await within(edit).findByText(/giây bắt đầu phải nhỏ hơn giây kết thúc/)).toBeInTheDocument();
+    await user.clear(within(edit).getByLabelText('Kết thúc'));
+    await user.type(within(edit).getByLabelText('Kết thúc'), '2:05');
+    await user.click(within(edit).getByRole('button', { name: 'Lưu học liệu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sửa học liệu' })).not.toBeInTheDocument());
+    expect(updated(calls)).toMatchObject({ startSecond: 90, endSecond: 125 });
+
+    // Mô hình 3D với góc nhìn dựng sẵn.
+    await user.click(within(block).getByRole('button', { name: 'Sửa mô hình 3d Điện Kính Thiên' }));
+    edit = await screen.findByRole('dialog', { name: 'Sửa học liệu' });
+    await user.selectOptions(within(edit).getByLabelText('Góc nhìn ban đầu'), 'Chếch bên phải');
+    await user.click(within(edit).getByRole('button', { name: 'Lưu học liệu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sửa học liệu' })).not.toBeInTheDocument());
+    expect(updated(calls)).toMatchObject({ cameraOrbit: '45deg 70deg 105%', altText: 'Điện Kính Thiên' });
+
+    // Đưa ảnh lên đầu rồi lưu câu.
+    await user.click(within(block).getByRole('button', { name: 'Đưa ảnh Đoan Môn lên trên' }));
+    await user.click(within(block).getByRole('button', { name: 'Đưa ảnh Đoan Môn lên trên' }));
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(sentBody(calls)).toBeDefined());
     expect(sentBody(calls).resourceIds).toEqual([nextId, nextId - 2, nextId - 1]);
+  });
+
+  it('ảnh của di sản chưa có chú thích: phải viết chữ thay thế rồi mới tạo học liệu', async () => {
+    signInAs('TEACHER');
+    const calls = api([]);
+    const { user, block } = await openEditor();
+    await user.click(await within(await openLibrary(user, block)).findByRole('button', { name: 'Chọn ảnh: Ảnh 102' }));
+    const add = await screen.findByRole('dialog', { name: 'Thêm học liệu' });
+    expect(created(calls)).toBeUndefined();
+    expect(within(add).queryByRole('tab')).not.toBeInTheDocument();
+    await user.type(within(add).getByLabelText('Tiêu đề'), 'Cổng thành');
+    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
+    expect(await within(add).findByText(/Vui lòng nhập chữ thay thế/)).toBeInTheDocument();
+    expect(created(calls)).toBeUndefined();
+    await user.type(within(add).getByLabelText('Chữ thay thế (bắt buộc)'), 'Cổng Đoan Môn');
+    await user.click(within(add).getByRole('button', { name: 'Thêm vào câu hỏi' }));
+    expect(await within(block).findByText('1/3 học liệu')).toBeInTheDocument();
+    expect(created(calls)).toMatchObject({ mediaId: 102, title: 'Cổng thành', altText: 'Cổng Đoan Môn' });
+  });
+
+  it('máy chủ từ chối nguồn: báo lỗi trong hộp thoại chọn, câu không thêm học liệu nào', async () => {
+    signInAs('TEACHER');
+    api([], (call) =>
+      call.path === '/teacher/resources' && call.method === 'POST'
+        ? envelope(400, { errorCode: ERROR_CODES.invalid, message: 'Nguồn học liệu không hợp lệ.', errors: { mediaId: 'Nguồn học liệu không hợp lệ.' } })
+        : undefined,
+    );
+    const { user, block } = await openEditor();
+    const library = await openLibrary(user, block);
+    await user.click(await within(library).findByRole('button', { name: 'Chọn âm thanh: Nhã nhạc cung đình' }));
+    expect(await within(library).findByText(/Nguồn học liệu không hợp lệ/)).toBeInTheDocument();
+    expect(within(block).getByText('0/3 học liệu')).toBeInTheDocument();
   });
 
   it('tải tệp lên: tệp sai định dạng hoặc quá 10 MB bị chặn; tệp MP3 hợp lệ gửi multipart kèm đoạn phát', async () => {
@@ -159,8 +220,10 @@ describe('Học liệu của câu hỏi', () => {
     const calls = api([]);
     // Ô chọn tệp lọc theo `accept`; tắt lọc để thử tệp sai định dạng lọt qua (kéo thả, trình duyệt cũ).
     const { user, block } = await openEditor({ applyAccept: false });
-    const add = await openAdd(user, block);
-    await user.click(within(add).getByRole('tab', { name: 'Tải tệp lên' }));
+    await user.click(within(block).getByRole('button', { name: 'Tải tệp lên' }));
+    const add = await screen.findByRole('dialog', { name: 'Tải học liệu lên' });
+    // Chọn tư liệu của di sản đã có hộp thoại riêng, hộp thoại này chỉ tải tệp.
+    expect(within(add).queryByRole('tab')).not.toBeInTheDocument();
     const input = within(add).getByLabelText('Tệp học liệu');
 
     await user.upload(input, new File(['x'], 'bai-giang.pdf', { type: 'application/pdf' }));
@@ -207,6 +270,22 @@ describe('Học liệu của câu hỏi', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
     expect(await within(block).findByText('Học liệu không hợp lệ: phải lấy từ di sản của câu hỏi.')).toBeInTheDocument();
     expect(sentBody(calls).resourceIds).toEqual([2]);
+  });
+
+  it('đổi di sản của câu: gỡ học liệu lấy từ di sản cũ, giữ tệp thầy cô tải lên', async () => {
+    signInAs('TEACHER');
+    const calls = api(
+      [resourceOf(1, { title: 'Đoan Môn' }), resourceOf(2, { type: 'AUDIO', source: 'FILE', title: 'Lời giảng', heritageId: null, heritageName: null, url: '/files/am-thanh/loi-giang.mp3' })],
+      (call) => (call.path.startsWith('/public/heritages') ? envelope(200, { data: pageOf([heritageCardOf(12, { name: 'Cố đô Huế' })]) }) : undefined),
+    );
+    const { user, dialog, block } = await openEditor();
+    expect(within(block).getByText('2/3 học liệu')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Đổi di sản' }));
+    await user.click(await screen.findByRole('button', { name: /Cố đô Huế/ }));
+    expect(within(block).getByText('1/3 học liệu')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(sentBody(calls)).toBeDefined());
+    expect(sentBody(calls)).toMatchObject({ heritageId: 12, resourceIds: [2] });
   });
 
   it('máy chủ cũ không trả học liệu: không hiện khối và không gửi resourceIds (giữ nguyên)', async () => {
