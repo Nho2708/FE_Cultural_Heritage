@@ -46,6 +46,21 @@ describe('Học liệu', () => {
     expect(screen.getByText('Nguồn: Cục Di sản văn hóa')).toBeInTheDocument();
   });
 
+  it('ảnh: bấm thì phóng to trong hộp thoại, tải lỗi thì báo một dòng kèm chữ thay thế', async () => {
+    const user = userEvent.setup();
+    render(<ResourceItem resource={resourceOf({})} />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Phóng to hình ảnh: Cổng Đoan Môn nhìn từ phía nam' }));
+    const dialog = screen.getByRole('dialog', { name: 'Đoan Môn' });
+    expect(within(dialog).getByRole('img')).toHaveAttribute('src', '/files/anh/doan-mon.jpg');
+    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.error(screen.getByRole('img'));
+    expect(screen.getByText(/Không tải được hình ảnh\. Cổng Đoan Môn/)).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
   it('âm thanh: không tự phát, phát đúng đoạn, dừng ở giây kết thúc và phát lại từ đầu đoạn', () => {
     render(<ResourceItem resource={resourceOf({ type: 'AUDIO', url: 'https://kho.test/nha-nhac.mp3', altText: null, title: 'Nhã nhạc', startSecond: 30, endSecond: 65 })} />);
     const audio = document.querySelector('audio')!;

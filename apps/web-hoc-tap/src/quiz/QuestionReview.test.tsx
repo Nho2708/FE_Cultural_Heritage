@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { questionOf, reviewOf } from '../test/quizFixtures';
 import { QuestionReview } from './QuestionReview';
@@ -36,5 +37,12 @@ describe('nhãn của câu trong phần xem lại', () => {
 
     expect(screen.queryByText('Bỏ trống')).not.toBeInTheDocument();
     expect(screen.queryByText('Sai')).not.toBeInTheDocument();
+  });
+
+  it('ảnh minh họa riêng của câu vẫn hiện và phóng to được', async () => {
+    const withImage = questionOf({ imageUrl: 'https://cdn.example.com/hue.jpg' });
+    render(<QuestionReview review={reviewOf(withImage, { selectedIndex: 0 })} index={0} total={1} level={2} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Phóng to hình ảnh' }));
+    expect(screen.getByRole('dialog', { name: 'Hình ảnh của câu 1' })).toBeInTheDocument();
   });
 });

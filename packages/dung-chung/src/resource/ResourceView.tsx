@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { StudentResource } from '../api/resources';
 import { cn } from '../cn';
+import { ModelCover } from '../model3d/ModelCover';
 import { ModelViewer, type ModelViewerLabels } from '../model3d/ModelViewer';
 import { clipLabel, embedPlayerUrl, mediaFragmentUrl, RESOURCE_TYPE_LABEL, resourceLabel, resourcesOf } from '../resources';
-import { Button } from '../ui/Button';
-import { Icon } from '../ui/Icon';
+import { ResourceImage } from './ResourceImage';
 import { ResourceUrlContext, useResourceUrl } from './resourceUrl';
 
 // Học liệu của câu hỏi và phần bài học trên web (web học tập cho học sinh, web quản trị khi giáo viên xem trước và quản trị hệ thống kiểm duyệt):
-// ảnh có chữ thay thế, trình phát âm thanh và video phát đúng đoạn giáo viên chọn, khung nhúng cho video trang ngoài, trình xem 3D đúng góc nhìn đã chọn.
+// ảnh có chữ thay thế và phóng to được, trình phát âm thanh và video phát đúng đoạn giáo viên chọn, khung nhúng cho video trang ngoài, trình xem 3D đúng góc nhìn đã chọn.
 // Không gì tự phát: âm thanh, video chờ em bấm phát; trình xem 3D chỉ nạp khi em bấm "Xem mô hình 3D" (thư viện nặng). Tiêu đề và ghi công nằm dưới học liệu.
 
 export function ResourceUrlProvider({ resolve, children }: { resolve: (url: string) => string; children: ReactNode }) {
@@ -112,26 +112,7 @@ function ModelPlayer({ resource, src, poster, autoLoad }: { resource: StudentRes
   const [open, setOpen] = useState(autoLoad);
   const [failed, setFailed] = useState(false);
   const alt = resource.altText ?? resource.title;
-  if (!open) {
-    return (
-      <div className="relative overflow-hidden rounded-md border border-border bg-surface-container-high">
-        {poster ? (
-          <img src={poster} alt={alt} loading="lazy" className="aspect-video w-full object-cover" />
-        ) : (
-          <div className="flex aspect-video w-full items-center justify-center text-on-surface-variant">
-            <Icon name="box" size={40} />
-            <span className="sr-only">{alt}</span>
-          </div>
-        )}
-        <div className="absolute inset-x-0 bottom-0 flex justify-center bg-surface/85 p-3">
-          <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
-            <Icon name="box" size={16} />
-            Xem mô hình 3D
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (!open) return <ModelCover poster={poster} alt={alt} onOpen={() => setOpen(true)} />;
   if (failed) {
     return (
       <div className="flex flex-col gap-2 rounded-md border border-border p-3">
@@ -170,7 +151,7 @@ export function ResourceItem({ resource, autoLoadModel = false, className }: Res
 
   let media: ReactNode;
   if (resource.type === 'IMAGE') {
-    media = <img src={src} alt={resource.altText ?? ''} loading="lazy" className="max-h-96 w-full rounded-md object-contain" />;
+    media = <ResourceImage url={resource.url} alt={resource.altText} title={resource.title} />;
   } else if (resource.embed && (resource.type === 'AUDIO' || resource.type === 'VIDEO')) {
     media = <EmbedPlayer resource={resource} />;
   } else if (resource.type === 'AUDIO') {

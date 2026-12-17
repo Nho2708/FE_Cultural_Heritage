@@ -1,6 +1,6 @@
 import { cn, formatNumber, hasAnswer, optionLetter, splitBlanks } from '@dsvhvn/dung-chung';
 import type { StudentQuestionReview } from '@dsvhvn/dung-chung/api';
-import { ResourceList } from '@dsvhvn/dung-chung/resource';
+import { ResourceImage, ResourceList } from '@dsvhvn/dung-chung/resource';
 import { Badge, Icon } from '@dsvhvn/dung-chung/ui';
 import type { QuizLevel } from './QuestionInput';
 
@@ -217,7 +217,7 @@ export function QuestionReview({ review, index, total, level }: { review: Studen
       )}
       <ResourceList resources={q.resources} label={`Học liệu của câu ${index + 1}`} className="mt-3" />
       {q.questionType !== 'FILL_BLANK' && <h3 className={cn('mt-3 text-on-surface', level === 1 ? 'type-h3' : 'type-body-m font-medium')}>{q.content}</h3>}
-      {q.imageUrl && <img src={q.imageUrl} alt="" className="mt-3 max-h-64 rounded-md object-cover" loading="lazy" />}
+      <ResourceImage url={q.imageUrl} title={`Hình ảnh của câu ${index + 1}`} className="mt-3" imageClassName="max-h-64 object-cover" />
       <div className="mt-4">
         <Body review={review} level={level} />
       </div>

@@ -1,3 +1,5 @@
+// oxlint-disable-next-line typescript/triple-slash-reference
+/// <reference path="./three.d.ts" />
 import * as THREE from 'three';
 import {
   createAncientBrickTexture,

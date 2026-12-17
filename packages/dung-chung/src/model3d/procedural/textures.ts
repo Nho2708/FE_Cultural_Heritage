@@ -1,3 +1,5 @@
+// oxlint-disable-next-line typescript/triple-slash-reference
+/// <reference path="./three.d.ts" />
 import * as THREE from 'three';
 
 /** Tạo texture bia đá Tiến sĩ khắc chữ Hán độ phân giải cao (0 KB tệp ngoài). */

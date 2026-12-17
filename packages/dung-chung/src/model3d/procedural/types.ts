@@ -17,14 +17,12 @@ export interface ToggleLayerLabels {
 }
 
 export interface ProceduralModelParams {
-  // Màu sắc & vật liệu tùy biến theo từng di sản
   skyColor?: string;
   primaryColor?: string;
   secondaryColor?: string;
   accentColor?: string;
   roofColor?: string;
   waterColor?: string;
-  // Tham số hình học
   tiers?: number;
   archCount?: number;
   bayCount?: number;
@@ -34,11 +32,11 @@ export interface ProceduralModelParams {
 }
 
 export interface ProceduralModelConfig {
-  slug: string;
+  slug?: string;
   template: TemplateId;
   title: string;
-  credit: string;
-  techNote: string;
+  credit?: string;
+  techNote?: string;
   detailLabel: string;
   toggleLayer?: ToggleLayerLabels;
   camera: {
@@ -46,4 +44,11 @@ export interface ProceduralModelConfig {
     detail: CameraPreset;
   };
   params: ProceduralModelParams;
+}
+
+export interface TemplateOption {
+  id: TemplateId;
+  label: string;
+  description: string;
+  defaultConfig: ProceduralModelConfig;
 }

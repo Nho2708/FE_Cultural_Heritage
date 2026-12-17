@@ -3,17 +3,19 @@
 
 import type { ContentStatus } from './heritage';
 
-/** `heritage_models.file_format`: chỉ có GLB. */
-export type ModelFormat = 'GLB';
+/** `heritage_models.file_format`: tệp `.glb` hoặc mô hình dựng trực tiếp bằng Three.js (Template + JSON). */
+export type ModelFormat = 'GLB' | 'THREEJS';
 
 /** Mô hình trong tab Mô hình 3D. `isVisibleToPublic` chỉ bật khi mô hình đang hiển thị và di sản đã xuất bản. */
 export interface HeritageModel {
   id: number;
   heritageId: number;
   title: string | null;
-  /** Đường dẫn chuẩn của tệp trong kho tệp (`/files/models/{mã}.glb` hoặc địa chỉ của kho đám mây). */
+  /** Đường dẫn chuẩn của tệp trong kho tệp (`/files/models/{mã}.glb` hoặc `threejs://{template}`). */
   fileUrl: string;
   fileFormat: ModelFormat;
+  /** Cấu hình JSON cho mô hình Three.js; null với `.glb`. */
+  sceneConfigJson?: string | null;
   /** Do máy chủ đo, không nhận từ người gửi. */
   fileSizeBytes: number;
   posterUrl: string | null;
@@ -46,6 +48,9 @@ export interface HeritageModelInput {
   sortOrder: number | null;
   /** true thì hiện luôn cho khách và học sinh (khi di sản đã xuất bản); bỏ trống là lưu nháp. */
   show?: boolean;
+  /** Mặc định GLB; gửi `THREEJS` kèm `sceneConfigJson` khi dựng từ khuôn mẫu Three.js. */
+  fileFormat?: ModelFormat;
+  sceneConfigJson?: string | null;
 }
 
 /** Sửa thông tin và ghi công (thay toàn bộ); `fileUrl` bỏ trống thì giữ tệp, có thì thay bằng tệp khác đã có trong kho. */
@@ -56,8 +61,12 @@ export interface PublicModel {
   id: number;
   title: string | null;
   fileUrl: string;
-  /** `model/gltf-binary`. */
+  /** `model/gltf-binary` hoặc `application/vnd.diviet.threejs+json`. */
   contentType: string;
+  /** `GLB` hoặc `THREEJS` (mặc định `GLB`). */
+  fileFormat?: ModelFormat;
+  /** Cấu hình JSON của mô hình Three.js (nếu `fileFormat === 'THREEJS'`). */
+  sceneConfigJson?: string | null;
   /** Để cảnh báo trước khi tải trên mạng di động. */
   fileSizeBytes: number;
   /** Ảnh hiện trong lúc mô hình đang tải. */

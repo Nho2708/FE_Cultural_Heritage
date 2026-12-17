@@ -1,6 +1,7 @@
 import { ApiError, ERROR_CODES, type PublicHeritageDetail, type PublicModel } from '@dsvhvn/dung-chung/api';
 import { resolveFileUrl } from '@dsvhvn/dung-chung';
 import { ModelViewer, type ModelViewerLabels } from '@dsvhvn/dung-chung/model3d';
+import { parseSceneConfigJson } from '@dsvhvn/dung-chung/procedural3d';
 import { Button, Icon, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useMemo, useState } from 'react';
@@ -11,11 +12,9 @@ import { Thumbnail } from '../discovery/Thumbnail';
 import { useI18n } from '../i18n/context';
 import { discoveryApi } from '../lib/api/client';
 import { previewApi } from '../lib/api/previewClient';
-import { getProceduralModelConfig } from './procedural3d/registry';
-import type { ProceduralModelConfig } from './procedural3d/types';
 import { PublicErrorState } from './PublicErrorState';
 
-const ProceduralHeritage3D = lazy(() => import('./procedural3d/ProceduralHeritage3D'));
+const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/viewer'));
 
 // Xem mô hình 3D (hộp thoại toàn màn hình) mở từ nút "Xem 3D" ở chi tiết di sản và ở trang xem trước bản nháp. Xem 3D miễn phí, không cần
 // đăng nhập. Trình xem là thành phần dùng chung với web quản trị (`<model-viewer>` chính thức): kéo để xoay, cuộn hoặc chụm để phóng
@@ -155,8 +154,9 @@ function Body({ detail, source }: { detail: PublicHeritageDetail; source: ModelS
   }
 
   const name = model.title?.trim() || detail.name;
+  const proceduralConfig = model.fileFormat === 'THREEJS' ? parseSceneConfigJson(model.sceneConfigJson, name) : null;
   const size = formatModelSize(model.fileSizeBytes, language);
-  const heavy = !accepted && shouldWarnBeforeLoad(model.fileSizeBytes, currentConnection());
+  const heavy = !proceduralConfig && !accepted && shouldWarnBeforeLoad(model.fileSizeBytes, currentConnection());
   const src = resolveFileUrl(model.fileUrl, API_BASE_URL) ?? model.fileUrl;
 
   return (
@@ -165,7 +165,25 @@ function Body({ detail, source }: { detail: PublicHeritageDetail; source: ModelS
         <p className="type-h2 text-on-surface">{name}</p>
         {name !== detail.name && <p className="type-body-s text-on-surface-variant">{detail.name}</p>}
       </div>
-      {heavy ? (
+      {proceduralConfig ? (
+        <Suspense
+          fallback={
+            <div aria-busy="true" className="flex flex-col gap-3">
+              <p className="type-body-m text-on-surface-variant">{t.model.loading}</p>
+              <div className="h-[min(62dvh,600px)] animate-pulse rounded-md bg-surface-container-high" />
+            </div>
+          }
+        >
+          <ProceduralHeritage3D
+            config={proceduralConfig}
+            ariaLabel={t.model.viewerAria(name)}
+            resetLabel={t.model.resetView}
+            hint={t.model.hint}
+            className="h-[min(62dvh,600px)]"
+            fallback={<PhotoFallback detail={detail} />}
+          />
+        </Suspense>
+      ) : heavy ? (
         <InlineMessage
           tone="warning"
           action={
@@ -191,48 +209,11 @@ function Body({ detail, source }: { detail: PublicHeritageDetail; source: ModelS
   );
 }
 
-function ProceduralBody({ detail, config }: { detail: PublicHeritageDetail; config: ProceduralModelConfig }) {
-  const { t } = useI18n();
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <p className="type-h2 text-on-surface">{config.title}</p>
-        {config.title !== detail.name && <p className="type-body-s text-on-surface-variant">{detail.name}</p>}
-      </div>
-      <Suspense
-        fallback={
-          <div aria-busy="true" className="flex flex-col gap-3">
-            <p className="type-body-m text-on-surface-variant">{t.model.loading}</p>
-            <div className="h-[min(62dvh,600px)] animate-pulse rounded-md bg-surface-container-high" />
-          </div>
-        }
-      >
-        <ProceduralHeritage3D
-          config={config}
-          ariaLabel={t.model.viewerAria(config.title)}
-          resetLabel={t.model.resetView}
-          hint={t.model.hint}
-          fallback={<PhotoFallback detail={detail} />}
-        />
-      </Suspense>
-      <section aria-label={t.model.credit} className="flex flex-col gap-1 border-t border-border pt-4">
-        <p className="type-body-s text-on-surface">
-          <span className="font-medium">{t.model.credit}: </span>
-          {config.credit}
-        </p>
-        <p className="type-body-s text-on-surface-variant">{config.techNote}</p>
-      </section>
-    </div>
-  );
-}
-
 export function ModelDialog({ detail, source, open, onClose }: { detail: PublicHeritageDetail; source: ModelSource; open: boolean; onClose: () => void }) {
   const { t } = useI18n();
-  const proceduralConfig = source.kind === 'public' && detail.hasModel !== true ? getProceduralModelConfig(detail.slug) : null;
   return (
     <Modal open={open} title={t.model.kicker} size="full" closeLabel={t.common.close} onClose={onClose}>
-      {open && (proceduralConfig ? <ProceduralBody detail={detail} config={proceduralConfig} /> : <Body detail={detail} source={source} />)}
+      {open && <Body detail={detail} source={source} />}
     </Modal>
   );
 }

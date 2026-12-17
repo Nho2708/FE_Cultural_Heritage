@@ -1,7 +1,10 @@
-import { Button, Icon } from '@dsvhvn/dung-chung/ui';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+// oxlint-disable-next-line typescript/triple-slash-reference
+/// <reference path="./three.d.ts" />
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Button } from '../../ui/Button';
+import { Icon } from '../../ui/Icon';
 import { buildProceduralScene } from './templates';
 import type { CameraPreset, ProceduralModelConfig } from './types';
 
@@ -30,6 +33,9 @@ export default function ProceduralHeritage3D({
   const controlsRef = useRef<OrbitControls | null>(null);
   const toggleGroupRef = useRef<THREE.Group | null>(null);
   const transitionRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
+
+  // Tự dựng lại cảnh khi Admin đổi template/màu sắc/tham số trực tiếp trong hộp thoại xem trước.
+  const configKey = useMemo(() => JSON.stringify(config), [config]);
 
   const flyTo = useCallback((preset: CameraPreset) => {
     transitionRef.current = {
@@ -62,8 +68,8 @@ export default function ProceduralHeritage3D({
       return;
     }
 
-    const width = Math.max(container.clientWidth, 320);
-    const height = Math.max(container.clientHeight, 320);
+    const width = Math.max(container.clientWidth, 280);
+    const height = Math.max(container.clientHeight, 240);
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
@@ -147,8 +153,8 @@ export default function ProceduralHeritage3D({
       controlsRef.current = null;
       toggleGroupRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Chỉ dựng lại cảnh WebGL khi đổi di sản.
-  }, [config.slug]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Dựng lại cảnh khi cấu hình thay đổi.
+  }, [configKey]);
 
   if (webglFailed) {
     return <>{fallback}</>;
@@ -161,23 +167,24 @@ export default function ProceduralHeritage3D({
 
         <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2">
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => flyTo(config.camera.full)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.full)}>
               Toàn cảnh
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => flyTo(config.camera.detail)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.detail)}>
               {config.detailLabel}
             </Button>
             {config.toggleLayer && (
-              <Button variant="secondary" size="sm" onClick={() => setLayerVisible((v) => !v)}>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setLayerVisible((v) => !v)}>
                 {layerVisible ? config.toggleLayer.hide : config.toggleLayer.show}
               </Button>
             )}
           </div>
           <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setAutoRotate((v) => !v)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setAutoRotate((v) => !v)}>
               {autoRotate ? 'Dừng xoay' : 'Tự xoay'}
             </Button>
             <Button
+              type="button"
               variant="secondary"
               size="sm"
               onClick={() => {

@@ -1,6 +1,6 @@
 import { cn, formatNumber, optionLetter, splitBlanks } from '@dsvhvn/dung-chung';
 import type { TeacherQuestionReview } from '@dsvhvn/dung-chung/api';
-import { ResourceList } from '@dsvhvn/dung-chung/resource';
+import { ResourceImage, ResourceList } from '@dsvhvn/dung-chung/resource';
 import { Badge, Icon } from '@dsvhvn/dung-chung/ui';
 
 // Một câu trong Chi tiết bài làm của giáo viên: câu như em đã thấy, câu em trả lời đặt cạnh đáp án đúng, đúng hay sai, điểm đạt
@@ -215,7 +215,7 @@ export function AttemptQuestionReview({ review, index }: { review: TeacherQuesti
       )}
       <ResourceList resources={q.resources} label="Học liệu của câu" className="mt-3" />
       {q.questionType !== 'FILL_BLANK' && <p className="mt-3 type-body-m font-medium text-on-surface">{q.content}</p>}
-      {q.imageUrl && <img src={q.imageUrl} alt="" className="mt-3 max-h-48 rounded-md object-cover" loading="lazy" />}
+      <ResourceImage url={q.imageUrl} title="Hình ảnh của câu hỏi" className="mt-3" imageClassName="max-h-56 object-cover" />
       <div className="mt-3">
         <Body review={review} />
       </div>

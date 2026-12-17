@@ -2,7 +2,7 @@ import { CLOCK_WARNING_SECONDS, cn, formatClock, hasAnswer } from '@dsvhvn/dung-
 import type { AttemptQuestion, QuestionSubmission, StudentAttempt } from '@dsvhvn/dung-chung/api';
 import { Button, Icon, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
 import { AutoReadSwitch, SpeakButton, useAutoRead, useAutoSpeak, useSpeech } from '@dsvhvn/dung-chung/lesson';
-import { ResourceList } from '@dsvhvn/dung-chung/resource';
+import { ResourceImage, ResourceList } from '@dsvhvn/dung-chung/resource';
 import type { ReactNode } from 'react';
 import { speechOf } from './speech';
 import { QuestionInput, type QuizLevel } from './QuestionInput';
@@ -81,9 +81,7 @@ export function QuestionCard({ question, index, total, level, answer, onChange, 
       ) : (
         <h2 className={cn('mt-4 text-on-surface', level === 1 ? 'type-h2' : 'type-question')}>{question.content}</h2>
       )}
-      {question.imageUrl && (
-        <img src={question.imageUrl} alt="" className="mt-4 max-h-80 w-full rounded-md object-cover" loading="lazy" />
-      )}
+      <ResourceImage url={question.imageUrl} title={`Hình ảnh của câu ${index + 1}`} className="mt-4" imageClassName="max-h-80 object-cover" />
       <div className="mt-5">
         <QuestionInput question={question} answer={answer} onChange={onChange} level={level} disabled={disabled} />
       </div>

@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { errorMessage, type ContentStatus, type HeritageDetail, type HeritageModel } from '@dsvhvn/dung-chung/api';
 import { formatDateTime, formatFileSize, MESSAGES } from '@dsvhvn/dung-chung';
 import { ModelViewer, type ModelViewerLabels } from '@dsvhvn/dung-chung/model3d';
+import { parseSceneConfigJson } from '@dsvhvn/dung-chung/procedural3d';
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Icon, InlineMessage, LoadingState, useToast, type BadgeTone } from '@dsvhvn/dung-chung/ui';
 import { PATHS } from '../../access/screens';
 import { adminModelsApi } from '../../lib/api/endpoints';
@@ -12,6 +13,9 @@ import { fileUrl } from '../../lib/fileUrl';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { ModelFormDialog } from './ModelFormDialog';
 import { ModelReplaceDialog } from './ModelReplaceDialog';
+import { ThreeJsModelDialog } from './ThreeJsModelDialog';
+
+const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/viewer'));
 
 // Tab Mô hình 3D của Biên tập di sản (chỉ quản trị hệ thống): khai báo mô hình 3D của di sản (tải tệp .glb lên hoặc dùng tệp đã lưu trong kho),
 // ghi công bắt buộc, xem thử ngay trong trình xem 3D dùng chung, hiện hoặc ẩn, thay tệp, sửa, gỡ. Mỗi di sản chỉ có một mô hình đang hiển thị;
@@ -50,6 +54,7 @@ interface ModelTabProps {
 
 type Dialog =
   | { kind: 'form'; model: HeritageModel | null; source: 'upload' | 'path' }
+  | { kind: 'threejs'; model: HeritageModel | null }
   | { kind: 'replace'; model: HeritageModel }
   | { kind: 'remove'; model: HeritageModel }
   | null;
@@ -120,6 +125,10 @@ export function ModelTab({ heritage }: ModelTabProps) {
           <Button onClick={() => setDialog({ kind: 'form', model: null, source: 'upload' })}>
             <Icon name="upload" size={16} />
             Tải mô hình lên
+          </Button>
+          <Button variant="secondary" onClick={() => setDialog({ kind: 'threejs', model: null })}>
+            <Icon name="box" size={16} />
+            Dựng bằng Three.js
           </Button>
           <Button variant="secondary" onClick={() => setDialog({ kind: 'form', model: null, source: 'path' })}>
             <Icon name="plus" size={16} />
@@ -201,11 +210,20 @@ export function ModelTab({ heritage }: ModelTabProps) {
                         Hiện
                       </Button>
                     )}
-                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDialog({ kind: 'replace', model })}>
-                      <Icon name="upload" size={16} />
-                      Thay tệp
-                    </Button>
-                    <Button size="icon" variant="ghost" aria-label={`Sửa ${name}`} onClick={() => setDialog({ kind: 'form', model, source: 'upload' })}>
+                    {model.fileFormat !== 'THREEJS' && (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDialog({ kind: 'replace', model })}>
+                        <Icon name="upload" size={16} />
+                        Thay tệp
+                      </Button>
+                    )}
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Sửa ${name}`}
+                      onClick={() =>
+                        setDialog(model.fileFormat === 'THREEJS' ? { kind: 'threejs', model } : { kind: 'form', model, source: 'upload' })
+                      }
+                    >
                       <Icon name="pencil" size={20} />
                     </Button>
                     <Button size="icon" variant="ghost" aria-label={`Gỡ ${name}`} disabled={busy} onClick={() => setDialog({ kind: 'remove', model })}>
@@ -216,13 +234,33 @@ export function ModelTab({ heritage }: ModelTabProps) {
 
                 {previewing === model.id && (
                   <div className="border-t border-border pt-4">
-                    <ModelViewer
-                      src={fileUrl(model.fileUrl) ?? model.fileUrl}
-                      poster={fileUrl(model.posterUrl)}
-                      labels={VIEWER_LABELS(name)}
-                      className="h-[min(60dvh,440px)]"
-                      fallback={PREVIEW_FAILED}
-                    />
+                    {model.fileFormat === 'THREEJS' ? (
+                      (() => {
+                        const parsed = parseSceneConfigJson(model.sceneConfigJson, name);
+                        return parsed ? (
+                          <Suspense fallback={<div className="h-[min(60dvh,440px)] animate-pulse rounded-md bg-surface-container-high" />}>
+                            <ProceduralHeritage3D
+                              config={parsed}
+                              ariaLabel={`Mô hình 3D ${name}`}
+                              resetLabel="Đặt lại góc nhìn"
+                              hint={VIEWER_LABELS(name).hint}
+                              className="h-[min(60dvh,440px)]"
+                              fallback={PREVIEW_FAILED}
+                            />
+                          </Suspense>
+                        ) : (
+                          PREVIEW_FAILED
+                        );
+                      })()
+                    ) : (
+                      <ModelViewer
+                        src={fileUrl(model.fileUrl) ?? model.fileUrl}
+                        poster={fileUrl(model.posterUrl)}
+                        labels={VIEWER_LABELS(name)}
+                        className="h-[min(60dvh,440px)]"
+                        fallback={PREVIEW_FAILED}
+                      />
+                    )}
                   </div>
                 )}
               </li>
@@ -237,6 +275,19 @@ export function ModelTab({ heritage }: ModelTabProps) {
           heritageName={heritage.name ?? ''}
           model={dialog.model}
           initialSource={dialog.source}
+          hasVisible={visible !== undefined && visible.id !== dialog.model?.id}
+          heritagePublished={published}
+          onSaved={saved(MESSAGES.success(dialog.model ? 'Lưu mô hình 3D' : 'Thêm mô hình 3D'))}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.kind === 'threejs' && (
+        <ThreeJsModelDialog
+          heritageId={heritage.id}
+          heritageName={heritage.name ?? ''}
+          heritageSlug={heritage.slug}
+          model={dialog.model}
           hasVisible={visible !== undefined && visible.id !== dialog.model?.id}
           heritagePublished={published}
           onSaved={saved(MESSAGES.success(dialog.model ? 'Lưu mô hình 3D' : 'Thêm mô hình 3D'))}

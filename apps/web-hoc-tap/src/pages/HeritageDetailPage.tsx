@@ -5,7 +5,6 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { pathOf } from '../access/screens';
 import { LocalizationNotice } from '../components/LocalizationNotice';
 import { ModelDialog, type ModelSource } from '../components/ModelDialog';
-import { hasProceduralModel } from '../components/procedural3d/registry';
 import { SummaryDialog, type SummaryTab } from '../components/SummaryDialog';
 import { DirectionsPanel } from '../directions/DirectionsPanel';
 import { useDirections } from '../directions/useDirections';
@@ -64,7 +63,7 @@ function HeroActions({ detail, previewCode }: { detail: PublicHeritageDetail; pr
   const [missing, setMissing] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const modelSource: ModelSource = preview ? { kind: 'preview', code: previewCode } : { kind: 'public' };
-  const has3d = detail.hasModel === true || (!preview && hasProceduralModel(detail.slug));
+  const has3d = detail.hasModel === true;
   if (preview && !has3d) return null;
 
   const open = (tab: SummaryTab) => {

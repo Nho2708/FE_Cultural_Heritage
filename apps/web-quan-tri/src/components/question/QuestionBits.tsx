@@ -1,6 +1,6 @@
 import { DIFFICULTY_LABEL, REVIEW_STATUS_LABEL, levelRangeLabel } from '@dsvhvn/dung-chung';
 import type { QuestionDifficulty, QuestionPreview, QuestionReviewStatus, StudentResource } from '@dsvhvn/dung-chung/api';
-import { ResourceList } from '@dsvhvn/dung-chung/resource';
+import { ResourceImage, ResourceList } from '@dsvhvn/dung-chung/resource';
 import { Badge, type BadgeTone } from '@dsvhvn/dung-chung/ui';
 import { fileUrl } from '../../lib/fileUrl';
 
@@ -62,9 +62,7 @@ export function QuestionPreviewCard({
       )}
       <ResourceList resources={resources ?? preview.resources} label="Học liệu của câu" className="mt-3" />
       <p className={`mt-3 text-on-surface ${text}`}>{preview.content}</p>
-      <div className="mt-2">
-        <Picture url={preview.imageUrl} />
-      </div>
+      <ResourceImage url={preview.imageUrl} title="Hình ảnh của câu hỏi" className="mt-2" imageClassName="max-h-56 object-cover" />
 
       {preview.options.length > 0 && (
         <ul className={big ? 'mt-3 grid grid-cols-2 gap-3' : 'mt-3 flex flex-col gap-2'}>
