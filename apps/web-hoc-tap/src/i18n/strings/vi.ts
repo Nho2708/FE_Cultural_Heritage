@@ -295,6 +295,9 @@ export const vi = {
     viewEvents: (n: number) => `Xem ${n} sự kiện`,
     noEvents: 'Giai đoạn này chưa có sự kiện.',
     latest: (date: string, name: string) => `Mốc gần nhất: ${date} — ${name}`,
+    /** Sự kiện đã được thẩm định xác nhận, kèm nguồn đối chiếu. */
+    verified: 'Đã thẩm định',
+    verifiedSources: 'Nguồn đối chiếu:',
     perHeritage: 'Mỗi di sản có dòng thời gian riêng; không có trục thời gian chung cho mọi di sản.',
     loading: 'Đang tải dòng thời gian…',
     pickerKicker: 'DÒNG THỜI GIAN',

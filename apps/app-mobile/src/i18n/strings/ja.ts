@@ -131,7 +131,7 @@ export const ja: Strings = {
     notFoundText: 'この遺産は存在しないか、公開されていません。',
     readMore: '続きを読む',
   },
-  timeline: { title: '年表', empty: 'この遺産にはまだ年表がありません。', events: '出来事 {{count}} 件', pickerText: '遺産ごとに年表があります。遺産を選んで、時代と出来事を見てみましょう。', pickerPlaceholder: '遺産名で素早く検索' },
+  timeline: { title: '年表', empty: 'この遺産にはまだ年表がありません。', events: '出来事 {{count}} 件', pickerText: '遺産ごとに年表があります。遺産を選んで、時代と出来事を見てみましょう。', pickerPlaceholder: '遺産名で素早く検索', verified: '検証済み', verifiedSources: '照合資料：' },
   summary: {
     title: '遺産の要約',
     detailed: '読む',

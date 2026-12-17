@@ -56,6 +56,10 @@ describe('Thẩm định sự kiện ở tab Dòng thời gian', () => {
     await screen.findByText('Xây Ngọ Môn');
     await waitFor(() => expect(within(rowOf('Xây Ngọ Môn')).getByText('Đã xác nhận')).toBeInTheDocument());
     expect(within(rowOf('Trùng tu')).getByText('Không xác nhận')).toBeInTheDocument();
+    // Sự kiện "Không xác nhận" bị ẩn với khách: báo ở dòng và ở đầu tab.
+    expect(within(rowOf('Trùng tu')).getByText('Đang ẩn với khách')).toBeInTheDocument();
+    expect(within(rowOf('Hỏa hoạn')).queryByText('Đang ẩn với khách')).not.toBeInTheDocument();
+    expect(screen.getByText(/^1 sự kiện có kết quả thẩm định "Không xác nhận" đang bị ẩn với khách/)).toBeInTheDocument();
     expect(within(rowOf('Hỏa hoạn')).getByText('Chưa thẩm định')).toBeInTheDocument();
     expect(within(rowOf('Xây Ngọ Môn')).getByTitle('Đang là căn cứ của hồ sơ dựng 3D')).toBeInTheDocument();
   });

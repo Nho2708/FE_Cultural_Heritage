@@ -131,7 +131,7 @@ export const zhHans: Strings = {
     notFoundText: '该遗产不存在或尚未发布。',
     readMore: '继续阅读',
   },
-  timeline: { title: '时间线', empty: '该遗产暂无时间线。', events: '{{count}} 个事件', pickerText: '每处遗产都有自己的时间线。选择一处遗产，查看它的时期和事件。', pickerPlaceholder: '按遗产名称快速搜索' },
+  timeline: { title: '时间线', empty: '该遗产暂无时间线。', events: '{{count}} 个事件', pickerText: '每处遗产都有自己的时间线。选择一处遗产，查看它的时期和事件。', pickerPlaceholder: '按遗产名称快速搜索', verified: '已核实', verifiedSources: '核对来源：' },
   summary: {
     title: '遗产摘要',
     detailed: '阅读',

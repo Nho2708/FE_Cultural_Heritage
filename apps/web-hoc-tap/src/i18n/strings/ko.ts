@@ -291,6 +291,8 @@ export const ko: Strings = {
     viewEvents: (n) => `사건 ${n}개 보기`,
     noEvents: '이 시대에는 아직 사건이 없습니다.',
     latest: (date, name) => `가장 최근 시점: ${date} — ${name}`,
+    verified: '검증 완료',
+    verifiedSources: '대조 자료:',
     perHeritage: '유산마다 고유한 연표가 있으며, 모든 유산에 공통인 연표는 없습니다.',
     loading: '연표를 불러오는 중…',
     pickerKicker: '연표',

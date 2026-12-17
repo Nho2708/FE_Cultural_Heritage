@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { errorMessage, type EventVerificationState, type HeritageDetail, type HeritageEvent, type HeritageTimeline } from '@dsvhvn/dung-chung/api';
 import { cn, formatEventRange, formatTimelineRange, formatYear, MESSAGES } from '@dsvhvn/dung-chung';
-import { Button, ConfirmDialog, EmptyState, Icon, useToast } from '@dsvhvn/dung-chung/ui';
+import { Button, ConfirmDialog, EmptyState, Icon, InlineMessage, useToast } from '@dsvhvn/dung-chung/ui';
 import { adminTimelinesApi } from '../../lib/api/endpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { adminVerificationsApi } from '../../lib/api/reconstructionEndpoints';
@@ -14,7 +14,7 @@ import { TimelineFormDialog, type TimelineFormTarget } from './TimelineFormDialo
 
 // Tab Dòng thời gian: các giai đoạn theo thứ tự, sự kiện trong từng giai đoạn; thêm / sửa qua Biểu mẫu giai đoạn và
 // sự kiện, kéo thả (hoặc phím mũi tên) để đổi thứ tự, xóa qua hộp xác nhận. Bên phải là bản xem trước trục thời gian.
-// Mỗi sự kiện có nhãn thẩm định (lần mới nhất) và nút "Thẩm định" mở hộp ghi kết quả kèm lịch sử. Sự kiện đang là căn cứ của hồ sơ dựng 3D
+// Mỗi sự kiện có nhãn thẩm định (lần mới nhất) và nút "Thẩm định" mở hộp ghi kết quả kèm lịch sử; sự kiện "Không xác nhận" được báo là đang ẩn với khách. Sự kiện đang là căn cứ của hồ sơ dựng 3D
 // thì máy chủ từ chối xóa (câu của máy chủ hiện ở thông báo).
 
 interface TimelineTabProps {
@@ -40,6 +40,8 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'verifications'] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.reconstructions });
   };
+  const isHidden = (event: HeritageEvent) => stateOf.get(event.id)?.latest?.result === 'REJECTED';
+  const hiddenCount = heritage.timelines.reduce((sum, t) => sum + t.events.filter(isHidden).length, 0);
   const eventCount = heritage.timelines.reduce((sum, t) => sum + t.events.length, 0);
 
   const run = async (action: () => Promise<{ message: string | null }>, fallback: string) => {
@@ -99,6 +101,12 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
         </div>
       </div>
 
+      {hiddenCount > 0 && (
+        <InlineMessage tone="warning">
+          {`${hiddenCount} sự kiện có kết quả thẩm định "Không xác nhận" đang bị ẩn với khách: không hiện trên dòng thời gian công khai và không dùng cho bài học mới. Thẩm định lại để hiện lại sự kiện.`}
+        </InlineMessage>
+      )}
+
       {heritage.timelines.length === 0 ? (
         <EmptyState icon="clock" title="Di sản chưa có giai đoạn nào.">
           Thêm giai đoạn (ví dụ "Xây dựng Kinh thành"), rồi thêm các sự kiện mốc trong từng giai đoạn.
@@ -131,7 +139,7 @@ export function TimelineTab({ heritage, onChanged }: TimelineTabProps) {
               />
             ))}
           </ol>
-          <TimelinePreview timelines={heritage.timelines} />
+          <TimelinePreview timelines={heritage.timelines} isHidden={isHidden} />
         </div>
       )}
 
@@ -296,6 +304,12 @@ function TimelineCard({
                   </span>
                 )}
                 {verificationsLoaded && <VerificationBadge latest={verificationOf(event)?.latest} />}
+                {verificationOf(event)?.latest?.result === 'REJECTED' && (
+                  <span className="flex shrink-0 items-center gap-1 type-label text-on-surface-variant" title="Khách không thấy sự kiện này">
+                    <Icon name="eye-off" size={16} />
+                    Đang ẩn với khách
+                  </span>
+                )}
                 {(verificationOf(event)?.reconstructionCount ?? 0) > 0 && (
                   <span className="flex shrink-0 items-center gap-1 type-label text-on-surface-muted" title="Đang là căn cứ của hồ sơ dựng 3D">
                     <Icon name="box" size={16} />
@@ -333,10 +347,10 @@ function TimelineCard({
   );
 }
 
-/** Bản xem trước trục thời gian: mốc đầu của mỗi giai đoạn (năm bắt đầu, hoặc năm của sự kiện đầu tiên). */
-function TimelinePreview({ timelines }: { timelines: HeritageTimeline[] }) {
+/** Bản xem trước trục thời gian: mốc đầu của mỗi giai đoạn (năm bắt đầu, hoặc năm của sự kiện đầu tiên khách còn thấy). */
+function TimelinePreview({ timelines, isHidden }: { timelines: HeritageTimeline[]; isHidden: (event: HeritageEvent) => boolean }) {
   const marks = timelines.map((t) => {
-    const year = t.startYear ?? t.events[0]?.startYear ?? null;
+    const year = t.startYear ?? t.events.find((e) => !isHidden(e))?.startYear ?? null;
     return { id: t.id, label: year === null ? '' : formatYear(year), name: t.name ?? '' };
   });
   return (

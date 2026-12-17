@@ -216,6 +216,18 @@ export interface PublicHeritageDetail {
   hasModel?: boolean;
 }
 
+/** Nguồn đối chiếu của lần thẩm định. */
+export interface PublicVerificationSource {
+  title: string | null;
+  url: string | null;
+}
+
+/** Kết quả thẩm định "Đã xác nhận" của sự kiện công khai (không có tên người thẩm định). */
+export interface PublicEventVerification {
+  verifiedAt: string;
+  sources: PublicVerificationSource[];
+}
+
 export interface PublicEvent {
   id: number;
   name: string | null;
@@ -229,6 +241,8 @@ export interface PublicEvent {
   /** Chữ hiển thị sẵn, ví dụ "15/03/1010", "179 TCN", "1945 – 1954". */
   dateLabel: string;
   media: PublicMedia[];
+  /** Sự kiện đã được thẩm định xác nhận kèm nguồn đối chiếu; null hoặc vắng (máy chủ cũ) là chưa có xác nhận, không hiện nhãn gì. */
+  verification?: PublicEventVerification | null;
 }
 
 export interface PublicPhase {

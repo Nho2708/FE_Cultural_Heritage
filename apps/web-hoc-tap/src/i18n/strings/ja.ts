@@ -291,6 +291,8 @@ export const ja: Strings = {
     viewEvents: (n) => `出来事 ${n} 件を見る`,
     noEvents: 'この時代にはまだ出来事がありません。',
     latest: (date, name) => `直近の出来事：${date} — ${name}`,
+    verified: '検証済み',
+    verifiedSources: '照合資料：',
     perHeritage: '年表は遺産ごとにあり、すべての遺産に共通の年表はありません。',
     loading: '年表を読み込み中…',
     pickerKicker: '年表',

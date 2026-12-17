@@ -126,7 +126,7 @@ export interface Strings {
     notFoundText: string;
     readMore: string;
   };
-  timeline: { title: string; empty: string; events: string; pickerText: string; pickerPlaceholder: string };
+  timeline: { title: string; empty: string; events: string; pickerText: string; pickerPlaceholder: string; verified: string; verifiedSources: string };
   summary: {
     title: string;
     detailed: string;
@@ -344,6 +344,8 @@ export const vi: Strings = {
     events: '{{count}} sự kiện',
     pickerText: 'Mỗi di sản có dòng thời gian riêng. Chọn một di sản để xem các giai đoạn và sự kiện của nó.',
     pickerPlaceholder: 'Tìm nhanh theo tên di sản',
+    verified: 'Đã thẩm định',
+    verifiedSources: 'Nguồn đối chiếu:',
   },
   summary: {
     title: 'Tóm tắt di sản',

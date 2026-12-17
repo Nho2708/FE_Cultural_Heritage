@@ -228,6 +228,10 @@ export function SectionCard(props: SectionCardProps) {
               onChange={(e) => chooseEvent(e.target.value)}
               options={[
                 { value: '', label: 'Nhập tay, không nối' },
+                // Sự kiện đã nối từ trước nhưng nay không chọn mới được (vd thẩm định "Không xác nhận"): vẫn hiện để thầy cô biết mốc còn nối và lưu lại nguyên vẹn.
+                ...(section.eventId !== null && !events.some((e) => e.eventId === section.eventId)
+                  ? [{ value: String(section.eventId), label: 'Sự kiện đã nối, không còn trong danh sách chọn' }]
+                  : []),
                 ...events.map((e) => ({ value: String(e.eventId), label: `${e.dateLabel} · ${e.name ?? ''}` })),
               ]}
             />

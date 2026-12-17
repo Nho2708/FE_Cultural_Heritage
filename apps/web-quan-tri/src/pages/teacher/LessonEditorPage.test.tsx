@@ -235,6 +235,21 @@ describe('Soạn bài học — lưu, xuất bản, mã bài học', () => {
     expect(screen.queryByText('Có thay đổi chưa lưu')).not.toBeInTheDocument();
   });
 
+  it('mốc đã nối với sự kiện nay bị ẩn: vẫn báo còn nối và lưu lại nguyên mã sự kiện', async () => {
+    signInAs('TEACHER');
+    const lesson = lessonOf({ sections: [milestone({ eventId: 99 })] });
+    const calls = api(lesson, (call) => (call.method === 'PUT' ? envelope(200, { data: lesson, message: 'Lưu bài học thành công.' }) : undefined));
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5');
+
+    await screen.findByRole('option', { name: /Khởi công xây Kinh thành/ });
+    expect(screen.getByLabelText('Nối với sự kiện của di sản')).toHaveDisplayValue('Sự kiện đã nối, không còn trong danh sách chọn');
+    await user.type(screen.getByLabelText('Nội dung mốc'), ' Sửa.');
+    await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+    await screen.findByText('Lưu bài học thành công.');
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ sections: [{ type: 'MILESTONE', eventId: 99 }] });
+  });
+
   it('lỗi theo phần từ máy chủ hiện ngay dưới phần đó', async () => {
     signInAs('TEACHER');
     api(lessonOf({ sections: [milestone()] }), (call) =>

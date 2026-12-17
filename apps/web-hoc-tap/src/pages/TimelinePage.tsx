@@ -1,6 +1,6 @@
 import { cn } from '@dsvhvn/dung-chung';
 import type { PublicEvent, PublicPhase, PublicTimeline } from '@dsvhvn/dung-chung/api';
-import { ButtonLink, EmptyState, Icon } from '@dsvhvn/dung-chung/ui';
+import { Badge, ButtonLink, EmptyState, Icon } from '@dsvhvn/dung-chung/ui';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { pathOf } from '../access/screens';
@@ -20,7 +20,7 @@ import { provinceName } from '@dsvhvn/dung-chung/i18n';
 
 // Dòng thời gian di sản (công khai). Không có `:diSan`: chọn một di sản (tìm nhanh theo tên). Có `:diSan`: trục dọc các
 // giai đoạn theo thứ tự; mở một giai đoạn để xem sự kiện (năm, tháng/ngày nếu có, mô tả, ảnh kèm ghi công). Mỗi di sản
-// có dòng thời gian riêng, không có trục thời gian chung. Tên, mô tả giai đoạn và sự kiện, chú thích ảnh theo ngôn ngữ đã chọn.
+// có dòng thời gian riêng, không có trục thời gian chung. Tên, mô tả giai đoạn và sự kiện, chú thích ảnh theo ngôn ngữ đã chọn. Sự kiện đã được thẩm định xác nhận có nhãn kèm nguồn đối chiếu.
 
 function EventImages({ event }: { event: PublicEvent }) {
   const { t } = useI18n();
@@ -40,6 +40,46 @@ function EventImages({ event }: { event: PublicEvent }) {
   );
 }
 
+/** Nhãn "Đã thẩm định" kèm nguồn đối chiếu; sự kiện chưa được xác nhận (hoặc máy chủ cũ) thì không hiện gì. */
+function Verification({ verification }: { verification: PublicEvent['verification'] }) {
+  const { t } = useI18n();
+  if (!verification) return null;
+  const sources = (verification.sources ?? []).filter((source) => source.title?.trim() || safeUrl(source.url));
+  return (
+    <div className="mt-1 flex flex-col gap-1 type-body-s text-on-surface-variant" data-testid="tham-dinh">
+      <p>
+        <Badge tone="success">
+          <Icon name="shield-check" size={14} />
+          {t.timeline.verified}
+        </Badge>
+      </p>
+      {sources.length > 0 && (
+        <div className="flex flex-wrap gap-x-2">
+          <span>{t.timeline.verifiedSources}</span>
+          <ul className="flex min-w-0 flex-col gap-0.5">
+            {sources.map((source, index) => {
+              const url = safeUrl(source.url);
+              // Tên nguồn là tên riêng của tài liệu: giữ nguyên ở mọi ngôn ngữ.
+              const title = source.title?.trim() || url;
+              return (
+                <li key={index} className="break-words">
+                  {url ? (
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-4">
+                      {title}
+                    </a>
+                  ) : (
+                    title
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EventRow({ event, first }: { event: PublicEvent; first: boolean }) {
   const { language, t } = useI18n();
   return (
@@ -48,6 +88,7 @@ function EventRow({ event, first }: { event: PublicEvent; first: boolean }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="type-h4 text-on-background">{event.name}</p>
         {event.description && <p className="type-body-m text-on-surface-variant">{event.description}</p>}
+        <Verification verification={event.verification} />
       </div>
       <EventImages event={event} />
     </li>
