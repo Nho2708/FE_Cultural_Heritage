@@ -46,6 +46,11 @@ declare module 'three' {
 
   export class Group extends Object3D {}
 
+  export class Box3 {
+    max: Vector3;
+    setFromObject(object: Object3D): this;
+  }
+
   export class Scene extends Object3D {
     background: Color | null;
     fog: Fog | null;

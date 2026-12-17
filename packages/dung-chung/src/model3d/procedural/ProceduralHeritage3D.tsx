@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
-import { cameraFromOrbit } from './orbit';
+import { cameraFromOrbit, frameHeight } from './orbit';
 import { buildProceduralScene } from './templates';
 import type { CameraPreset, ProceduralModelConfig } from './types';
 
@@ -50,7 +50,8 @@ export default function ProceduralHeritage3D({
 
   // Tự dựng lại cảnh khi Admin đổi template/màu sắc/tham số trực tiếp trong hộp thoại xem trước.
   const configKey = useMemo(() => JSON.stringify(config), [config]);
-  const home = cameraFromOrbit(cameraOrbit, config.camera.full);
+  // Góc toàn cảnh và góc ban đầu; tính lại theo chiều cao thật của công trình mỗi lần dựng cảnh.
+  const viewsRef = useRef({ full: config.camera.full, home: config.camera.full });
   const callbacks = useRef({ onFailure, onLoaded });
   useEffect(() => {
     callbacks.current = { onFailure, onLoaded };
@@ -106,6 +107,10 @@ export default function ProceduralHeritage3D({
     if (built.toggleGroup) {
       built.toggleGroup.visible = layerVisible;
     }
+
+    const full = frameHeight(config.camera.full, new THREE.Box3().setFromObject(built.scene).max.y);
+    const home = cameraFromOrbit(cameraOrbit, full);
+    viewsRef.current = { full, home };
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 70);
     camera.position.set(...home.position);
@@ -189,7 +194,7 @@ export default function ProceduralHeritage3D({
       {/* Nút điều khiển nằm dưới khung, không đè lên mô hình ở khung nhỏ (học liệu, điện thoại). */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.full)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(viewsRef.current.full)}>
             Toàn cảnh
           </Button>
           <Button type="button" variant="secondary" size="sm" onClick={() => flyTo(config.camera.detail)}>
@@ -211,7 +216,7 @@ export default function ProceduralHeritage3D({
             size="sm"
             onClick={() => {
               setLayerVisible(true);
-              flyTo(home);
+              flyTo(viewsRef.current.home);
             }}
           >
             <Icon name="refresh" size={14} />

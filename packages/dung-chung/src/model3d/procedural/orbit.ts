@@ -11,6 +11,33 @@ function angle(text: string | undefined): number | null {
   return match[2] === 'deg' ? (Number(match[1]) * Math.PI) / 180 : Number(match[1]);
 }
 
+// Góc mở dọc của máy quay là 42 độ; chừa lề để đỉnh và chân công trình không sát mép khung.
+const HALF_VIEW = (19 * Math.PI) / 180;
+const MAX_DISTANCE = 18;
+
+/**
+ * Góc toàn cảnh phải thấy đủ công trình cao `height` (tháp chỉnh được số tầng nên góc lưu sẵn có thể cắt mất ngọn). Đã thấy đủ ngọn thì giữ nguyên; chưa thì
+ * nhìn vào giữa thân và lùi máy quay theo đúng hướng cũ cho tới khi thấy cả ngọn lẫn chân.
+ */
+export function frameHeight(full: CameraPreset, height: number): CameraPreset {
+  const [tx, ty, tz] = full.target;
+  const dx = full.position[0] - tx;
+  const dy = full.position[1] - ty;
+  const dz = full.position[2] - tz;
+  const flat = Math.hypot(dx, dz);
+  if (flat === 0) return full;
+  const down = Math.atan2(dy, flat);
+  /** Góc từ trục nhìn tới độ cao `y` khi máy quay ở cách điểm nhìn `scale` lần khoảng cách cũ. */
+  const angleTo = (y: number, targetY: number, scale: number) => Math.atan2(y - targetY - dy * scale, flat * scale) + down;
+  if (angleTo(height, ty, 1) <= HALF_VIEW) return full;
+
+  const middle = height / 2;
+  const limit = MAX_DISTANCE / Math.hypot(flat, dy);
+  let scale = 1;
+  while (scale < limit && (angleTo(height, middle, scale) > HALF_VIEW || angleTo(0, middle, scale) < -HALF_VIEW)) scale += 0.02;
+  return { position: [tx + dx * scale, middle + dy * scale, tz + dz * scale], target: [tx, middle, tz] };
+}
+
 /**
  * Vị trí máy quay theo góc nhìn `orbit`; 105% (khoảng cách mặc định của trình xem .glb) ứng với khoảng cách của góc toàn cảnh. Phần ghi `auto` hoặc không đọc
  * được lấy theo góc toàn cảnh; góc nhìn trống thì trả đúng góc toàn cảnh.
