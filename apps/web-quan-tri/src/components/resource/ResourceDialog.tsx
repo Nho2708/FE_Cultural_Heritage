@@ -121,6 +121,8 @@ function previewOf(picked: Picked | null, editing: LearningResource | null | und
     title: values.title.trim() || RESOURCE_TYPE_LABEL[type],
     credit: picked ? (picked.kind === 'media' ? picked.media.credit : picked.kind === 'model' ? picked.model.credit : values.credit.trim() || null) : (editing?.credit ?? null),
     embed: picked ? picked.kind === 'media' && picked.media.embed : (editing?.embed ?? false),
+    fileFormat: (picked ? (picked.kind === 'model' ? picked.model.fileFormat : null) : editing?.fileFormat) ?? null,
+    sceneConfigJson: (picked ? (picked.kind === 'model' ? picked.model.sceneConfigJson : null) : editing?.sceneConfigJson) ?? null,
   };
 }
 
@@ -417,7 +419,7 @@ function ModelChoice({ model, selected, onPick }: { model: ResourceModelSource; 
       <span className="min-w-0 flex-1 type-body-s">
         <span className="block text-on-surface">{model.title ?? 'Mô hình 3D của di sản'}</span>
         <span className="block text-on-surface-variant">
-          {formatFileSize(model.fileSizeBytes)} · {model.credit}
+          {model.fileFormat === 'THREEJS' ? 'Dựng từ khuôn mẫu Three.js' : formatFileSize(model.fileSizeBytes)} · {model.credit}
         </span>
       </span>
     </button>

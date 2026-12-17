@@ -2,6 +2,7 @@ import type { DiscoveryFilter, HeritagePeriod, LanguageCode } from '../api/disco
 import type { HeritageType, RecognitionLevel } from '../api/heritage';
 import type { StudentResource } from '../api/resources';
 import { parseLanguage } from '../i18n/languages';
+import { isThreeJsResource } from '../resources';
 
 // Hợp đồng giữa app mobile và các trang nhúng của web học tập (bản đồ, trình xem 3D, video giới thiệu, chỉ đường). App mở trang nhúng trong WebView và hai bên nói chuyện
 // bằng `postMessage` với thông điệp JSON có `type` và `version`. Trang nhúng không nhận token nào; app chỉ cho WebView mở đúng origin của web học tập
@@ -228,10 +229,14 @@ export const EMBED_RESOURCE_PARAM = {
   orbit: 'goc',
   title: 'ten',
   alt: 'mo-ta',
+  format: 'dinh-dang',
 } as const;
 
 /** Học liệu trang nhúng vẽ được: video phát trực tiếp và mô hình 3D. */
-export type EmbedResource = Pick<StudentResource, 'type' | 'url' | 'posterUrl' | 'startSecond' | 'endSecond' | 'cameraOrbit' | 'title' | 'altText'>;
+export type EmbedResource = Pick<StudentResource, 'type' | 'url' | 'posterUrl' | 'startSecond' | 'endSecond' | 'cameraOrbit' | 'title' | 'altText' | 'fileFormat' | 'sceneConfigJson'>;
+
+/** Cấu hình của mô hình Three.js nằm sau dấu # của địa chỉ: dài hàng nghìn ký tự, không gửi lên máy chủ nên không vướng giới hạn độ dài địa chỉ. */
+const SCENE_FRAGMENT = 'canh';
 
 const httpUrl = (value: string | null): string | null => (value && /^https?:\/\//i.test(value) ? value : null);
 const seconds = (value: string | null): number | null => {
@@ -241,31 +246,39 @@ const seconds = (value: string | null): number | null => {
 
 /**
  * Địa chỉ trang học liệu nhúng (video hoặc mô hình 3D) cho app mở trong WebView: đường dẫn tệp đã đổi sang địa chỉ đầy đủ (`url`, `posterUrl`), đoạn phát,
- * góc nhìn, tiêu đề, chữ thay thế. Trang không gọi API nào.
+ * góc nhìn, tiêu đề, chữ thay thế; mô hình Three.js thì không có tệp mà kèm cấu hình ở phần sau dấu #. Trang không gọi API nào.
  */
 export function embedResourceUrl(baseUrl: string, resource: EmbedResource): string {
   const params = new URLSearchParams();
   params.set(EMBED_RESOURCE_PARAM.type, resource.type);
-  params.set(EMBED_RESOURCE_PARAM.src, resource.url);
+  const threeJs = isThreeJsResource(resource);
+  if (threeJs) params.set(EMBED_RESOURCE_PARAM.format, 'THREEJS');
+  else params.set(EMBED_RESOURCE_PARAM.src, resource.url);
   if (resource.posterUrl) params.set(EMBED_RESOURCE_PARAM.poster, resource.posterUrl);
   if (resource.startSecond !== null && resource.startSecond !== undefined) params.set(EMBED_RESOURCE_PARAM.start, String(resource.startSecond));
   if (resource.endSecond !== null && resource.endSecond !== undefined) params.set(EMBED_RESOURCE_PARAM.end, String(resource.endSecond));
   if (resource.cameraOrbit) params.set(EMBED_RESOURCE_PARAM.orbit, resource.cameraOrbit);
   params.set(EMBED_RESOURCE_PARAM.title, resource.title);
   if (resource.altText) params.set(EMBED_RESOURCE_PARAM.alt, resource.altText);
-  return `${baseUrl.replace(/\/+$/, '')}${EMBED_PATHS.resource}?${params.toString()}`;
+  const fragment = threeJs ? `#${SCENE_FRAGMENT}=${encodeURIComponent(resource.sceneConfigJson ?? '')}` : '';
+  return `${baseUrl.replace(/\/+$/, '')}${EMBED_PATHS.resource}?${params.toString()}${fragment}`;
 }
 
-/** Đọc lại học liệu từ địa chỉ trang nhúng (phía trang web). Loại không phải video, 3D hoặc tệp không phải http, https thì trả null. */
-export function readEmbedResourceParams(params: URLSearchParams): StudentResource | null {
+/**
+ * Đọc lại học liệu từ địa chỉ trang nhúng (phía trang web); `hash` là phần sau dấu #. Loại không phải video, 3D, tệp không phải http, https hoặc mô hình
+ * Three.js thiếu cấu hình thì trả null.
+ */
+export function readEmbedResourceParams(params: URLSearchParams, hash = ''): StudentResource | null {
   const type = params.get(EMBED_RESOURCE_PARAM.type);
   const url = httpUrl(params.get(EMBED_RESOURCE_PARAM.src));
-  if ((type !== 'VIDEO' && type !== 'MODEL_3D') || !url) return null;
+  const threeJs = type === 'MODEL_3D' && params.get(EMBED_RESOURCE_PARAM.format) === 'THREEJS';
+  const sceneConfigJson = threeJs ? new URLSearchParams(hash.replace(/^#/, '')).get(SCENE_FRAGMENT) : null;
+  if ((type !== 'VIDEO' && type !== 'MODEL_3D') || (threeJs ? !sceneConfigJson : !url)) return null;
   const title = params.get(EMBED_RESOURCE_PARAM.title)?.trim().slice(0, 255) || (type === 'VIDEO' ? 'Video' : 'Mô hình 3D');
   return {
     id: 0,
     type,
-    url,
+    url: url ?? '',
     posterUrl: httpUrl(params.get(EMBED_RESOURCE_PARAM.poster)),
     altText: params.get(EMBED_RESOURCE_PARAM.alt)?.slice(0, 500) ?? null,
     startSecond: type === 'VIDEO' ? seconds(params.get(EMBED_RESOURCE_PARAM.start)) : null,
@@ -274,5 +287,7 @@ export function readEmbedResourceParams(params: URLSearchParams): StudentResourc
     title,
     credit: null,
     embed: false,
+    fileFormat: type === 'MODEL_3D' ? (threeJs ? 'THREEJS' : 'GLB') : null,
+    sceneConfigJson,
   };
 }

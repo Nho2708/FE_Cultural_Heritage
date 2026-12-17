@@ -1,4 +1,5 @@
 import type { ApiClient } from './client';
+import type { ModelFormat } from './models';
 import type { Paged } from './types';
 
 // Học liệu gắn vào câu hỏi và phần bài học (ảnh, âm thanh, video, mô hình 3D): kiểu dữ liệu và lớp gọi API của khu giáo viên.
@@ -25,6 +26,10 @@ export interface StudentResource {
   title: string;
   credit: string | null;
   embed: boolean;
+  /** Định dạng của mô hình 3D: tệp GLB hoặc dựng bằng Three.js (THREEJS). Vắng hoặc null là GLB (máy chủ cũ, học liệu loại khác). */
+  fileFormat?: ModelFormat | null;
+  /** Cấu hình JSON của mô hình Three.js; null với GLB. */
+  sceneConfigJson?: string | null;
 }
 
 /** Học liệu trong thư viện của trường (giáo viên, quản trị hệ thống). `available` false: mô hình 3D nguồn đã bị gỡ hoặc ẩn, học sinh không thấy. */
@@ -46,6 +51,10 @@ export interface LearningResource {
   startSecond: number | null;
   endSecond: number | null;
   cameraOrbit: string | null;
+  /** Định dạng của mô hình 3D: tệp GLB hoặc dựng bằng Three.js (THREEJS). Vắng hoặc null là GLB (máy chủ cũ, học liệu loại khác). */
+  fileFormat?: ModelFormat | null;
+  /** Cấu hình JSON của mô hình Three.js; null với GLB. */
+  sceneConfigJson?: string | null;
   organizationId: number | null;
   isShared: boolean;
   createdBy: number;
@@ -82,6 +91,10 @@ export interface ResourceModelSource {
   fileSizeBytes: number;
   posterUrl: string | null;
   credit: string;
+  /** Định dạng của mô hình 3D: tệp GLB hoặc dựng bằng Three.js (THREEJS). Vắng hoặc null là GLB (máy chủ cũ, học liệu loại khác). */
+  fileFormat?: ModelFormat | null;
+  /** Cấu hình JSON của mô hình Three.js; null với GLB. */
+  sceneConfigJson?: string | null;
 }
 
 export interface ResourceSources {

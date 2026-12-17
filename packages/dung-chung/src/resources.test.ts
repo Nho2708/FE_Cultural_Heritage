@@ -123,6 +123,18 @@ describe('phát và hiện học liệu', () => {
     expect(readEmbedResourceParams(new URLSearchParams('loai=IMAGE&tep=https://a.test/a.jpg'))).toBeNull();
     expect(readEmbedResourceParams(new URLSearchParams('loai=VIDEO&tep=https://a.test/a.mp4&tu=5&den=x'))).toMatchObject({ startSecond: 5, endSecond: null });
   });
+
+  it('mô hình Three.js: cấu hình đi sau dấu # của trang nhúng, đọc lại nguyên vẹn; không có tệp vẫn là học liệu dùng được', () => {
+    const sceneConfigJson = JSON.stringify({ template: 'citadel-gate', title: 'Cổng + thành & hào #1', params: { archCount: 1 } });
+    const scene = { id: 3, type: 'MODEL_3D' as const, url: 'threejs://citadel-gate', posterUrl: null, altText: 'Cổng thành', startSecond: null, endSecond: null, cameraOrbit: '45deg 70deg 105%', title: 'Cổng thành', credit: null, embed: false, fileFormat: 'THREEJS' as const, sceneConfigJson };
+    const url = new URL(embedResourceUrl('https://diviet.id.vn', scene));
+    expect(url.search).not.toContain('citadel-gate');
+    expect(readEmbedResourceParams(url.searchParams, url.hash)).toMatchObject({ type: 'MODEL_3D', fileFormat: 'THREEJS', sceneConfigJson, cameraOrbit: '45deg 70deg 105%' });
+    expect(readEmbedResourceParams(url.searchParams)).toBeNull();
+
+    expect(resourcesOf({ resources: [{ ...scene, url: '' }] })).toHaveLength(1);
+    expect(toStudentResource({ ...scene, url: null } as unknown as LearningResource)).toMatchObject({ fileFormat: 'THREEJS', sceneConfigJson });
+  });
 });
 
 describe('câu hỏi gửi danh sách học liệu', () => {

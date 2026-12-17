@@ -3,12 +3,13 @@ import type { StudentResource } from '../api/resources';
 import { cn } from '../cn';
 import { ModelCover } from '../model3d/ModelCover';
 import { ModelViewer, type ModelViewerLabels } from '../model3d/ModelViewer';
+import { ThreeJsModelViewer } from '../model3d/ThreeJsModelViewer';
 import { clipLabel, embedPlayerUrl, mediaFragmentUrl, RESOURCE_TYPE_LABEL, resourceLabel, resourcesOf } from '../resources';
 import { ResourceImage } from './ResourceImage';
 import { ResourceUrlContext, useResourceUrl } from './resourceUrl';
 
 // Học liệu của câu hỏi và phần bài học trên web (web học tập cho học sinh, web quản trị khi giáo viên xem trước và quản trị hệ thống kiểm duyệt):
-// ảnh có chữ thay thế và phóng to được, trình phát âm thanh và video phát đúng đoạn giáo viên chọn, khung nhúng cho video trang ngoài, trình xem 3D đúng góc nhìn đã chọn.
+// ảnh có chữ thay thế và phóng to được, trình phát âm thanh và video phát đúng đoạn giáo viên chọn, khung nhúng cho video trang ngoài, trình xem 3D (tệp .glb hoặc dựng bằng Three.js) đúng góc nhìn đã chọn.
 // Không gì tự phát: âm thanh, video chờ em bấm phát; trình xem 3D chỉ nạp khi em bấm "Xem mô hình 3D" (thư viện nặng). Tiêu đề và ghi công nằm dưới học liệu.
 
 export function ResourceUrlProvider({ resolve, children }: { resolve: (url: string) => string; children: ReactNode }) {
@@ -119,6 +120,20 @@ function ModelPlayer({ resource, src, poster, autoLoad }: { resource: StudentRes
         {poster && <img src={poster} alt={alt} loading="lazy" className="aspect-video w-full rounded-sm object-cover" />}
         <p className="type-body-s text-on-surface-variant">Máy này chưa hiện được mô hình 3D. {alt}</p>
       </div>
+    );
+  }
+  if (resource.fileFormat === 'THREEJS') {
+    return (
+      <ThreeJsModelViewer
+        sceneConfigJson={resource.sceneConfigJson}
+        title={resource.title}
+        cameraOrbit={resource.cameraOrbit}
+        autoRotate={false}
+        labels={viewerLabels(resource.title)}
+        className="aspect-video w-full"
+        fallback={null}
+        onFailure={() => setFailed(true)}
+      />
     );
   }
   return (

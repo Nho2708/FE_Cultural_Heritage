@@ -15,8 +15,9 @@ import { sessionOf, studentOf } from './fixtures';
 // Dựng toàn bộ ứng dụng trên cây route thật (src/app/router.tsx) tại một đường dẫn, không dựng cây giả.
 
 export function renderApp(path: string, state?: unknown) {
-  const [pathname = '/', search] = path.split('?');
-  const router = createMemoryRouter(routes, { initialEntries: [{ pathname, search: search ? `?${search}` : '', state }] });
+  const [beforeHash = '/', hash] = path.split('#');
+  const [pathname = '/', search] = beforeHash.split('?');
+  const router = createMemoryRouter(routes, { initialEntries: [{ pathname, search: search ? `?${search}` : '', hash: hash ? `#${hash}` : '', state }] });
   const view = render(
     <QueryClientProvider client={createQueryClient()}>
       <ToastProvider>

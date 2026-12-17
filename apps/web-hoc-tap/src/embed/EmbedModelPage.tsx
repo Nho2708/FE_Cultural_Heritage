@@ -1,6 +1,6 @@
 import { resolveFileUrl } from '@dsvhvn/dung-chung';
 import { ApiError } from '@dsvhvn/dung-chung/api';
-import { ModelViewer, type ModelViewerFailure, type ModelViewerLabels } from '@dsvhvn/dung-chung/model3d';
+import { ModelViewer, ThreeJsModelViewer, type ModelViewerFailure, type ModelViewerLabels } from '@dsvhvn/dung-chung/model3d';
 import { InlineMessage } from '@dsvhvn/dung-chung/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
@@ -11,7 +11,7 @@ import { useI18n } from '../i18n/context';
 import { discoveryApi } from '../lib/api/client';
 import { postToHost } from './hostMessages';
 
-// Trang xem 3D nhúng cho app mobile: cùng trình xem `<model-viewer>` với hộp thoại "Xem 3D" của web, nhưng chiếm cả khung WebView. Báo tiến trình tải, tải xong và
+// Trang xem 3D nhúng cho app mobile: cùng trình xem (tệp .glb hoặc mô hình dựng bằng Three.js) với hộp thoại "Xem 3D" của web, nhưng chiếm cả khung WebView. Báo tiến trình tải, tải xong và
 // lỗi cho app bằng thông điệp; thiết bị không vẽ được 3D hoặc tải lỗi thì app quay về bộ ảnh của di sản. Miễn phí, không cần đăng nhập.
 
 export function EmbedModelPage() {
@@ -55,11 +55,17 @@ export function EmbedModelPage() {
     );
   }
 
+  const name = model.title?.trim() || slug;
+  const unavailable = <InlineMessage tone="warning">{t.model.unavailable}</InlineMessage>;
   const src = resolveFileUrl(model.fileUrl, API_BASE_URL) ?? model.fileUrl;
   return (
     <div className="flex size-full flex-col gap-2 p-2">
       <title>{t.documentTitle(model.title?.trim() || t.model.kicker)}</title>
-      <ModelViewer src={src} poster={safeUrl(model.posterUrl)} labels={labels} rootClassName="h-full min-h-0" className="min-h-0 flex-1" fallback={<InlineMessage tone="warning">{t.model.unavailable}</InlineMessage>} onFailure={onFailure} onLoaded={onLoaded} onProgress={onProgress} />
+      {model.fileFormat === 'THREEJS' ? (
+        <ThreeJsModelViewer sceneConfigJson={model.sceneConfigJson} title={name} labels={labels} rootClassName="h-full min-h-0" className="min-h-0 flex-1" fallback={unavailable} onFailure={onFailure} onLoaded={onLoaded} />
+      ) : (
+        <ModelViewer src={src} poster={safeUrl(model.posterUrl)} labels={labels} rootClassName="h-full min-h-0" className="min-h-0 flex-1" fallback={unavailable} onFailure={onFailure} onLoaded={onLoaded} onProgress={onProgress} />
+      )}
     </div>
   );
 }

@@ -14,6 +14,11 @@ vi.mock('../model3d/ModelViewer', () => ({
     createElement('div', { 'data-testid': 'trinh-xem-3d', 'data-src': src, 'data-goc': cameraOrbit ?? '', 'data-tu-xoay': String(autoRotate), 'data-anh': poster ?? '' }),
 }));
 
+vi.mock('../model3d/procedural/ProceduralHeritage3D', () => ({
+  default: ({ config, cameraOrbit, initialAutoRotate }: { config: { template: string }; cameraOrbit?: string | null; initialAutoRotate?: boolean }) =>
+    createElement('div', { 'data-testid': 'mo-hinh-khuon-mau', 'data-khuon-mau': config.template, 'data-goc': cameraOrbit ?? '', 'data-tu-xoay': String(initialAutoRotate) }),
+}));
+
 afterEach(cleanup);
 
 function resourceOf(overrides: Partial<StudentResource>): StudentResource {
@@ -112,6 +117,24 @@ describe('Học liệu', () => {
     expect(viewer).toHaveAttribute('data-src', 'https://kho.test/kinh-thien.glb');
     expect(viewer).toHaveAttribute('data-goc', '45deg 70deg 105%');
     expect(viewer).toHaveAttribute('data-tu-xoay', 'false');
+  });
+
+  it('mô hình Three.js: cũng chỉ nạp khi bấm, đúng khuôn mẫu và góc nhìn; cấu hình hỏng thì báo kèm chữ thay thế', async () => {
+    const user = userEvent.setup();
+    const scene = resourceOf({ type: 'MODEL_3D', url: 'threejs://citadel-gate', altText: 'Cổng thành đá', title: 'Cổng thành', cameraOrbit: '45deg 70deg 105%', fileFormat: 'THREEJS', sceneConfigJson: '{"template":"citadel-gate"}' });
+    const { unmount } = render(<ResourceItem resource={scene} />);
+    expect(screen.queryByTestId('mo-hinh-khuon-mau')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xem mô hình 3D' }));
+    const viewer = await screen.findByTestId('mo-hinh-khuon-mau');
+    expect(viewer).toHaveAttribute('data-khuon-mau', 'citadel-gate');
+    expect(viewer).toHaveAttribute('data-goc', '45deg 70deg 105%');
+    expect(viewer).toHaveAttribute('data-tu-xoay', 'false');
+    expect(screen.queryByTestId('trinh-xem-3d')).not.toBeInTheDocument();
+    unmount();
+
+    render(<ResourceItem resource={{ ...scene, sceneConfigJson: '{"template":"la"}' }} />);
+    await user.click(screen.getByRole('button', { name: 'Xem mô hình 3D' }));
+    expect(await screen.findByText(/Máy này chưa hiện được mô hình 3D\. Cổng thành đá/)).toBeInTheDocument();
   });
 
   it('danh sách: giữ thứ tự, dữ liệu cũ không có resources thì không vẽ gì', () => {

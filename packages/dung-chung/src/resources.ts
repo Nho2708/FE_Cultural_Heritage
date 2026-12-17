@@ -203,13 +203,18 @@ export function moveResource<T>(items: readonly T[], index: number, step: -1 | 1
   return next;
 }
 
+/** Mô hình 3D dựng bằng Three.js từ khuôn mẫu (vẽ từ cấu hình JSON, không có tệp để tải). */
+export function isThreeJsResource(resource: Pick<StudentResource, 'type' | 'fileFormat' | 'sceneConfigJson'>): boolean {
+  return resource.type === 'MODEL_3D' && resource.fileFormat === 'THREEJS' && Boolean(resource.sceneConfigJson);
+}
+
 /** Học liệu của thư viện ở dạng học sinh thấy (để xem trước trong web quản trị); null khi không còn đường dẫn phát. */
 export function toStudentResource(resource: LearningResource): StudentResource | null {
-  if (!resource.url) return null;
+  if (!resource.url && !isThreeJsResource(resource)) return null;
   return {
     id: resource.id,
     type: resource.type,
-    url: resource.url,
+    url: resource.url ?? '',
     posterUrl: resource.posterUrl,
     altText: resource.altText,
     startSecond: resource.startSecond,
@@ -218,12 +223,14 @@ export function toStudentResource(resource: LearningResource): StudentResource |
     title: resource.title,
     credit: resource.credit,
     embed: resource.embed,
+    fileFormat: resource.fileFormat ?? null,
+    sceneConfigJson: resource.sceneConfigJson ?? null,
   };
 }
 
 /** Học liệu của một câu hay một phần, chịu được dữ liệu cũ không có trường `resources` (hoặc học liệu thiếu đường dẫn). */
 export function resourcesOf(owner: { resources?: StudentResource[] | null } | null | undefined): StudentResource[] {
-  return (owner?.resources ?? []).filter((r) => typeof r?.url === 'string' && r.url !== '' && RESOURCE_TYPES.includes(r.type));
+  return (owner?.resources ?? []).filter((r) => r && RESOURCE_TYPES.includes(r.type) && ((typeof r.url === 'string' && r.url !== '') || isThreeJsResource(r)));
 }
 
 /**

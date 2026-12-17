@@ -1,4 +1,4 @@
-import { clipLabel, embedPlayerUrl, resolveFileUrl, resourcesOf, RESOURCE_TYPE_LABEL } from '@dsvhvn/dung-chung';
+import { clipLabel, embedPlayerUrl, isThreeJsResource, resolveFileUrl, resourcesOf, RESOURCE_TYPE_LABEL } from '@dsvhvn/dung-chung';
 import type { StudentResource } from '@dsvhvn/dung-chung/api';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -30,27 +30,36 @@ export function resourceRouteParams(resource: StudentResource): Record<string, s
   if (resource.endSecond !== null && resource.endSecond !== undefined) params.den = String(resource.endSecond);
   if (resource.cameraOrbit) params.goc = resource.cameraOrbit;
   if (resource.altText) params.moTa = resource.altText;
+  // Mô hình dựng bằng Three.js không có tệp: gửi cấu hình để trang nhúng vẽ.
+  if (isThreeJsResource(resource)) {
+    params.dinhDang = 'THREEJS';
+    params.canh = resource.sceneConfigJson ?? '';
+  }
   return params;
 }
 
 /** Tham số của màn hình học liệu. */
-export type ResourceRouteParams = { loai?: string; tep?: string; anh?: string; tu?: string; den?: string; goc?: string; ten?: string; moTa?: string };
+export type ResourceRouteParams = { loai?: string; tep?: string; anh?: string; tu?: string; den?: string; goc?: string; ten?: string; moTa?: string; dinhDang?: string; canh?: string };
 
 const toSecond = (value: string | undefined): number | null => (value && /^\d{1,6}$/.test(value) ? Number(value) : null);
 
 /** Địa chỉ trang nhúng từ tham số của màn hình; null khi thiếu tệp hay loại không xem ở đây được. */
 export function resourcePageUrl(params: ResourceRouteParams): string | null {
   const type = params.loai;
-  if ((type !== 'VIDEO' && type !== 'MODEL_3D') || !params.tep || !/^https?:\/\//i.test(params.tep)) return null;
+  if (type !== 'VIDEO' && type !== 'MODEL_3D') return null;
+  const threeJs = type === 'MODEL_3D' && params.dinhDang === 'THREEJS' && Boolean(params.canh);
+  if (!threeJs && !/^https?:\/\//i.test(params.tep ?? '')) return null;
   return embedResourceUrl(WEB_BASE_URL, {
     type,
-    url: params.tep,
+    url: params.tep ?? '',
     posterUrl: params.anh ?? null,
     startSecond: toSecond(params.tu),
     endSecond: toSecond(params.den),
     cameraOrbit: params.goc ?? null,
     title: params.ten ?? '',
     altText: params.moTa ?? null,
+    fileFormat: threeJs ? 'THREEJS' : null,
+    sceneConfigJson: threeJs ? params.canh : null,
   });
 }
 

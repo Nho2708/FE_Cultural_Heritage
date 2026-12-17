@@ -12,9 +12,10 @@ import { renderApp, signInAs } from '../test/renderApp';
 // Học liệu của câu hỏi và phần bài học ở khu học của học sinh: hiện trên lời câu khi làm bài, trong phần xem lại kết quả, dưới phần bài học,
 // và trang học liệu nhúng cho app. Không tự phát; câu và phần của máy chủ cũ (không có `resources`) vẫn hiện như trước. Trình xem 3D thật cần WebGL nên thay bằng khung giả.
 
-vi.mock('@dsvhvn/dung-chung/model3d', async () => {
+vi.mock('@dsvhvn/dung-chung/model3d', async (original) => {
   const { createElement: h } = await import('react');
   return {
+    ...(await original<typeof import('@dsvhvn/dung-chung/model3d')>()),
     ModelViewer: ({ src, cameraOrbit, onLoaded }: { src: string; cameraOrbit?: string | null; onLoaded?: () => void }) =>
       h('div', { 'data-testid': 'trinh-xem-3d', 'data-src': src, 'data-goc': cameraOrbit ?? '' }, h('button', { type: 'button', onClick: () => onLoaded?.() }, 'Tải xong')),
   };
@@ -22,6 +23,14 @@ vi.mock('@dsvhvn/dung-chung/model3d', async () => {
 vi.mock('../../../../packages/dung-chung/src/model3d/ModelViewer', () => ({
   ModelViewer: ({ src, cameraOrbit }: { src: string; cameraOrbit?: string | null }) => createElement('div', { 'data-testid': 'trinh-xem-3d', 'data-src': src, 'data-goc': cameraOrbit ?? '' }),
 }));
+
+vi.mock('@dsvhvn/dung-chung/procedural3d/viewer', async () => {
+  const { createElement: h } = await import('react');
+  return {
+    default: ({ config, cameraOrbit, onLoaded }: { config: { template: string }; cameraOrbit?: string | null; onLoaded?: () => void }) =>
+      h('button', { type: 'button', 'data-testid': 'mo-hinh-khuon-mau', 'data-khuon-mau': config.template, 'data-goc': cameraOrbit ?? '', onClick: () => onLoaded?.() }, 'Vẽ xong'),
+  };
+});
 
 afterEach(() => {
   delete (window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView;
@@ -121,6 +130,23 @@ describe('Trang học liệu nhúng cho app', () => {
     renderApp('/nhung/hoc-lieu?loai=VIDEO&tep=javascript:alert(1)');
     expect(await screen.findByText('Không mở được học liệu này.')).toBeInTheDocument();
     expect(sent.map((raw) => parseEmbedMessage(raw))).toContainEqual({ type: 'model-error', version: 1, reason: 'load' });
+  });
+
+  it('mô hình Three.js: vẽ từ cấu hình sau dấu # và báo tải xong cho app; thiếu cấu hình thì báo lỗi', async () => {
+    const sent: string[] = [];
+    (window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView = { postMessage: (data: string) => void sent.push(data) };
+    const scene: StudentResource = { ...MODEL, url: 'threejs://citadel-gate', fileFormat: 'THREEJS', sceneConfigJson: '{"template":"citadel-gate"}' };
+    const url = new URL(embedResourceUrl('http://localhost', scene));
+    const first = renderApp(`${url.pathname}${url.search}${url.hash}`);
+    const viewer = await screen.findByTestId('mo-hinh-khuon-mau');
+    expect(viewer).toHaveAttribute('data-khuon-mau', 'citadel-gate');
+    expect(viewer).toHaveAttribute('data-goc', '45deg 70deg 105%');
+    await userEvent.click(viewer);
+    expect(sent.map((raw) => parseEmbedMessage(raw))).toContainEqual({ type: 'model-loaded', version: 1 });
+    first.unmount();
+
+    renderApp(`${url.pathname}${url.search}`);
+    expect(await screen.findByText('Không mở được học liệu này.')).toBeInTheDocument();
   });
 
   it('video: trình phát đúng đoạn, không tự phát', async () => {

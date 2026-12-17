@@ -73,6 +73,16 @@ function fakePlayer() {
 
 beforeEach(() => mockPush.mockClear());
 
+it('mô hình dựng bằng Three.js (không có tệp) gửi cấu hình sang trang nhúng ở phần sau dấu #', () => {
+  const sceneConfigJson = '{"template":"citadel-gate","title":"Cổng thành"}';
+  const params = resourceRouteParams(resource(6, { type: 'MODEL_3D', url: 'threejs://citadel-gate', title: 'Cổng thành', cameraOrbit: '45deg 70deg 105%', fileFormat: 'THREEJS', sceneConfigJson }));
+  const url = new URL(resourcePageUrl(params)!);
+  expect(url.searchParams.get('dinh-dang')).toBe('THREEJS');
+  expect(url.searchParams.get('goc')).toBe('45deg 70deg 105%');
+  expect(decodeURIComponent(url.hash)).toBe(`#canh=${sceneConfigJson}`);
+  expect(resourcePageUrl({ ...params, canh: undefined })).toBeNull();
+});
+
 describe('học liệu trong app học sinh', () => {
   it('ảnh có chữ thay thế, tiêu đề và ghi công', async () => {
     const view = await render(<ResourceList resources={[IMAGE]} />);
