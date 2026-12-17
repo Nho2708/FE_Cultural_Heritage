@@ -174,20 +174,22 @@ export function QuestionMediaBlock({
                 </span>
               </button>
 
-              <Modal
-                open={zoomOpen}
-                title={imageAlt.trim() || 'Hình ảnh tư liệu câu hỏi'}
-                size="wide"
-                onClose={() => setZoomOpen(false)}
-              >
-                <div className="flex justify-center">
-                  <img
-                    src={resolvedImage}
-                    alt={imageAlt || 'Hình ảnh tư liệu phóng to'}
-                    className="max-h-[75dvh] w-auto rounded-md object-contain"
-                  />
-                </div>
-              </Modal>
+              {zoomOpen && (
+                <Modal
+                  open
+                  title={imageAlt.trim() || 'Hình ảnh tư liệu câu hỏi'}
+                  size="wide"
+                  onClose={() => setZoomOpen(false)}
+                >
+                  <div className="flex justify-center">
+                    <img
+                      src={resolvedImage}
+                      alt={imageAlt || 'Hình ảnh tư liệu phóng to'}
+                      className="max-h-[75dvh] w-auto rounded-md object-contain"
+                    />
+                  </div>
+                </Modal>
+              )}
             </>
           )}
         </div>
