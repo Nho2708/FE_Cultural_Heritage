@@ -15,7 +15,7 @@ Một app, hai chế độ, cùng API `/api/v1` và cùng bộ kiểu dữ liệ
 | | Bản đồ | Trang nhúng của web học tập (Leaflet + OpenStreetMap, có Hoàng Sa, Trường Sa) trong WebView; chạm ghim rồi "Xem chi tiết", "Mở dòng thời gian" hoặc "Chỉ đường" thì app mở màn hình tương ứng |
 | | Chi tiết di sản | Ảnh và ghi công, nhãn bản dịch máy, báo lùi tiếng Việt, tóm tắt (đọc), nghe thuyết minh (từng câu, tô sáng, tạm dừng, tốc độ), Xem 3D, Dòng thời gian, bản đồ, Chỉ đường, hình ảnh, nguồn tham khảo |
 | | Chỉ đường (cả hai chế độ) | App xin quyền vị trí (expo-location) rồi mở trang nhúng `/nhung/chi-duong/:slug` trong WebView và gửi vị trí bằng lệnh `set-position`; trang tự gọi OSRM, vẽ tuyến và các bước theo ngôn ngữ app. Bị từ chối, không lấy được vị trí hay trang không tải được thì giải thích; luôn có nút "Mở trong Google Maps" (ứng dụng bản đồ của máy). Vị trí không lưu, không gửi tới máy chủ của dự án |
-| | Dòng thời gian, Xem 3D | Xem 3D qua trang nhúng `<model-viewer>`; lỗi hoặc thiết bị không có WebGL thì quay về bộ ảnh |
+| | Dòng thời gian, Xem 3D | Sự kiện đã thẩm định có nhãn kèm nguồn đối chiếu (năm ngôn ngữ, chạm nguồn để mở trình duyệt). Xem 3D qua trang nhúng (tệp `.glb` hoặc mô hình Three.js); lỗi hoặc thiết bị không có WebGL thì quay về bộ ảnh |
 | | Lịch sử và cài đặt | Từ khóa đã tìm, di sản đã xem, nghe, xem 3D; xóa từng mục hoặc xóa hết; tự xóa sau 90 ngày; đổi ngôn ngữ, bật tắt vị trí, đổi chế độ |
 | Học sinh | Đăng nhập, Đổi mật khẩu | Mã học sinh + mật khẩu; token trong SecureStore; lần đầu và sau khi được đặt lại bị buộc đổi mật khẩu |
 | | Trang học | Cấp 1: linh vật, sao, nút lớn, ít chữ. Cấp 2: cân bằng. Cấp 3: gọn. Lượt làm dở, bài kiểm tra đang mở, bài học của em, "Gợi ý cho em", huy hiệu |

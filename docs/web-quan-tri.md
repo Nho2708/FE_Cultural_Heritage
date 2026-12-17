@@ -161,6 +161,7 @@ Giáo viên gắn tối đa 3 học liệu (ảnh, âm thanh, video, mô hình 3
 | Máy chủ cũ | Không trả `resources` thì không hiện khối và không gửi `resourceIds` |
 
 Kiểu và endpoint dùng chung: `packages/dung-chung/src/api/resources.ts`, quy tắc `resources.ts`, hiển thị `resource/ResourceView.tsx`. Chưa có màn hình "Thư viện học liệu" riêng.
+Ảnh học liệu và ảnh minh họa riêng của câu (`imageUrl`) bấm để phóng to (`resource/ResourceImage.tsx`). Mô hình 3D có hai loại, tệp `.glb` và Three.js, trình xem chọn theo `fileFormat`, chỉ nạp khi bấm "Xem mô hình 3D" (riêng khung xem trước khi soạn thì nạp ngay).
 
 ## 7. Bộ lọc và quy tắc mới sau góp ý hội đồng
 

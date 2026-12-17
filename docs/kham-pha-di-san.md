@@ -10,7 +10,7 @@ dùng bộ giao diện mặc định; bộ theo cấp học chỉ dành cho khu 
 | Tìm kiếm và lọc di sản | `/di-san` | Từ khóa (tìm được không dấu), lọc tỉnh, vùng, loại, cấp xếp hạng, thời kỳ; lưới 12 thẻ mỗi trang, phân trang có số trang; nút "Xem trên bản đồ" giữ nguyên bộ lọc |
 | Bản đồ di sản | `/ban-do` | Nền OpenStreetMap, ghim theo tọa độ (gom nhóm khi gần nhau), cùng bộ lọc với tìm kiếm, thẻ tóm tắt của ghim (ảnh, tên, tỉnh và loại, mô tả, "Xem chi tiết", "Mở dòng thời gian"), ghi chú số di sản có / không có vị trí, hiện quần đảo Hoàng Sa và Trường Sa thuộc Việt Nam |
 | Chi tiết di sản | `/di-san/:diSan` | Ảnh đại diện có ghi công, nhãn loại / cấp / năm / tỉnh, nội dung, bảng thông tin, bản đồ nhỏ, thư viện ảnh ghi công ba phần, dòng thời gian rút gọn, nguồn |
-| Dòng thời gian di sản | `/dong-thoi-gian`, `/dong-thoi-gian/:diSan` | Chưa chọn di sản: danh sách để chọn, tìm nhanh theo tên. Đã chọn: trục dọc các giai đoạn, mở giai đoạn để xem sự kiện (năm, tháng / ngày nếu có, mô tả, ảnh kèm ghi công), đổi di sản, về trang di sản |
+| Dòng thời gian di sản | `/dong-thoi-gian`, `/dong-thoi-gian/:diSan` | Chưa chọn di sản: danh sách để chọn, tìm nhanh theo tên. Đã chọn: trục dọc các giai đoạn, mở giai đoạn để xem sự kiện (năm, tháng / ngày nếu có, mô tả, ảnh kèm ghi công), đổi di sản, về trang di sản. Sự kiện có `verification` hiện nhãn "Đã thẩm định" (năm ngôn ngữ) kèm nguồn đối chiếu, tên nguồn không dịch; máy chủ cũ không trả trường này thì không hiện nhãn |
 
 `:diSan` là `slug` của di sản. Di sản nháp, đã ẩn, đã xóa hoặc không có đều trả 404 và hiện "Không tìm thấy di sản này" kèm lối về
 tìm kiếm.

@@ -22,6 +22,17 @@ Xem 3D **miễn phí, không cần đăng nhập, không có quảng cáo**; l�
 - Ánh sáng môi trường mặc định do thư viện tự sinh, không tải từ mạng. Mô hình nén Draco hoặc KTX2 sẽ tải bộ giải mã từ `www.gstatic.com`; nếu sau này đặt chính sách bảo mật nội dung (CSP) thì phải cho phép địa chỉ đó và `res.cloudinary.com` (tệp mô hình khi dùng Cloudinary).
 - Tên đọc cho trình đọc màn hình của khung xem lấy từ `labels.viewerAria` (có tiếng Việt và bốn ngôn ngữ còn lại); các câu thông báo hướng nhìn có sẵn của thư viện (ví dụ "View from stage front") vẫn bằng tiếng Anh, chưa Việt hóa.
 
+### Mô hình dựng bằng Three.js từ khuôn mẫu
+
+Ngoài tệp `.glb` (`fileFormat` `GLB`), mô hình có thể là `THREEJS`: không có tệp, vẽ trực tiếp từ cấu hình JSON (`sceneConfigJson`) theo một trong sáu khuôn mẫu kiến trúc. Danh sách khuôn mẫu và giá trị mặc định
+chỉ nằm ở `packages/dung-chung/src/model3d/procedural/presets.ts` (`@dsvhvn/dung-chung/procedural3d`); trình vẽ là `ProceduralHeritage3D.tsx` cùng thư mục.
+
+- `ThreeJsModelViewer` (`@dsvhvn/dung-chung/model3d`) đọc cấu hình, nạp Three.js bằng `import()` động, báo tải xong và lỗi như `ModelViewer`. Học liệu 3D, trang nhúng `/nhung/3d/:diSan` và `/nhung/hoc-lieu` chọn trình xem theo `fileFormat`.
+- Góc nhìn của học liệu dùng chung cú pháp `camera-orbit` cho cả hai loại ("45deg 75deg 105%"); `procedural/orbit.ts` đổi sang vị trí máy quay, 105% ứng với khoảng cách toàn cảnh của khuôn mẫu.
+- `ModelCover` là bìa nhẹ (ảnh xem trước và nút mở): học liệu 3D chỉ nạp trình xem sau khi bấm nút.
+- App gửi cấu hình Three.js tới `/nhung/hoc-lieu` ở phần sau dấu `#` của địa chỉ, nên cấu hình không đi lên máy chủ web và không vướng giới hạn độ dài địa chỉ.
+- Tab Mô hình 3D có nút **Dựng bằng Three.js** (`ThreeJsModelDialog.tsx`): chọn khuôn mẫu, màu, tham số, ghi công, JSON nâng cao, xem trước ngay.
+
 ## 2. Web quản trị: tab Mô hình 3D
 
 Chỉ quản trị hệ thống. Mở bằng `?tab=mo-hinh-3d` (tab thứ sáu, sau Bản dịch và tóm tắt). Di sản mới chưa lưu thì tab nhắc lưu thông tin chung trước.
@@ -65,26 +76,28 @@ Chỉ quản trị hệ thống; quản trị ghi hộ chuyên gia thẩm địn
 `GET /admin/heritages/{id}/event-verifications`, biểu tượng hộp kèm số hồ sơ dựng 3D đang dùng sự kiện, và nút **Thẩm định**. Hộp thẩm định (`components/reconstruction/VerificationDialog.tsx`):
 người thẩm định, kết quả, ngày (bỏ trống là hôm nay, không quá hôm nay), nguồn đối chiếu chọn trong nguồn tham chiếu của chính di sản (ít nhất một khi xác nhận, tối đa 20), ghi chú (bắt buộc khi không xác nhận
 hoặc cần thêm nguồn); bên dưới là lịch sử thẩm định chỉ đọc, mới nhất trước. Xóa sự kiện hoặc giai đoạn chứa sự kiện đang là căn cứ của hồ sơ: máy chủ trả 422, câu hiện ở thông báo.
+Sự kiện có kết quả mới nhất "Không xác nhận" bị máy chủ ẩn khỏi mọi chỗ công khai: dòng của sự kiện ghi "Đang ẩn với khách", đầu tab báo số sự kiện đang ẩn.
+Trang công khai (web và app) hiện nhãn "Đã thẩm định" kèm nguồn đối chiếu ở sự kiện đã xác nhận, xem [kham-pha-di-san.md](kham-pha-di-san.md).
 
 **Dựng mô hình 3D** (`/quan-tri/dung-mo-hinh-3d`, nhóm "Di sản" của thanh bên). Bảng hồ sơ: tên và thời điểm dựng, di sản, cách dựng, giai đoạn, tiến độ "đã xong/tổng bước", căn cứ "n sự kiện · m tư liệu",
-dấu **Cần xem lại n sự kiện** khi `attentionCount` > 0. Lọc di sản (ô tìm + ô chọn), giai đoạn, từ khóa. **Lập hồ sơ**: di sản, tên, thời điểm dựng, cách dựng (chụp ảnh quanh công trình, dựng tay từ bản đồ và bản vẽ,
-dựng từ khuôn mẫu kiến trúc), khuôn mẫu (chỉ cách thứ ba, lấy từ `GET /admin/reconstructions/templates`), ghi chú; lập xong chuyển sang chi tiết.
+dấu **Cần xem lại n sự kiện** khi `attentionCount` > 0, người duyệt và lúc duyệt gần nhất. Lọc di sản (ô tìm + ô chọn), giai đoạn, từ khóa. **Lập hồ sơ**: di sản, tên, thời điểm dựng, cách dựng (chụp ảnh quanh công trình, dựng tay từ bản đồ và bản vẽ,
+dựng từ khuôn mẫu kiến trúc), ghi chú; khuôn mẫu chọn sau ở giai đoạn dựng; lập xong chuyển sang chi tiết.
 
 **Chi tiết hồ sơ** (`/quan-tri/dung-mo-hinh-3d/:hoSo`), ba khối theo sơ đồ quy trình, khối của giai đoạn hiện tại viền màu chính:
 
 | Giai đoạn | Nội dung |
 |---|---|
 | 1. Thu thập và thẩm định | Sự kiện căn cứ kèm nhãn thẩm định, dấu "Cần xem lại", nút **Thẩm định** (cùng hộp như tab Dòng thời gian), gỡ (khi đang thu thập hoặc dựng); **Gắn sự kiện** (chỉ khi đang thu thập) chọn trong các sự kiện chưa gắn của di sản. Tư liệu: loại (bản đồ, bản vẽ, ảnh, văn bản), tên, nguồn, giấy phép, mở tệp, xem nguồn; **Thêm tư liệu** bằng đường dẫn (bắt buộc, http/https) hoặc tải tệp lên (ảnh 5 MB, PDF 10 MB, kiểm trước khi gửi, có tiến độ). **Bắt đầu dựng** chỉ bấm được khi `readiness.startModeling` rỗng; không thì liệt kê điều kiện còn thiếu |
-| 2. Dựng mô hình | Bước dựng: đổi trạng thái (Chưa làm, Đang làm, Đã xong) ngay trong dòng khi đang dựng; sửa tên, ghi chú ("phỏng dựng"), ảnh kết quả; thêm, xóa bước. Kết quả: ảnh và dựng tay chọn một mô hình 3D **bản nháp** của di sản (bỏ mô hình đang hiển thị và mô hình của hồ sơ khác) rồi **Gắn làm kết quả**, gỡ kết quả, liên kết sang tab Mô hình 3D để tải mô hình lên; khuôn mẫu chọn khuôn mẫu và sửa tham số dạng cặp tên - giá trị (giá trị số, true/false giữ kiểu), gửi một đối tượng JSON. **Gửi duyệt** theo `readiness.submitForReview` |
-| 3. Duyệt, xuất bản và dùng lại | Khi chờ duyệt: **Xuất bản** (theo `readiness.publish`; máy chủ có thể từ chối, vd di sản đã có mô hình đang hiển thị), **Trả lại giai đoạn dựng** (bắt buộc lý do). Đã xuất bản: thời điểm xuất bản; liên kết tab Mô hình 3D của di sản |
+| 2. Dựng mô hình | Bước dựng: đổi trạng thái (Chưa làm, Đang làm, Đã xong) ngay trong dòng khi đang dựng; sửa tên, ghi chú ("phỏng dựng"), ảnh kết quả; thêm, xóa bước. Kết quả: ảnh và dựng tay chọn một mô hình 3D **bản nháp** của di sản (bỏ mô hình đang hiển thị và mô hình của hồ sơ khác) rồi **Gắn làm kết quả**, gỡ kết quả, liên kết sang tab Mô hình 3D để tải mô hình lên; hồ sơ khuôn mẫu chỉ chọn được mô hình Three.js bản nháp, hai cách kia chỉ chọn tệp `.glb`. Hồ sơ khuôn mẫu có thêm **Dựng từ khuôn mẫu** / **Sửa mô hình khuôn mẫu**: cùng trình soạn và xem trước với tab Mô hình 3D, **Lưu làm kết quả** gửi `PUT /admin/reconstructions/{id}/template` (cấu hình, tên, ghi công) để máy chủ tạo hoặc sửa mô hình bản nháp; **Xem thử mô hình** nạp trình xem khi bấm. **Gửi duyệt** theo `readiness.submitForReview` |
+| 3. Duyệt, xuất bản và dùng lại | Khi chờ duyệt: **Xuất bản** (theo `readiness.publish`; máy chủ có thể từ chối, vd di sản đã có mô hình đang hiển thị), **Trả lại giai đoạn dựng** (bắt buộc lý do). Người lập hồ sơ không được tự duyệt: `canReview` false thì cả hai nút tắt kèm lý do; máy chủ từ chối thì hiện câu của máy chủ. Hiện người duyệt và lúc xuất bản hoặc trả lại gần nhất (`reviewerName`, `reviewedAt`). Đã xuất bản: thời điểm xuất bản; liên kết tab Mô hình 3D của di sản |
 
 Đầu trang: giai đoạn, dấu cần xem lại, di sản, cách dựng, thời điểm dựng, người lập; **Sửa thông tin** (trừ khi đã hủy), **Hủy hồ sơ** (lý do tùy chọn; không mở lại được), **Xóa hồ sơ** (khi chưa xuất bản).
 Lý do trả lại hoặc hủy gần nhất (`statusNote`) hiện thành dòng thông báo. Mỗi thao tác nhận lại chi tiết hồ sơ mới nhất từ máy chủ.
 
 **Tab Mô hình 3D**: mô hình có `reconstructionId` ghi "Dựng từ hồ sơ <tên hồ sơ>" kèm liên kết sang chi tiết hồ sơ. Bấm **Hiện** với mô hình của hồ sơ chưa xuất bản thì máy chủ từ chối (422), câu hiện ở thông báo.
 
-Tệp: dùng chung `api/reconstructions.ts` (kiểu), `reconstructions.ts` (nhãn, kiểm biểu mẫu thẩm định và tư liệu, tham số khuôn mẫu); web quản trị `lib/api/reconstructionEndpoints.ts`,
+Tệp: dùng chung `api/reconstructions.ts` (kiểu), `reconstructions.ts` (nhãn, kiểm biểu mẫu thẩm định và tư liệu); web quản trị `lib/api/reconstructionEndpoints.ts`,
 `components/reconstruction/*`, `pages/admin/ReconstructionsPage.tsx`, `ReconstructionDetailPage.tsx`. Test: `reconstructions.test.ts`, `components/reconstruction/EventVerification.test.tsx`,
 `ReconstructionsPage.test.tsx`, `ReconstructionDetailPage.test.tsx`, hai ca mới trong `HeritageModelTab.test.tsx`.
 
-Chưa làm: trang công khai, web học tập và app chưa ghi "dựng từ hồ sơ"; khuôn mẫu của hồ sơ chưa nối với `heritageModels.json` của web học tập; chưa đổi thứ tự bước.
+Chưa làm: trang công khai, web học tập và app chưa ghi "dựng từ hồ sơ"; chữ trên nút của trình xem Three.js ("Toàn cảnh", "Tự xoay"...) chỉ có tiếng Việt; chưa đổi thứ tự bước.
