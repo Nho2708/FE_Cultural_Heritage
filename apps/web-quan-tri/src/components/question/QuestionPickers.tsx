@@ -1,4 +1,4 @@
-import { HERITAGE_TYPE_LABEL, type QuestionDraft } from '@dsvhvn/dung-chung';
+import { HERITAGE_TYPE_LABEL, fieldError, type QuestionDraft } from '@dsvhvn/dung-chung';
 import type { QuestionModel3D } from '@dsvhvn/dung-chung/api';
 import { Button, EmptyState, ErrorState, Field, Icon, LoadingState, Modal, TextField } from '@dsvhvn/dung-chung/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -233,6 +233,7 @@ function useHeritageMultimedia(heritageId: number | null, heritageName: string, 
       const model3d: QuestionModel3D | null =
         hasModel && model
           ? {
+              id: model.id,
               title: model.title ?? detail.name,
               fileUrl: model.fileUrl ?? '',
               fileFormat: model.fileFormat,
@@ -248,15 +249,17 @@ function useHeritageMultimedia(heritageId: number | null, heritageName: string, 
 
 interface QuestionMultimediaFieldsProps {
   draft: QuestionDraft;
+  errors?: Record<string, string>;
   disabled?: boolean;
   onChange: (next: QuestionDraft) => void;
 }
 
 /** Gắn tư liệu đa phương tiện (Ảnh, Âm thanh, Video, Mô hình 3D từ di sản) cho mọi dạng câu hỏi để xem trước như học sinh. */
-export function QuestionMultimediaFields({ draft, disabled, onChange }: QuestionMultimediaFieldsProps) {
+export function QuestionMultimediaFields({ draft, errors = {}, disabled, onChange }: QuestionMultimediaFieldsProps) {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const media = useHeritageMultimedia(draft.heritageId, draft.heritageName, libraryOpen);
   const showQuestionImage = draft.questionType !== 'TRUE_FALSE';
+  const model3dError = fieldError(errors, 'model3dId');
   const hasPreviewOnlyMedia = Boolean(
     (showQuestionImage && draft.imageUrl.trim()) || draft.audioUrl.trim() || draft.videoUrl.trim() || draft.model3d,
   );
@@ -290,6 +293,7 @@ export function QuestionMultimediaFields({ draft, disabled, onChange }: Question
           value={draft.imageUrl}
           heritageId={draft.heritageId}
           heritageName={draft.heritageName}
+          error={fieldError(errors, 'imageUrl')}
           disabled={disabled}
           onChange={(imageUrl) => onChange({ ...draft, imageUrl })}
         />
@@ -300,6 +304,7 @@ export function QuestionMultimediaFields({ draft, disabled, onChange }: Question
           label="Đường dẫn âm thanh (MP3/WAV)"
           value={draft.audioUrl}
           placeholder="https://... hoặc chọn từ di sản"
+          error={fieldError(errors, 'audioUrl')}
           disabled={disabled}
           onChange={(e) => onChange({ ...draft, audioUrl: e.target.value })}
         />
@@ -307,31 +312,36 @@ export function QuestionMultimediaFields({ draft, disabled, onChange }: Question
           label="Đường dẫn video tư liệu (MP4)"
           value={draft.videoUrl}
           placeholder="https://... hoặc chọn từ di sản"
+          error={fieldError(errors, 'videoUrl')}
           disabled={disabled}
           onChange={(e) => onChange({ ...draft, videoUrl: e.target.value })}
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Icon name="box" size={16} className="shrink-0 text-primary" />
-          <span className="truncate type-body-s text-on-surface">
-            {draft.model3d
-              ? `Đang gắn 3D: ${draft.model3d.title ?? draft.heritageName ?? 'Mô hình di sản'}`
-              : 'Chưa gắn mô hình 3D cho câu hỏi'}
-          </span>
-        </div>
-        {!disabled && draft.model3d && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...draft, model3d: null })}>
-            <Icon name="x" size={16} />
-            Gỡ 3D
-          </Button>
+      <Field label="Mô hình 3D của câu hỏi" error={model3dError}>
+        {() => (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Icon name="box" size={16} className="shrink-0 text-primary" />
+              <span className="truncate type-body-s text-on-surface">
+                {draft.model3d
+                  ? `Đang gắn 3D: ${draft.model3d.title ?? draft.heritageName ?? 'Mô hình di sản'}`
+                  : 'Chưa gắn mô hình 3D cho câu hỏi'}
+              </span>
+            </div>
+            {!disabled && draft.model3d && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => onChange({ ...draft, model3d: null })}>
+                <Icon name="x" size={16} />
+                Gỡ 3D
+              </Button>
+            )}
+          </div>
         )}
-      </div>
+      </Field>
 
       {hasPreviewOnlyMedia && (
         <p className="type-body-s text-on-surface-variant">
-          Chế độ xem trước trực tiếp: khung bên phải hiển thị đầy đủ hình ảnh, âm thanh, video và mô hình 3D theo bố cục học sinh.
+          Khung bên phải hiển thị trực tiếp hình ảnh, âm thanh, video và mô hình 3D đúng như học sinh thấy khi làm bài.
         </p>
       )}
 

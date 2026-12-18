@@ -54,6 +54,9 @@ export interface SaveQuestionBody {
   levelMin?: number | null;
   levelMax?: number | null;
   imageUrl?: string | null;
+  audioUrl?: string | null;
+  videoUrl?: string | null;
+  model3dId?: number | null;
   passage?: string | null;
   passageSource?: string | null;
   answerIsTrue?: boolean | null;
@@ -202,6 +205,7 @@ export interface GradeResult {
 }
 
 export interface QuestionModel3D {
+  id?: number;
   title: string | null;
   fileUrl: string;
   fileFormat?: ModelFormat;
