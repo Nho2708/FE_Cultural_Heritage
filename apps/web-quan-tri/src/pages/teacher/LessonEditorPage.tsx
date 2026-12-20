@@ -15,11 +15,11 @@ import {
   useToast,
 } from '@dsvhvn/dung-chung/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { PATHS, pathOf } from '../../access/screens';
 import { AssignLessonDialog } from '../../components/lesson/AssignLessonDialog';
-import { AiPanel, KeyPointsEditor } from '../../components/lesson/ContentParts';
+import { AiPanel, KeyPointsEditor, ManualGuide } from '../../components/lesson/ContentParts';
 import { DuplicateLessonDialog } from '../../components/lesson/DuplicateLessonDialog';
 import { GradeSubjectSelect } from '../../components/lesson/GradeSubjectSelect';
 import { gradeSubjectLabel } from '../../components/lesson/gradeSubjects';
@@ -36,10 +36,13 @@ import {
   formOf,
   isDirty,
   mainWordCount,
+  manualTemplateFor,
   moveItem,
   newSection,
-  sectionErrors,
+  publishFieldErrors,
+  sectionFieldErrors,
   type LessonFormState,
+  type SectionFieldErrors,
   type SectionState,
 } from '../../components/lesson/lessonForm';
 import { SampleLibraryBlock } from '../../components/lesson/SampleLibraryBlock';
@@ -133,7 +136,10 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const [composing, setComposing] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [errorsBySection, setErrorsBySection] = useState<Map<number, string>>(new Map());
+  const [errorsBySection, setErrorsBySection] = useState<Map<number, SectionFieldErrors>>(new Map());
+  const [publishAttempted, setPublishAttempted] = useState(false);
+  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<'title' | 'summary' | 'keyPoints', string>>>({});
+  const formRef = useRef<HTMLDivElement>(null);
   const [aiWarnings, setAiWarnings] = useState<string[]>([]);
   const [pickingKey, setPickingKey] = useState<string | null>(null);
   const [codeTarget, setCodeTarget] = useState<CodeTarget | null>(null);
@@ -151,6 +157,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const [creatingQuiz, setCreatingQuiz] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmCompose, setConfirmCompose] = useState(false);
+  const [confirmTemplate, setConfirmTemplate] = useState(false);
   const [instructions, setInstructions] = useState('');
   // Bài đang ở thư viện bài mẫu: lưu thay đổi sẽ đưa bài về chờ duyệt lại nên hỏi trước.
   const [confirmSave, setConfirmSave] = useState<'save' | 'publish' | null>(null);
@@ -169,6 +176,8 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
     setSavedMeta(metaOf(next));
     setSubjectInfo({ grade: next.grade, subjectName: next.subjectName ?? null });
     setErrorsBySection(new Map());
+    setPublishAttempted(false);
+    setServerFieldErrors({});
     queryClient.setQueryData(queryKeys.lessonDetail(next.id), next);
     void queryClient.invalidateQueries({ queryKey: ['teacher', 'lessons', 'list'] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.classes });
@@ -199,6 +208,45 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const events = materials.data?.events ?? [];
   const title = form.title.trim() || lesson.title || 'Bài học chưa có tiêu đề';
 
+  const clientFieldErrors = useMemo(
+    () =>
+      publishAttempted
+        ? publishFieldErrors(form, frame)
+        : {
+            keyPointIndexes: new Map<number, string>(),
+            sectionSourceCitations: new Map<number, string>(),
+            sectionImages: new Map<number, string>(),
+          },
+    [publishAttempted, form, frame],
+  );
+  const titleError = serverFieldErrors.title ?? clientFieldErrors.title;
+  const summaryError = serverFieldErrors.summary ?? clientFieldErrors.summary;
+  const keyPointsError = serverFieldErrors.keyPoints ?? clientFieldErrors.keyPoints;
+  const sectionsError = clientFieldErrors.sections;
+
+  const applyManualTemplate = () => {
+    setConfirmTemplate(false);
+    setProblem(null);
+    setPublishAttempted(false);
+    setServerFieldErrors({});
+    setErrorsBySection(new Map());
+    setForm(manualTemplateFor(form, frame, lesson.heritages));
+  };
+
+  const focusFirstIssue = () => {
+    requestAnimationFrame(() => {
+      const container = formRef.current;
+      if (!container) return;
+      const invalid = container.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (invalid) {
+        invalid.focus();
+        invalid.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      container.querySelector<HTMLElement>('[role="alert"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
   const setSection = (key: string, patch: Partial<SectionState>) =>
     setForm({ ...form, sections: form.sections.map((s) => (s.key === key ? { ...s, ...patch } : s)) });
 
@@ -206,6 +254,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
     setSaving(true);
     setProblem(null);
     setErrorsBySection(new Map());
+    setServerFieldErrors({});
     try {
       const body = {
         ...bodyOf(form),
@@ -224,10 +273,19 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
         'gradeSubjectId',
         'curriculumTopicId',
       ]);
-      const sectionIssues = err instanceof ApiError ? sectionErrors(err.fieldErrors) : new Map<number, string>();
+      const sectionIssues = err instanceof ApiError ? sectionFieldErrors(err.fieldErrors) : new Map<number, SectionFieldErrors>();
       setErrorsBySection(sectionIssues);
-      const first = Object.values(failure.fields)[0] ?? failure.form ?? (sectionIssues.size > 0 ? [...sectionIssues.values()][0] : null);
+      setServerFieldErrors({
+        title: failure.fields.title,
+        summary: failure.fields.summary,
+        keyPoints: failure.fields.keyPoints,
+      });
+      const firstSectionErr = [...sectionIssues.values()]
+        .map((e) => e.body ?? e.imageUrl ?? e.milestoneYear ?? e.sourceCitation ?? e.title ?? e.resourceIds ?? e.general)
+        .find((m): m is string => Boolean(m));
+      const first = Object.values(failure.fields)[0] ?? failure.form ?? firstSectionErr ?? null;
       setProblem(first ?? errorMessage(err));
+      focusFirstIssue();
       return false;
     } finally {
       setSaving(false);
@@ -238,7 +296,9 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
     setProblem(null);
     const missing = [...check.missing, ...(publishedHeritages === 0 ? ['ít nhất một di sản đã xuất bản'] : [])];
     if (!readOnly && missing.length > 0) {
+      setPublishAttempted(true);
       setProblem(`Chưa thể xuất bản. Bài học còn thiếu: ${missing.join('; ')}.`);
+      focusFirstIssue();
       return;
     }
     setPublishing(true);
@@ -413,7 +473,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
       )}
 
       <div className="grid gap-6 dsvlg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div ref={formRef} className="flex min-w-0 flex-col gap-6">
           <section aria-labelledby="thong-tin" className="rounded-md border border-border bg-surface p-5">
             <h2 id="thong-tin" className="type-h3 text-on-surface">
               Thông tin bài học
@@ -458,6 +518,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                 label="Tiêu đề"
                 name="title"
                 value={form.title}
+                error={titleError}
                 maxLength={LESSON_LIMITS.titleMaxLength}
                 readOnly={readOnly}
                 autoComplete="off"
@@ -526,6 +587,13 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                 instructions={instructions}
                 onInstructions={setInstructions}
               />
+              {!readOnly && (
+                <ManualGuide
+                  frame={frame}
+                  disabled={busy}
+                  onApplyTemplate={() => (hasContent ? setConfirmTemplate(true) : applyManualTemplate())}
+                />
+              )}
             </div>
 
             {aiWarnings.length > 0 && (
@@ -546,6 +614,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                   name="summary"
                   rows={frame.level === 3 ? 8 : 6}
                   value={form.summary}
+                  error={summaryError}
                   readOnly={readOnly || composing}
                   maxLength={LESSON_LIMITS.summaryMaxLength}
                   onChange={(e) => setForm({ ...form, summary: e.target.value })}
@@ -564,8 +633,17 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                     {frame.level === 1 && ` · cấp 1 thường ${LESSON_LIMITS.level1MinSteps}-${LESSON_LIMITS.level1MaxSteps} bước`}
                   </span>
                 </div>
+                {sectionsError && (
+                  <p role="alert" className="mt-2 type-body-s text-danger">
+                    {sectionsError}
+                  </p>
+                )}
                 {form.sections.length === 0 ? (
-                  <p className="mt-3 rounded-md border border-dashed border-border-strong p-4 type-body-s text-on-surface-variant">
+                  <p
+                    className={`mt-3 rounded-md border border-dashed p-4 type-body-s ${
+                      sectionsError ? 'border-danger text-danger' : 'border-border-strong text-on-surface-variant'
+                    }`}
+                  >
                     Chưa có phần nào. Nhờ AI soạn hoặc thêm phần bằng các nút bên dưới.
                   </p>
                 ) : (
@@ -579,7 +657,13 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                         total={form.sections.length}
                         frame={frame}
                         readOnly={readOnly || composing}
-                        error={errorsBySection.get(index)}
+                        fieldErrors={{
+                          ...errorsBySection.get(index),
+                          ...(clientFieldErrors.sectionImages.get(index) ? { imageUrl: clientFieldErrors.sectionImages.get(index) } : {}),
+                          ...(clientFieldErrors.sectionSourceCitations.get(index)
+                            ? { sourceCitation: clientFieldErrors.sectionSourceCitations.get(index) }
+                            : {}),
+                        }}
                         events={events}
                         images={images}
                         heritages={resourceHeritages}
@@ -621,7 +705,13 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                 )}
               </div>
 
-              <KeyPointsEditor points={form.keyPoints} readOnly={readOnly || composing} onChange={(keyPoints) => setForm({ ...form, keyPoints })} />
+              <KeyPointsEditor
+                points={form.keyPoints}
+                readOnly={readOnly || composing}
+                error={keyPointsError}
+                itemErrors={clientFieldErrors.keyPointIndexes}
+                onChange={(keyPoints) => setForm({ ...form, keyPoints })}
+              />
             </div>
           </section>
         </div>
@@ -855,6 +945,16 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
       >
         AI sẽ thay tóm tắt, ý chính và các phần đang có bằng một bản nháp mới; bản nháp chỉ được lưu khi thầy cô bấm "{saveLabel}". Mỗi lần soạn tính
         một lượt AI của trường.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmTemplate}
+        title="Điền khung mẫu soạn tay"
+        confirmLabel="Điền khung mẫu"
+        onConfirm={applyManualTemplate}
+        onClose={() => setConfirmTemplate(false)}
+      >
+        Khung mẫu sẽ thay tóm tắt, ý chính và các phần đang có bằng bộ khung chuẩn theo cấp (không tốn lượt AI). Thầy cô sửa tiếp nội dung rồi bấm
+        "{saveLabel}".
       </ConfirmDialog>
       <ConfirmDialog
         open={blocker.state === 'blocked'}
