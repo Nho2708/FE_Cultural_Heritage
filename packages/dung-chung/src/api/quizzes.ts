@@ -242,6 +242,8 @@ export interface QuizCandidateFilter {
   questionType?: QuestionType | '';
   difficultyLevel?: QuestionDifficulty | '';
   heritageId?: number | '';
+  heritageIds?: number[];
+  includeAllHeritages?: boolean;
   keyword?: string;
   page?: number;
   pageSize?: number;
@@ -301,6 +303,8 @@ export function createQuizzesApi(client: ApiClient) {
           questionType: filter.questionType || undefined,
           difficultyLevel: filter.difficultyLevel || undefined,
           heritageId: filter.heritageId === '' ? undefined : filter.heritageId,
+          heritageIds: filter.heritageIds && filter.heritageIds.length > 0 ? filter.heritageIds : undefined,
+          includeAllHeritages: filter.includeAllHeritages ? true : undefined,
           keyword: filter.keyword || undefined,
           page: filter.page,
           pageSize: filter.pageSize,

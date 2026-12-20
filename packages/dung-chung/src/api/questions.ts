@@ -251,6 +251,7 @@ export interface GenerateQuestionsBody {
   difficultyLevel?: QuestionDifficulty;
   types?: QuestionType[];
   heritageId?: number;
+  heritageIds?: number[];
 }
 
 export interface QuestionBatch {
