@@ -83,3 +83,21 @@ export interface PublicModel {
   sourceUrl: string | null;
   credit: string;
 }
+
+/** Yêu cầu gửi lên endpoint AI sinh JSON mô hình 3D Three.js (`custom-scene`). */
+export interface Generate3dSceneInput {
+  prompt?: string | null;
+  imageUrl?: string | null;
+}
+
+/** Phản hồi từ AI sinh mô hình 3D Three.js (chưa tự lưu DB; Admin xem trước xong mới bấm Lưu/Xuất bản). */
+export interface Generate3dSceneResponse {
+  generationId: number;
+  sceneConfigJson: string;
+  suggestedTitle: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  usedFallback: boolean;
+  note: string;
+}

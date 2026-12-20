@@ -1,5 +1,5 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
-import { errorMessage, type ApiResult, type HeritageModel, type ReconstructionSceneInput } from '@dsvhvn/dung-chung/api';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { errorMessage, type ApiResult, type Generate3dSceneResponse, type HeritageModel, type ReconstructionSceneInput } from '@dsvhvn/dung-chung/api';
 import {
   getTemplateOption,
   parseSceneConfigJson,
@@ -8,7 +8,7 @@ import {
   type ProceduralModelConfig,
   type TemplateId,
 } from '@dsvhvn/dung-chung/procedural3d';
-import { Button, CheckboxField, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
+import { Button, CheckboxField, Icon, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
 import { splitApiError } from '@dsvhvn/dung-chung';
 import { adminModelsApi } from '../../lib/api/endpoints';
 
@@ -34,14 +34,14 @@ const CREDIT_FIELDS: readonly CreditField[] = ['title', 'author', 'license', 'li
 
 const PREVIEW_HINT = 'Kéo để xoay 360°, cuộn chuột để phóng to/thu nhỏ. Kiểm tra kỹ mô hình trước khi bật Hiển thị cho học sinh.';
 
-function initialConfigFor(model: HeritageModel | null, heritageSlug: string | null, heritageName: string): ProceduralModelConfig {
+function initialConfigFor(model: HeritageModel | null, heritageSlug: string | null, heritageName: string, fallbackTemplate: TemplateId): ProceduralModelConfig {
   if (model?.sceneConfigJson) {
     const parsed = parseSceneConfigJson(model.sceneConfigJson, model.title ?? heritageName);
     if (parsed) return parsed;
   }
   const bySlug = presetForSlug(heritageSlug);
   if (bySlug) return bySlug;
-  const fallback = structuredClone(THREEJS_TEMPLATE_OPTIONS[0]!.defaultConfig);
+  const fallback = structuredClone(getTemplateOption(fallbackTemplate).defaultConfig);
   fallback.slug = heritageSlug ?? undefined;
   fallback.title = heritageName || fallback.title;
   return fallback;
@@ -59,7 +59,9 @@ export function ThreeJsModelDialog({
   onClose,
 }: ThreeJsModelDialogProps) {
   const editing = model !== null;
-  const [config, setConfig] = useState<ProceduralModelConfig>(() => initialConfigFor(model, heritageSlug, heritageName));
+  // Hồ sơ dựng từ khuôn mẫu chọn được khuôn mẫu có sẵn; tab Mô hình 3D chỉ dựng bằng AI.
+  const fallbackTemplate: TemplateId = saveToDossier ? 'stele-pavilion' : 'custom-scene';
+  const [config, setConfig] = useState<ProceduralModelConfig>(() => initialConfigFor(model, heritageSlug, heritageName, fallbackTemplate));
   const [title, setTitle] = useState(() => model?.title ?? config.title);
   const [author, setAuthor] = useState(() => model?.author ?? 'Nhóm thực hiện DiViet');
   const [license, setLicense] = useState(() => model?.license ?? 'Mô hình nhóm tự dựng');
@@ -67,12 +69,13 @@ export function ThreeJsModelDialog({
   const [sourceUrl, setSourceUrl] = useState(() => model?.sourceUrl ?? '');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<CreditField, string>>>({});
   const [show, setShow] = useState(false);
-  const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfigFor(model, heritageSlug, heritageName), null, 2));
+  const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfigFor(model, heritageSlug, heritageName, fallbackTemplate), null, 2));
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState<Generate3dSceneResponse | null>(null);
   const [saving, setSaving] = useState(false);
-
-  const selectedOption = useMemo(() => getTemplateOption(config.template), [config.template]);
 
   const applyConfig = (next: ProceduralModelConfig) => {
     setConfig(next);
@@ -88,6 +91,26 @@ export function ThreeJsModelDialog({
     if (!editing) setTitle(next.title);
   };
 
+  const generateWithAi = async () => {
+    setFormError(null);
+    setAiBusy(true);
+    try {
+      const { data } = await adminModelsApi.generate3d(heritageId, { prompt: aiPrompt.trim() || null });
+      const parsed = parseSceneConfigJson(data.sceneConfigJson, data.suggestedTitle || heritageName);
+      if (!parsed) {
+        setFormError('AI trả về cấu hình JSON chưa hợp lệ, vui lòng thử lại.');
+        return;
+      }
+      setAiResult(data);
+      applyConfig(parsed);
+      if (!editing && data.suggestedTitle) setTitle(data.suggestedTitle);
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const updateParam = <K extends keyof ProceduralModelConfig['params']>(key: K, value: ProceduralModelConfig['params'][K]) => {
     applyConfig({
       ...config,
@@ -99,7 +122,7 @@ export function ThreeJsModelDialog({
     setRawJson(text);
     const parsed = parseSceneConfigJson(text, title);
     if (!parsed) {
-      setJsonError('JSON chưa hợp lệ hoặc trường "template" không thuộc 6 khuôn mẫu hỗ trợ.');
+      setJsonError('JSON chưa hợp lệ hoặc thiếu trường "template".');
       return;
     }
     setJsonError(null);
@@ -169,8 +192,8 @@ export function ThreeJsModelDialog({
   return (
     <Modal
       open
-      title={editing ? 'Sửa mô hình 3D Three.js' : 'Dựng mô hình 3D bằng Three.js (Template + JSON)'}
-      description={`Di sản: ${heritageName}. Chọn khuôn mẫu kiến trúc, tùy chỉnh màu sắc và xem trước trực tiếp 3D trước khi ${saveToDossier ? 'lưu làm kết quả của hồ sơ' : 'lưu nháp hoặc xuất bản'}.`}
+      title={editing ? 'Sửa mô hình 3D Three.js' : saveToDossier ? 'Dựng mô hình 3D bằng Three.js' : 'AI dựng mô hình 3D (Three.js)'}
+      description={`Di sản: ${heritageName}. ${saveToDossier ? 'Chọn khuôn mẫu kiến trúc hoặc bấm' : 'Bấm'} AI tự dựng 3D để tạo mô hình riêng theo tên, mô tả và ảnh di sản rồi xem trước trực tiếp trước khi ${saveToDossier ? 'lưu làm kết quả của hồ sơ' : 'lưu nháp hoặc xuất bản'}.`}
       size="full"
       busy={saving}
       onClose={onClose}
@@ -179,24 +202,53 @@ export function ThreeJsModelDialog({
         <div className="flex flex-col gap-4">
           {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="threejs-template" className="type-label text-on-surface">
-              Khuôn mẫu kiến trúc (Template)
-            </label>
-            <select
-              id="threejs-template"
-              value={config.template}
-              disabled={saving}
-              onChange={(e) => changeTemplate(e.target.value as TemplateId)}
-              className="h-11 rounded-sm border border-border bg-surface px-3 type-body-m text-on-surface"
-            >
-              {THREEJS_TEMPLATE_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <p className="type-body-s text-on-surface-variant">{selectedOption.description}</p>
+          {saveToDossier && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="threejs-template" className="type-label text-on-surface">
+                Khuôn mẫu kiến trúc (Template)
+              </label>
+              <select
+                id="threejs-template"
+                value={config.template}
+                disabled={saving || aiBusy}
+                onChange={(e) => changeTemplate(e.target.value as TemplateId)}
+                className="h-11 rounded-sm border border-border bg-surface px-3 type-body-m text-on-surface"
+              >
+                {THREEJS_TEMPLATE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="type-body-s text-on-surface-variant">{getTemplateOption(config.template).description}</p>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-container-low p-3">
+            <p className="type-label text-on-surface">AI tự dựng 3D riêng theo di sản (không trùng khuôn mẫu)</p>
+            <p className="type-body-s text-on-surface-variant">
+              AI phân tích tên, mô tả, ảnh đại diện của di sản (kèm gợi ý bên dưới nếu có) để sinh JSON các khối 3D riêng cho Three.js (~2.000 token/lần, chỉ chạy 1 lần lúc tạo).
+            </p>
+            <div className="flex flex-col gap-2 dsvsm:flex-row">
+              <input
+                type="text"
+                aria-label="Mô tả gợi ý cho AI dựng 3D"
+                placeholder="Gợi ý thêm (vd: Tháp 9 tầng trên lưng rùa, cổng vòm vàng cổ...)"
+                value={aiPrompt}
+                disabled={saving || aiBusy}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-surface px-3 type-body-s text-on-surface"
+              />
+              <Button type="button" variant="secondary" disabled={saving || aiBusy} onClick={() => void generateWithAi()}>
+                <Icon name="sparkles" size={16} />
+                {aiBusy ? 'Đang dựng…' : 'AI tự dựng 3D'}
+              </Button>
+            </div>
+            {aiResult && (
+              <p className="type-body-s text-on-surface-variant">
+                {aiResult.note} ({aiResult.promptTokens + aiResult.completionTokens} token · {aiResult.model})
+              </p>
+            )}
           </div>
 
           <TextField label="Tên mô hình" name="title" value={title} error={fieldErrors.title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />
