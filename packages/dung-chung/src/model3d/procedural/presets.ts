@@ -1,6 +1,16 @@
 import type { ProceduralModelConfig, TemplateId, TemplateOption } from './types';
 
-export type { CameraPreset, ProceduralModelConfig, ProceduralModelParams, TemplateId, TemplateOption, ToggleLayerLabels } from './types';
+export type {
+  CameraPreset,
+  ProceduralModelConfig,
+  ProceduralModelParams,
+  SceneMaterialKind,
+  ScenePart,
+  ScenePrimitiveKind,
+  TemplateId,
+  TemplateOption,
+  ToggleLayerLabels,
+} from './types';
 
 export const THREEJS_TEMPLATE_OPTIONS: readonly TemplateOption[] = [
   {
@@ -145,6 +155,36 @@ export const THREEJS_TEMPLATE_OPTIONS: readonly TemplateOption[] = [
         roofColor: '#a23c24',
         accentColor: '#c9a252',
         bayCount: 5,
+      },
+    },
+  },
+  {
+    id: 'custom-scene',
+    label: 'Cảnh 3D tự do / AI dựng riêng (custom-scene)',
+    description: 'Dựng hình khối 3D riêng biệt theo mô tả & ảnh của từng di sản (do AI tạo hoặc chỉnh tay JSON).',
+    defaultConfig: {
+      template: 'custom-scene',
+      title: 'Mô hình 3D dựng theo di sản',
+      detailLabel: 'Cận cảnh công trình',
+      toggleLayer: { hide: 'Ẩn cảnh phụ', show: 'Hiện cảnh phụ' },
+      camera: {
+        full: { position: [7.5, 5.2, 8.8], target: [0, 2.2, 0] },
+        detail: { position: [2.8, 2.8, 4.6], target: [0, 2.0, 0] },
+      },
+      params: {
+        skyColor: '#f1ece2',
+        primaryColor: '#c9a66b',
+        secondaryColor: '#7a4b32',
+        roofColor: '#9e3b24',
+        accentColor: '#d4af37',
+        parts: [
+          { type: 'cylinder', name: 'ground', pos: [0, -0.1, 0], size: [6.4, 6.7, 0.2, 48], color: '#9c5a44', mat: 'courtyard', layer: 'toggle' },
+          { type: 'box', name: 'plinth', pos: [0, 0.2, 0], size: [4.2, 0.4, 3.6], color: '#8f918c', mat: 'stone' },
+          { type: 'box', name: 'body', pos: [0, 1.4, 0], size: [3.0, 2.0, 2.4], color: '#c9a66b', mat: 'brick' },
+          { type: 'arch', name: 'portal', pos: [0, 0.4, 1.25], size: [1.3, 1.4, 0.28], color: '#3b2418', mat: 'plain' },
+          { type: 'roof', name: 'roof', pos: [0, 3.05, 0], size: [0.9, 2.9, 1.3, 4], color: '#9e3b24', mat: 'roofTile' },
+          { type: 'cone', name: 'finial', pos: [0, 3.95, 0], size: [0.22, 0.6, 12], color: '#d4af37', mat: 'gold' },
+        ],
       },
     },
   },

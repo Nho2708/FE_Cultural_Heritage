@@ -4,7 +4,25 @@ export type TemplateId =
   | 'ancient-tower'
   | 'lake-tower'
   | 'pagoda-tower'
-  | 'communal-house';
+  | 'communal-house'
+  | 'custom-scene';
+
+export type ScenePrimitiveKind = 'box' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'arch' | 'roof';
+export type SceneMaterialKind = 'plain' | 'stone' | 'brick' | 'courtyard' | 'roofTile' | 'water' | 'wood' | 'gold' | 'grass';
+
+export interface ScenePart {
+  type: ScenePrimitiveKind;
+  name?: string;
+  pos: [number, number, number];
+  size: number[];
+  rot?: [number, number, number];
+  scale?: [number, number, number];
+  color: string;
+  mat?: SceneMaterialKind;
+  opacity?: number;
+  emissive?: string;
+  layer?: 'main' | 'toggle';
+}
 
 export interface CameraPreset {
   position: [number, number, number];
@@ -29,6 +47,8 @@ export interface ProceduralModelParams {
   hasPond?: boolean;
   hasWatchtower?: boolean;
   inscriptionTitle?: string;
+  /** Danh sách khối hình học tự do dùng cho khuôn mẫu `custom-scene` (do AI hoặc người dùng tạo). */
+  parts?: ScenePart[];
 }
 
 export interface ProceduralModelConfig {

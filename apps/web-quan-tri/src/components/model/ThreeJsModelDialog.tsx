@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
-import { errorMessage, type HeritageModel } from '@dsvhvn/dung-chung/api';
+import { errorMessage, type Generate3dSceneResponse, type HeritageModel } from '@dsvhvn/dung-chung/api';
 import {
   getTemplateOption,
   parseSceneConfigJson,
@@ -8,7 +8,7 @@ import {
   type ProceduralModelConfig,
   type TemplateId,
 } from '@dsvhvn/dung-chung/procedural3d';
-import { Button, CheckboxField, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
+import { Button, CheckboxField, Icon, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
 import { adminModelsApi } from '../../lib/api/endpoints';
 
 const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/viewer'));
@@ -58,6 +58,9 @@ export function ThreeJsModelDialog({
   const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfigFor(model, heritageSlug, heritageName), null, 2));
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState<Generate3dSceneResponse | null>(null);
   const [saving, setSaving] = useState(false);
 
   const selectedOption = useMemo(() => getTemplateOption(config.template), [config.template]);
@@ -66,6 +69,26 @@ export function ThreeJsModelDialog({
     setConfig(next);
     setRawJson(JSON.stringify(next, null, 2));
     setJsonError(null);
+  };
+
+  const generateWithAi = async () => {
+    setFormError(null);
+    setAiBusy(true);
+    try {
+      const { data } = await adminModelsApi.generate3d(heritageId, { prompt: aiPrompt.trim() || null });
+      const parsed = parseSceneConfigJson(data.sceneConfigJson, data.suggestedTitle || heritageName);
+      if (!parsed) {
+        setFormError('AI trả về cấu hình JSON chưa hợp lệ, vui lòng thử lại.');
+        return;
+      }
+      setAiResult(data);
+      applyConfig(parsed);
+      if (!editing && data.suggestedTitle) setTitle(data.suggestedTitle);
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const changeTemplate = (templateId: TemplateId) => {
@@ -162,6 +185,33 @@ export function ThreeJsModelDialog({
       <form noValidate onSubmit={submit} className="grid gap-6 dsvlg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="flex flex-col gap-4">
           {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
+
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-container-low p-3">
+            <p className="type-label text-on-surface">AI tự dựng 3D riêng theo di sản (không trùng khuôn mẫu)</p>
+            <p className="type-body-s text-on-surface-variant">
+              AI phân tích tên, mô tả, ảnh đại diện của di sản (kèm gợi ý bên dưới nếu có) để sinh JSON các khối 3D riêng cho Three.js (~2.000 token/lần, chỉ chạy 1 lần lúc tạo).
+            </p>
+            <div className="flex flex-col gap-2 dsvsm:flex-row">
+              <input
+                type="text"
+                aria-label="Mô tả gợi ý cho AI dựng 3D"
+                placeholder="Gợi ý thêm (vd: Tháp 9 tầng trên lưng rùa, cổng vòm vàng cổ...)"
+                value={aiPrompt}
+                disabled={saving || aiBusy}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-surface px-3 type-body-s text-on-surface"
+              />
+              <Button type="button" variant="secondary" disabled={saving || aiBusy} onClick={() => void generateWithAi()}>
+                <Icon name="sparkles" size={16} />
+                {aiBusy ? 'Đang dựng…' : 'AI tự dựng 3D'}
+              </Button>
+            </div>
+            {aiResult && (
+              <p className="type-body-s text-on-surface-variant">
+                {aiResult.note} ({aiResult.promptTokens + aiResult.completionTokens} token · {aiResult.model})
+              </p>
+            )}
+          </div>
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="threejs-template" className="type-label text-on-surface">
