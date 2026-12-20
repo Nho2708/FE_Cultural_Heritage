@@ -466,7 +466,7 @@ function UploadPanel({
         accept={RESOURCE_UPLOAD_ACCEPT}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${inputId}-goi-y`}
-        className="type-body-s"
+        className="block w-full cursor-pointer rounded-sm border border-dashed border-border-strong bg-surface-container-low p-2 type-body-s text-on-surface file:mr-3 file:cursor-pointer file:rounded-sm file:border file:border-border-strong file:bg-surface file:px-3 file:py-1.5 file:type-control file:text-on-surface hover:file:bg-surface-container"
         onChange={(e) => onFile(e.target.files?.[0] ?? null)}
       />
       <p id={`${inputId}-goi-y`} className="type-body-s text-on-surface-variant">

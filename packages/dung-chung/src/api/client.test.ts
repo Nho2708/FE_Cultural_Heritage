@@ -218,4 +218,10 @@ describe('tải tệp có tiến độ', () => {
       message: 'Tệp tải lên không hợp lệ: vượt quá dung lượng cho phép.',
     });
   });
+
+  it('withQuery nối mảng thành nhiều tham số cùng tên và bỏ qua giá trị rỗng', () => {
+    expect(withQuery('/teacher/quizzes/9/question-candidates', { heritageIds: [11, 12, 13], includeAllHeritages: true, keyword: '' })).toBe(
+      '/teacher/quizzes/9/question-candidates?heritageIds=11&heritageIds=12&heritageIds=13&includeAllHeritages=true',
+    );
+  });
 });

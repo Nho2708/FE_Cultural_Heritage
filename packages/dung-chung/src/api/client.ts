@@ -73,7 +73,7 @@ export interface ApiResult<T> {
   message: string | null;
 }
 
-export type QueryValue = string | number | boolean | null | undefined;
+export type QueryValue = string | number | boolean | null | undefined | ReadonlyArray<string | number>;
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -150,6 +150,12 @@ export function withQuery(path: string, query: Record<string, QueryValue> | unde
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value === null || value === undefined || value === '') continue;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== null && item !== undefined && item !== '') params.append(key, String(item));
+      }
+      continue;
+    }
     params.set(key, String(value));
   }
   const text = params.toString();

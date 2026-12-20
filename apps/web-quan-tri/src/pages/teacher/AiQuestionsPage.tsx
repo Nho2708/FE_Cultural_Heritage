@@ -20,6 +20,7 @@ import { PATHS, pathOf } from '../../access/screens';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
 import { AiQuotaMeter, PlanNotice } from '../../components/lesson/LessonBits';
 import { DifficultyBadge, LevelRangeBadge, ReviewStatusBadge } from '../../components/question/QuestionBits';
+import { MultiHeritagePicker, type HeritageChoice } from '../../components/question/MultiHeritagePicker';
 import { QuestionFormDialog } from '../../components/question/QuestionFormDialog';
 import { lessonsApi } from '../../lib/api/lessonEndpoints';
 import { questionsApi } from '../../lib/api/questionEndpoints';
@@ -44,6 +45,7 @@ export default function AiQuestionsPage() {
   const [difficulty, setDifficulty] = useState<QuestionDifficulty>('MEDIUM');
   const [chosenTypes, setChosenTypes] = useState<Set<QuestionType>>(new Set());
   const [heritageId, setHeritageId] = useState('');
+  const [multiHeritages, setMultiHeritages] = useState<HeritageChoice[]>([]);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [batch, setBatch] = useState<QuestionBatch | null>(null);
@@ -79,8 +81,8 @@ export default function AiQuestionsPage() {
   const countInvalid = !Number.isInteger(countNumber) || countNumber < 1 || countNumber > 20;
   const blockedReason = archived
     ? 'Bài học đã lưu trữ nên không sinh được câu hỏi.'
-    : published.length === 0
-      ? 'Bài học không còn di sản đang xuất bản nên không sinh được câu hỏi.'
+    : published.length === 0 && multiHeritages.length === 0
+      ? 'Bài học không còn di sản đang xuất bản; hãy chọn nhiều di sản bên dưới để sinh câu hỏi.'
       : noQuota
         ? 'Trường đã dùng hết lượt AI trong kỳ này.'
         : null;
@@ -99,7 +101,9 @@ export default function AiQuestionsPage() {
         count: countNumber,
         difficultyLevel: difficulty,
         types: chosenTypes.size > 0 ? levelTypes.filter((t) => chosenTypes.has(t)) : undefined,
-        heritageId: heritageId ? Number(heritageId) : undefined,
+        ...(multiHeritages.length > 0
+          ? { heritageIds: multiHeritages.map((h) => h.id) }
+          : { heritageId: heritageId ? Number(heritageId) : undefined }),
       });
       setBatch(data);
       setItems(data.questions);
@@ -186,10 +190,24 @@ export default function AiQuestionsPage() {
             <SelectField
               label="Di sản"
               value={heritageId}
+              disabled={multiHeritages.length > 0}
               onChange={(e) => setHeritageId(e.target.value)}
               options={[{ value: '', label: 'Cả bài học' }, ...published.map((h) => ({ value: String(h.id), label: h.name ?? `Di sản ${h.id}` }))]}
             />
           </div>
+          <MultiHeritagePicker
+            label="Hoặc chọn nhiều di sản (sinh câu tổng hợp nhiều di sản)"
+            title="Chọn nhiều di sản để AI sinh câu hỏi"
+            buttonLabel="Chọn nhiều di sản"
+            emptyLabel="Đang dùng phạm vi di sản ở ô Di sản phía trên."
+            hint="Khi chọn một hoặc nhiều di sản ở đây, AI sẽ sinh câu hỏi cho tất cả các di sản đã chọn (tối đa 10 di sản)."
+            max={10}
+            selected={multiHeritages}
+            onChange={(next) => {
+              setMultiHeritages(next);
+              if (next.length > 0) setHeritageId('');
+            }}
+          />
           <fieldset>
             <legend className="type-label text-on-surface-variant">Dạng câu (để trống là mọi dạng của cấp)</legend>
             <div className="mt-2 grid gap-2 dsvsm:grid-cols-2">

@@ -573,4 +573,37 @@ describe('Soạn bài học — xem như học sinh', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Xem như học sinh' });
     expect(await within(dialog).findByText('Không thể xem bài học. Không tìm thấy bài học.')).toBeInTheDocument();
   });
+
+  it('soạn tay không dùng AI: điền khung mẫu cấp 2 không gọi máy chủ AI', async () => {
+    signInAs('TEACHER');
+    const calls = api(lessonOf({ level: 2, summary: '', keyPoints: [], sections: [] }));
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5');
+
+    await user.click(await screen.findByRole('button', { name: 'Điền khung mẫu soạn tay' }));
+
+    expect(screen.getByLabelText('Tóm tắt')).toHaveValue(
+      'Giới thiệu tổng quan về Quần thể di tích Cố đô Huế: vị trí địa lý, lịch sử hình thành và giá trị văn hóa tiêu biểu.',
+    );
+    expect(screen.getByDisplayValue('1. Khái quát lịch sử và giá trị nổi bật')).toBeInTheDocument();
+    expect(screen.getByLabelText('Năm')).toBeInTheDocument();
+    expect(calls.some((c) => c.path.includes('compose'))).toBe(false);
+  });
+
+  it('xuất bản khi thiếu thông tin: hiện lỗi đỏ ngay dưới từng ô còn thiếu', async () => {
+    signInAs('TEACHER');
+    const calls = api(lessonOf({ level: 2, title: '', summary: '', keyPoints: [], sections: [] }));
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5');
+
+    await user.click(await screen.findByRole('button', { name: 'Xuất bản' }));
+
+    expect(screen.getByLabelText('Tiêu đề')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Vui lòng nhập tiêu đề bài học.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tóm tắt')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Vui lòng nhập tóm tắt bài học.')).toBeInTheDocument();
+    expect(screen.getByText('Vui lòng nhập 1-10 ý chính.')).toBeInTheDocument();
+    expect(screen.getByText('Bài cấp 2 bắt buộc có ít nhất một mốc thời gian (bấm "+ Thêm mốc" bên dưới).')).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
 });

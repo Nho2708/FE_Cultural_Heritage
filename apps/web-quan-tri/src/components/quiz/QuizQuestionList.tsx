@@ -21,6 +21,7 @@ interface QuizQuestionListProps {
 
 export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, onPreview }: QuizQuestionListProps) {
   const questions = quiz.questions;
+  const distinctHeritages = [...new Set(questions.map((q) => q.heritageName).filter((n): n is string => Boolean(n)))];
   const ids = questions.map((q) => q.questionId);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [invalid, setInvalid] = useState<Record<number, boolean>>({});
@@ -56,6 +57,11 @@ export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, o
             Tổng điểm tự tính: {formatPoints(quiz.totalPoint)}
             {editable && ` · chỉ thêm được câu đã duyệt có dạng dùng được ở lớp cấp ${quiz.schoolLevel}`}
           </p>
+          {distinctHeritages.length > 1 && (
+            <p className="mt-1 type-body-s text-primary" data-testid="quiz-tong-hop-di-san">
+              Bài kiểm tra tổng hợp {distinctHeritages.length} di sản: {distinctHeritages.join(', ')}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {questions.length > 0 && (
