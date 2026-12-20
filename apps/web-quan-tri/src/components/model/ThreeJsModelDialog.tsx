@@ -1,12 +1,10 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { errorMessage, type Generate3dSceneResponse, type HeritageModel } from '@dsvhvn/dung-chung/api';
 import {
   getTemplateOption,
   parseSceneConfigJson,
   presetForSlug,
-  THREEJS_TEMPLATE_OPTIONS,
   type ProceduralModelConfig,
-  type TemplateId,
 } from '@dsvhvn/dung-chung/procedural3d';
 import { Button, CheckboxField, Icon, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
 import { adminModelsApi } from '../../lib/api/endpoints';
@@ -33,7 +31,7 @@ function initialConfigFor(model: HeritageModel | null, heritageSlug: string | nu
   }
   const bySlug = presetForSlug(heritageSlug);
   if (bySlug) return bySlug;
-  const fallback = structuredClone(THREEJS_TEMPLATE_OPTIONS[0]!.defaultConfig);
+  const fallback = structuredClone(getTemplateOption('custom-scene').defaultConfig);
   fallback.slug = heritageSlug ?? undefined;
   fallback.title = heritageName || fallback.title;
   return fallback;
@@ -63,8 +61,6 @@ export function ThreeJsModelDialog({
   const [aiResult, setAiResult] = useState<Generate3dSceneResponse | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const selectedOption = useMemo(() => getTemplateOption(config.template), [config.template]);
-
   const applyConfig = (next: ProceduralModelConfig) => {
     setConfig(next);
     setRawJson(JSON.stringify(next, null, 2));
@@ -91,14 +87,6 @@ export function ThreeJsModelDialog({
     }
   };
 
-  const changeTemplate = (templateId: TemplateId) => {
-    const next = structuredClone(getTemplateOption(templateId).defaultConfig);
-    next.slug = heritageSlug ?? undefined;
-    next.title = title.trim() || next.title;
-    applyConfig(next);
-    if (!editing) setTitle(next.title);
-  };
-
   const updateParam = <K extends keyof ProceduralModelConfig['params']>(key: K, value: ProceduralModelConfig['params'][K]) => {
     applyConfig({
       ...config,
@@ -110,7 +98,7 @@ export function ThreeJsModelDialog({
     setRawJson(text);
     const parsed = parseSceneConfigJson(text, title);
     if (!parsed) {
-      setJsonError('JSON chưa hợp lệ hoặc trường "template" không thuộc 6 khuôn mẫu hỗ trợ.');
+      setJsonError('JSON chưa hợp lệ hoặc thiếu trường "template".');
       return;
     }
     setJsonError(null);
@@ -176,8 +164,8 @@ export function ThreeJsModelDialog({
   return (
     <Modal
       open
-      title={editing ? 'Sửa mô hình 3D Three.js' : 'Dựng mô hình 3D bằng Three.js (Template + JSON)'}
-      description={`Di sản: ${heritageName}. Chọn khuôn mẫu kiến trúc, tùy chỉnh màu sắc và xem trước trực tiếp 3D trước khi lưu nháp hoặc xuất bản.`}
+      title={editing ? 'Sửa mô hình 3D Three.js' : 'AI dựng mô hình 3D (Three.js)'}
+      description={`Di sản: ${heritageName}. Bấm AI tự dựng 3D để tạo mô hình riêng theo tên, mô tả và ảnh di sản rồi xem trước trực tiếp trước khi lưu nháp hoặc xuất bản.`}
       size="full"
       busy={saving}
       onClose={onClose}
@@ -211,26 +199,6 @@ export function ThreeJsModelDialog({
                 {aiResult.note} ({aiResult.promptTokens + aiResult.completionTokens} token · {aiResult.model})
               </p>
             )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="threejs-template" className="type-label text-on-surface">
-              Khuôn mẫu kiến trúc (Template)
-            </label>
-            <select
-              id="threejs-template"
-              value={config.template}
-              disabled={saving}
-              onChange={(e) => changeTemplate(e.target.value as TemplateId)}
-              className="h-11 rounded-sm border border-border bg-surface px-3 type-body-m text-on-surface"
-            >
-              {THREEJS_TEMPLATE_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <p className="type-body-s text-on-surface-variant">{selectedOption.description}</p>
           </div>
 
           <TextField label="Tên mô hình" name="title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />
