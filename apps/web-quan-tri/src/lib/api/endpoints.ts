@@ -7,6 +7,8 @@ import type {
   BillingOverview,
   ContentStatus,
   EventInput,
+  Generate3dSceneInput,
+  Generate3dSceneResponse,
   HeritageDetail,
   HeritagePreviewLink,
   HeritageEvent,
@@ -342,6 +344,10 @@ export const adminModelsApi = {
 
   /** Gỡ (xóa mềm); tệp trong kho được giữ lại. */
   remove: (id: number) => apiRequest<null>(`/admin/models/${id}`, { method: 'DELETE' }),
+
+  /** AI phân tích ảnh & mô tả di sản để sinh JSON mô hình 3D Three.js (`custom-scene`). */
+  generate3d: (heritageId: number, body: Generate3dSceneInput) =>
+    apiRequest<Generate3dSceneResponse>(`/admin/heritages/${heritageId}/models/generate-3d`, { method: 'POST', body }),
 };
 
 /** Nguồn tham chiếu của di sản. */

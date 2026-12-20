@@ -912,8 +912,156 @@ function buildCommunalHouse(ctx: SceneContext, config: ProceduralModelConfig): B
   return { scene, toggleGroup: roofGroup, dispose };
 }
 
+// ============================================================================
+// TEMPLATE 7: CUSTOM-SCENE (Dựng tự do từ danh sách khối JSON — AI hoặc chỉnh tay)
+// ============================================================================
+const MAX_CUSTOM_PARTS = 60;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function safeHex(value: string | undefined, fallback: string): string {
+  return value && HEX_COLOR_RE.test(value.trim()) ? value.trim() : fallback;
+}
+
+function clamp(n: number | undefined, min: number, max: number, fallback: number): number {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function buildCustomScene(ctx: SceneContext, config: ProceduralModelConfig): BuiltSceneHandle {
+  const { scene, trackGeo, trackMat, trackTex, dispose } = ctx;
+  const parts = (config.params.parts ?? []).slice(0, MAX_CUSTOM_PARTS);
+  const toggleGroup = new THREE.Group();
+  let hasTogglePart = false;
+
+  // Cache texture theo (loại chất liệu + màu) để không vẽ lại Canvas trùng nhau.
+  const texCache = new Map<string, THREE.Texture>();
+  const getTex = (kind: string, color: string): THREE.Texture | undefined => {
+    const key = `${kind}:${color}`;
+    const existing = texCache.get(key);
+    if (existing) return existing;
+    let created: THREE.Texture | undefined;
+    if (kind === 'stone') created = createStoneBlockTexture(color, 2, 2);
+    else if (kind === 'brick') created = createAncientBrickTexture(color, 2, 2);
+    else if (kind === 'courtyard') created = createCourtyardBrickTexture(4, 4);
+    else if (kind === 'roofTile') created = createRoofTileTexture(color, 4, 2);
+    else if (kind === 'water') created = createWaterTexture(color);
+    if (created) {
+      trackTex(created);
+      texCache.set(key, created);
+    }
+    return created;
+  };
+
+  for (const part of parts) {
+    if (!part || !Array.isArray(part.pos) || !Array.isArray(part.size)) continue;
+    const color = safeHex(part.color, '#8c8a82');
+    const matKind = part.mat ?? 'plain';
+    const map = getTex(matKind, color);
+    const opacity = typeof part.opacity === 'number' ? clamp(part.opacity, 0.1, 1, 1) : 1;
+    const isTransparent = opacity < 0.99;
+
+    const material = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: map ? '#ffffff' : color,
+        map,
+        roughness: matKind === 'gold' ? 0.36 : matKind === 'water' ? 0.16 : matKind === 'wood' ? 0.68 : 0.84,
+        metalness: matKind === 'gold' ? 0.52 : matKind === 'water' ? 0.2 : 0.04,
+        transparent: isTransparent,
+        opacity,
+        emissive: part.emissive && HEX_COLOR_RE.test(part.emissive) ? part.emissive : undefined,
+        emissiveIntensity: part.emissive ? 0.55 : undefined,
+        side: matKind === 'roofTile' ? THREE.DoubleSide : undefined,
+      }),
+    );
+
+    let geometry: THREE.BufferGeometry;
+    const s0 = clamp(part.size[0], 0.05, 30, 1);
+    const s1 = clamp(part.size[1], 0.05, 30, 1);
+    const s2 = clamp(part.size[2], 0.05, 30, 1);
+    const s3 = clamp(part.size[3], 3, 64, 16);
+
+    switch (part.type) {
+      case 'cylinder':
+        geometry = new THREE.CylinderGeometry(s0, s1, s2, Math.round(s3));
+        break;
+      case 'cone':
+        geometry = new THREE.ConeGeometry(s0, s1, Math.round(clamp(part.size[2], 3, 48, 12)));
+        break;
+      case 'sphere':
+        geometry = new THREE.SphereGeometry(s0, Math.round(clamp(part.size[1], 8, 36, 18)), Math.round(clamp(part.size[2], 6, 28, 14)));
+        break;
+      case 'torus':
+        geometry = new THREE.TorusGeometry(s0, s1, Math.round(clamp(part.size[2], 6, 24, 10)), Math.round(clamp(part.size[3], 8, 48, 24)));
+        break;
+      case 'arch': {
+        const halfW = s0 / 2;
+        const archShape = new THREE.Shape();
+        archShape.moveTo(-halfW, 0);
+        archShape.lineTo(-halfW, s1 * 0.55);
+        archShape.absarc(0, s1 * 0.55, halfW, Math.PI, 0, true);
+        archShape.lineTo(halfW, 0);
+        geometry = new THREE.ExtrudeGeometry(archShape, { depth: s2, bevelEnabled: false, curveSegments: 20 });
+        break;
+      }
+      case 'roof': {
+        const sides = Math.round(clamp(part.size[3], 3, 12, 4));
+        geometry = new THREE.CylinderGeometry(s0, s1, s2, sides);
+        break;
+      }
+      case 'box':
+      default:
+        geometry = new THREE.BoxGeometry(s0, s1, s2);
+        break;
+    }
+
+    trackGeo(geometry);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(clamp(part.pos[0], -20, 20, 0), clamp(part.pos[1], -5, 25, 0), clamp(part.pos[2], -20, 20, 0));
+
+    if (part.type === 'arch') {
+      mesh.position.z -= s2 / 2;
+    }
+
+    if (Array.isArray(part.rot)) {
+      mesh.rotation.set(clamp(part.rot[0], -Math.PI * 2, Math.PI * 2, 0), clamp(part.rot[1], -Math.PI * 2, Math.PI * 2, 0), clamp(part.rot[2], -Math.PI * 2, Math.PI * 2, 0));
+    } else if (part.type === 'roof' && Math.round(clamp(part.size[3], 3, 12, 4)) === 4) {
+      mesh.rotation.y = Math.PI / 4;
+    }
+
+    if (Array.isArray(part.scale)) {
+      mesh.scale.set(clamp(part.scale[0], 0.05, 10, 1), clamp(part.scale[1], 0.05, 10, 1), clamp(part.scale[2], 0.05, 10, 1));
+    }
+
+    mesh.castShadow = matKind !== 'water' && part.type !== 'arch';
+    mesh.receiveShadow = true;
+
+    if (part.layer === 'toggle') {
+      toggleGroup.add(mesh);
+      hasTogglePart = true;
+    } else {
+      scene.add(mesh);
+    }
+  }
+
+  // Nếu không có khối nào thì đặt một bệ đá tối giản để không bị màn hình trắng.
+  if (parts.length === 0) {
+    const fallbackBase = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(2.8, 3.0, 0.25, 32)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#9c978d', roughness: 0.85 })),
+    );
+    fallbackBase.position.set(0, 0.125, 0);
+    fallbackBase.receiveShadow = true;
+    scene.add(fallbackBase);
+  }
+
+  if (hasTogglePart) {
+    scene.add(toggleGroup);
+  }
+  return { scene, toggleGroup: hasTogglePart ? toggleGroup : null, dispose };
+}
+
 /**
- * Factory dựng cảnh 3D từ cấu hình JSON (`heritageModels.json`).
+ * Factory dựng cảnh 3D từ cấu hình JSON (`sceneConfigJson`).
  */
 export function buildProceduralScene(config: ProceduralModelConfig): BuiltSceneHandle {
   const ctx = createSceneContext(config.params.skyColor ?? '#f2ece1');
@@ -930,5 +1078,7 @@ export function buildProceduralScene(config: ProceduralModelConfig): BuiltSceneH
       return buildPagodaTower(ctx, config);
     case 'communal-house':
       return buildCommunalHouse(ctx, config);
+    case 'custom-scene':
+      return buildCustomScene(ctx, config);
   }
 }
