@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { questionOf, reviewOf } from '../test/quizFixtures';
 import { QuestionReview } from './QuestionReview';
@@ -39,22 +40,28 @@ describe('nhãn của câu trong phần xem lại', () => {
   });
 
   it('hiển thị tư liệu đa phương tiện (ảnh, âm thanh, video, 3D) khi câu hỏi có đính kèm', () => {
+    const base = { posterUrl: null, altText: null, startSecond: null, endSecond: null, cameraOrbit: null, credit: null, embed: false };
     const mediaQuestion = questionOf({
       imageUrl: 'https://cdn.example.com/hue.jpg',
-      audioUrl: 'https://cdn.example.com/hue.mp3',
-      videoUrl: 'https://cdn.example.com/hue.mp4',
-      model3d: {
-        title: 'Ngọ Môn',
-        fileUrl: 'https://cdn.example.com/ngo-mon.glb',
-        posterUrl: null,
-        credit: 'Trung tâm BTDT Cố đô Huế',
-      },
+      resources: [
+        { ...base, id: 1, type: 'AUDIO', url: 'https://cdn.example.com/hue.mp3', title: 'Nhã nhạc' },
+        { ...base, id: 2, type: 'VIDEO', url: 'https://cdn.example.com/hue.mp4', title: 'Cố đô Huế' },
+        { ...base, id: 3, type: 'MODEL_3D', url: 'https://cdn.example.com/ngo-mon.glb', title: 'Ngọ Môn', credit: 'Trung tâm BTDT Cố đô Huế' },
+      ],
     });
     render(<QuestionReview review={reviewOf(mediaQuestion, { selectedIndex: 0 })} index={0} total={1} level={2} />);
 
-    expect(screen.getByTestId('question-media-block')).toBeInTheDocument();
+    expect(screen.getAllByTestId('question-media-block')).toHaveLength(2);
+    expect(screen.getByRole('img', { name: 'Hình ảnh của câu 1' })).toHaveAttribute('src', 'https://cdn.example.com/hue.jpg');
     expect(document.querySelector('audio')).toHaveAttribute('src', 'https://cdn.example.com/hue.mp3');
     expect(document.querySelector('video')).toHaveAttribute('src', 'https://cdn.example.com/hue.mp4');
     expect(screen.getByText('Mô hình 3D: Ngọ Môn')).toBeInTheDocument();
+  });
+
+  it('ảnh minh họa riêng của câu vẫn hiện và phóng to được', async () => {
+    const withImage = questionOf({ imageUrl: 'https://cdn.example.com/hue.jpg' });
+    render(<QuestionReview review={reviewOf(withImage, { selectedIndex: 0 })} index={0} total={1} level={2} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Phóng to hình ảnh minh họa' }));
+    expect(screen.getByRole('dialog', { name: 'Hình ảnh của câu 1' })).toBeInTheDocument();
   });
 });

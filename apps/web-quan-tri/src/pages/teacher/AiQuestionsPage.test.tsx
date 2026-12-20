@@ -156,4 +156,47 @@ describe('Sinh và duyệt câu hỏi bằng AI', () => {
     expect(screen.getByText('Nhập số câu từ 1 đến 20.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sinh câu hỏi' })).toBeDisabled();
   });
+
+  it('chọn nhiều di sản ngoài bài học gửi mảng heritageIds khi sinh câu hỏi tổng hợp', async () => {
+    signInAs('TEACHER');
+    const generated = [pendingQuestion(51, 'Câu Văn Miếu?'), pendingQuestion(52, 'Câu Hội An?'), pendingQuestion(53, 'Câu Huế?')];
+    const calls = api((call) => {
+      if (call.path.startsWith('/public/heritages')) {
+        return envelope(200, {
+          data: {
+            items: [
+              { id: 11, name: 'Hoàng thành Thăng Long', provinceName: 'Hà Nội', heritageType: 'TANGIBLE' },
+              { id: 21, name: 'Văn Miếu - Quốc Tử Giám', provinceName: 'Hà Nội', heritageType: 'TANGIBLE' },
+              { id: 22, name: 'Đô thị cổ Hội An', provinceName: 'Quảng Nam', heritageType: 'TANGIBLE' },
+            ],
+            page: 1,
+            pageSize: 30,
+            totalItems: 3,
+            totalPages: 1,
+          },
+        });
+      }
+      if (call.method === 'POST' && call.path === '/teacher/lessons/5/ai/questions') return envelope(200, { data: batchOf(generated) });
+      return undefined;
+    });
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5/sinh-cau-hoi');
+
+    await user.click(await screen.findByRole('button', { name: 'Chọn nhiều di sản' }));
+    const picker = await screen.findByRole('dialog', { name: 'Chọn nhiều di sản để AI sinh câu hỏi' });
+    await user.click(await within(picker).findByRole('checkbox', { name: 'Chọn di sản Hoàng thành Thăng Long' }));
+    await user.click(within(picker).getByRole('checkbox', { name: 'Chọn di sản Văn Miếu - Quốc Tử Giám' }));
+    await user.click(within(picker).getByRole('checkbox', { name: 'Chọn di sản Đô thị cổ Hội An' }));
+    await user.click(within(picker).getByRole('button', { name: 'Xong (3 di sản)' }));
+
+    await user.click(screen.getByRole('button', { name: 'Sinh câu hỏi' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'POST' && c.path === '/teacher/lessons/5/ai/questions')?.body).toEqual({
+        count: 5,
+        difficultyLevel: 'MEDIUM',
+        types: undefined,
+        heritageIds: [11, 21, 22],
+      }),
+    );
+  });
 });

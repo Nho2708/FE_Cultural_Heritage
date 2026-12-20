@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { heritageNotFound, HUE, pagedOf, phaseOf, publicApi, QUAN_HO, THANG_LONG, timelineOf } from '../test/discoveryFixtures';
+import { LANGUAGE_STORAGE_KEY } from '../i18n/languages';
+import { eventOf, heritageNotFound, HUE, pagedOf, phaseOf, publicApi, QUAN_HO, THANG_LONG, timelineOf } from '../test/discoveryFixtures';
 import { envelope, mockApi, type FetchCall } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 
@@ -81,6 +82,27 @@ describe('Dòng thời gian di sản — trục các giai đoạn', () => {
     renderApp(`/dong-thoi-gian/${HUE.slug}`);
     expect(await screen.findByText('Ảnh: Vyacheslav Argenberg · CC BY 4.0 · Wikimedia Commons')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Ngọ Môn' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['vi', 'Đã thẩm định', 'Nguồn đối chiếu:'],
+    ['en', 'Verified', 'Sources checked:'],
+    ['ko', '검증 완료', '대조 자료:'],
+    ['zh-Hans', '已核实', '核对来源：'],
+    ['ja', '検証済み', '照合資料：'],
+  ])('sự kiện đã thẩm định có nhãn kèm nguồn đối chiếu (%s); sự kiện khác không có nhãn', async (language, label, sources) => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    const verification = { verifiedAt: '2026-12-10T03:00:00Z', sources: [{ title: 'Đại Nam thực lục', url: null }, { title: 'Hồ sơ UNESCO', url: 'https://whc.unesco.org/en/list/678' }, { title: 'Liên kết hỏng', url: 'javascript:alert(1)' }] };
+    timelineApi(timelineOf({ phases: [phaseOf({ events: [eventOf({ id: 1, name: 'Xây Kinh thành', verification }), eventOf({ id: 2, name: 'Chưa thẩm định', verification: null }), eventOf({ id: 3, name: 'Máy chủ cũ' })] })] }));
+    renderApp(`/dong-thoi-gian/${HUE.slug}`);
+
+    const row = (await screen.findByText('Xây Kinh thành')).closest('li')!;
+    expect(within(row).getByText(label)).toBeInTheDocument();
+    expect(within(row).getByText(sources)).toBeInTheDocument();
+    expect(within(row).getByText('Đại Nam thực lục')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Hồ sơ UNESCO' })).toHaveAttribute('href', 'https://whc.unesco.org/en/list/678');
+    expect(within(row).getByText('Liên kết hỏng').closest('a')).toBeNull();
+    expect(screen.getAllByTestId('tham-dinh')).toHaveLength(1);
   });
 
   it('"Về trang di sản" và "Đổi di sản"', async () => {

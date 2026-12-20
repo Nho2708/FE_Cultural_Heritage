@@ -34,6 +34,11 @@ Phát hành lần đầu sinh **mã bài kiểm tra** (`KT` + 6 ký tự): em g�
 - **Phát hành**: lưu thiết lập đang soạn (nếu có thay đổi), kiểm giờ và thời gian làm, rồi hỏi xác nhận bằng lời của máy chủ ("Sau khi phát hành, danh sách câu hỏi và điểm sẽ bị khóa. Học sinh lớp … làm được bài
   kiểm tra … bằng mã đó hoặc qua mã bài học … từ … đến …"). Phát hành xong mở hộp thoại Mã bài kiểm tra (sao chép, chiếu lên bảng, gửi thông báo cho lớp). **Chưa đủ điều kiện** thì liệt kê đủ một lượt ngay dưới thanh thao tác
   ("Chưa đủ điều kiện phát hành. Còn thiếu: …"), bài học chưa xuất bản có liên kết "Mở bài học"; không hỏi xác nhận.
+- **Lớp làm bài**: bài giao cho lớp nào thì lớp đó có một đợt kiểm tra riêng (`sessions[]` của chi tiết). Bảng "Lớp làm bài" mỗi lớp một dòng: trạng thái, mã bài kiểm tra của lớp
+  (có khi phát hành; nút sao chép), giờ mở và giờ đóng, số đã nộp, số đang làm; "Hiện mã và gửi thông báo", "Sửa giờ" (sửa riêng giờ của lớp, `PUT /teacher/quiz-sessions/{id}`;
+  lớp đã có em làm thì không đổi giờ mở), "Kết quả lớp …" (`?lop=`), "Đóng cho lớp này" (hỏi xác nhận; các lớp khác vẫn làm). "Đóng bài kiểm tra" vẫn đóng mọi lớp.
+  Ô "Mở lúc", "Đóng lúc" của thông tin chung là giờ **chung cho mọi lớp**: máy chủ chỉ trả khi các lớp cùng giờ; các lớp đang đặt giờ riêng thì ô để trống, phát hành không đòi giờ chung,
+  lưu thông tin chung không ghi đè giờ riêng. Mã chung (`accessCode`) chỉ có khi bài giao đúng một lớp; nút "Mã bài kiểm tra" ở thanh thao tác chỉ hiện khi đó.
 - **Sau khi phát hành**: khóa danh sách câu, điểm, thứ tự, bài học, độ khó, thời gian làm, giờ mở, hai công tắc. Còn sửa tên, mô tả, **giờ đóng** (giao diện gửi lại nguyên giá trị các trường khóa, giữ đúng mốc giờ
   cũ của máy chủ để không bị từ chối vì lệch giây). Thanh trạng thái có số đã nộp trên sĩ số, **Nhân bản**, **Kết quả**, **Đóng bài kiểm tra** (hỏi xác nhận: không mở lại được, lượt đang dở được tự nộp).
   Bài **Đã đóng** chỉ đọc, còn Nhân bản và Kết quả. Máy chủ tự đóng bài quá giờ đóng (tác vụ nền mỗi 60 giây); giao diện thấy trạng thái này khi tải lại danh sách.

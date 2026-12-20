@@ -16,6 +16,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PATHS } from '../../access/screens';
+import { GradeSubjectSelect } from '../../components/lesson/GradeSubjectSelect';
 import { LibraryPreviewDialog } from '../../components/lesson/LibraryPreviewDialog';
 import { PlanNotice } from '../../components/lesson/LessonBits';
 import { sampleNoticeOf } from '../../components/lesson/sampleNotice';
@@ -30,15 +31,16 @@ import { lessonLibraryApi, schoolLessonLibraryApi } from '../../lib/api/libraryE
 import { queryKeys } from '../../lib/api/queryKeys';
 import { PAGE_SIZE, slugMap, useListParams } from '../../lib/listParams';
 
-// Thư viện bài mẫu — giáo viên. Bài hay của giáo viên các trường, đã được quản trị hệ thống duyệt: thầy cô xem trước rồi dùng cho lớp của
+// Thư viện bài mẫu — giáo viên. Bài hay của giáo viên các trường, đã được quản trị hệ thống duyệt: thầy cô xem trước rồi dùng cho môn học của khối của
 // mình để khỏi soạn từ đầu. Lọc theo cấp, khối, di sản, từ khóa; sắp xếp Mới nhất hoặc Dùng nhiều. Thẻ bài hiện tiêu đề, cấp và khối, di sản,
 // trích tóm tắt, số phần, số bài kiểm tra, người soạn và trường, số lượt dùng, nhãn "Bài của tôi". "Xem trước" mở bài như học sinh thấy (chỉ đọc);
-// "Dùng cho lớp…" tạo bài Nháp mới ở lớp đã chọn (chép kèm bài kiểm tra được) rồi chuyển tới trang Soạn bài học của bài mới.
-// Lọc theo chủ đề chương trình (theo khối đang lọc) và nhãn chủ đề trên thẻ. Bộ lọc nằm trên URL. Trường hết gói thì nút "Dùng cho lớp…" bị khóa.
-// Quản trị trường mở cùng trang ở khu /truong (`audience="school"`): cùng danh sách, bộ lọc và bản xem trước nhưng chỉ đọc, không có "Dùng cho lớp…"
-// (dùng bài cho lớp là việc của giáo viên) và không lọc theo chủ đề chương trình. Hệ thống chỉ phục vụ cấp 2 và cấp 3 nên bộ lọc chỉ có khối 6-12.
+// "Dùng bài mẫu…" tạo bài Nháp mới cho môn học của khối đã chọn (chép kèm bài kiểm tra được) rồi chuyển tới trang Soạn bài học của bài mới;
+// xuất bản xong thì giao bài cho lớp.
+// Lọc theo chủ đề chương trình (theo khối đang lọc) và nhãn chủ đề trên thẻ. Bộ lọc nằm trên URL. Trường hết gói thì nút "Dùng bài mẫu…" bị khóa.
+// Quản trị trường mở cùng trang ở khu /truong (`audience="school"`): cùng danh sách, bộ lọc và bản xem trước nhưng chỉ đọc, không có "Dùng bài mẫu…"
+// (dùng bài mẫu là việc của giáo viên) và không lọc theo chủ đề chương trình. Hệ thống chỉ phục vụ cấp 2 và cấp 3 nên bộ lọc chỉ có khối 6-12.
 
-/** Người xem thư viện: giáo viên (xem và dùng cho lớp) hoặc quản trị trường (chỉ xem để giới thiệu cho giáo viên). */
+/** Người xem thư viện: giáo viên (xem và dùng bài mẫu) hoặc quản trị trường (chỉ xem để giới thiệu cho giáo viên). */
 export type LibraryAudience = 'teacher' | 'school';
 
 const SORT_SLUG = slugMap<LessonLibrarySort>({ newest: 'moi-nhat', popular: 'dung-nhieu' });
@@ -102,9 +104,9 @@ function SampleCard({
           Xem trước
         </Button>
         {onUse && (
-          <Button size="sm" disabled={planLocked} aria-label={`Dùng "${title}" cho lớp`} onClick={onUse}>
+          <Button size="sm" disabled={planLocked} aria-label={`Dùng bài mẫu "${title}"`} onClick={onUse}>
             <Icon name={planLocked ? 'lock' : 'copy'} size={16} />
-            Dùng cho lớp…
+            Dùng bài mẫu…
           </Button>
         )}
       </div>
@@ -124,10 +126,12 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
   const heritageName = params.get('ten-di-san') ?? '';
   const keyword = params.get('tu-khoa') ?? '';
   const topicParam = params.get('chu-de') ?? '';
+  const subjectParam = params.get('mon') ?? '';
   const sort = SORT_SLUG.fromSlug(params.get('sap-xep')) || 'newest';
   const filter = {
     level: level ? Number(level) : ('' as const),
     grade: grade ? Number(grade) : ('' as const),
+    gradeSubjectId: subjectParam ? Number(subjectParam) : ('' as const),
     heritageId: heritageParam ? Number(heritageParam) : ('' as const),
     topicId: topicParam && grade ? Number(topicParam) : ('' as const),
     keyword,
@@ -141,7 +145,7 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
     queryFn: () => (school ? schoolLessonLibraryApi : lessonLibraryApi).list(filter).then((r) => r.data),
     placeholderData: keepPreviousData,
   });
-  // Hạn mức và gói chỉ của giáo viên (nút "Dùng cho lớp…" khóa khi trường hết gói); quản trị trường không gọi.
+  // Hạn mức và gói chỉ của giáo viên (nút "Dùng bài mẫu…" khóa khi trường hết gói); quản trị trường không gọi.
   const quota = useQuery({ queryKey: queryKeys.aiQuota, queryFn: () => lessonsApi.aiQuota().then((r) => r.data), enabled: !school });
   const planLocked = quota.data?.hasEffectivePlan === false;
   // Chủ đề lọc được khi giáo viên đã chọn một khối; khối không có chủ đề thì không hiện ô lọc.
@@ -156,8 +160,8 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
   const [using, setUsing] = useState<LessonLibraryItem | null>(null);
 
   const rows = list.data?.items ?? [];
-  const filtered = Boolean(level || grade || heritageParam || keyword || filter.topicId !== '');
-  const clearAll = () => update({ cap: null, khoi: null, 'chu-de': null, 'di-san': null, 'ten-di-san': null, 'tu-khoa': null });
+  const filtered = Boolean(level || grade || subjectParam || heritageParam || keyword || filter.topicId !== '');
+  const clearAll = () => update({ cap: null, khoi: null, mon: null, 'chu-de': null, 'di-san': null, 'ten-di-san': null, 'tu-khoa': null });
 
   return (
     <AreaPage>
@@ -167,16 +171,24 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
         description={
           list.data
             ? school
-              ? `${list.data.totalItems} bài mẫu cấp 2 và cấp 3 dùng chung cho mọi trường, đã được quản trị hệ thống duyệt. Giáo viên của trường mở Thư viện bài mẫu trong khu Giáo viên để dùng bài cho lớp của mình.`
-              : `${list.data.totalItems} bài mẫu đã được quản trị hệ thống duyệt. Xem trước rồi dùng cho lớp của thầy cô để khỏi soạn từ đầu; bài mới là bản nháp để thầy cô sửa tiếp.`
+              ? `${list.data.totalItems} bài mẫu cấp 2 và cấp 3 dùng chung cho mọi trường, đã được quản trị hệ thống duyệt. Giáo viên của trường mở Thư viện bài mẫu trong khu Giáo viên để dùng bài cho môn và khối mình dạy.`
+              : `${list.data.totalItems} bài mẫu đã được quản trị hệ thống duyệt. Xem trước rồi dùng cho môn và khối thầy cô dạy để khỏi soạn từ đầu; bài mới là bản nháp để thầy cô sửa tiếp.`
             : 'Bài hay của giáo viên các trường đã được quản trị hệ thống duyệt.'
         }
       />
 
       <div className="flex flex-col gap-3">
-        <div className="grid gap-3 dsvsm:grid-cols-2 dsvlg:grid-cols-3">
+        <div className="grid gap-3 dsvsm:grid-cols-2 dsvlg:grid-cols-4">
           <SelectField label="Cấp" value={level} options={LEVEL_OPTIONS} onChange={(e) => update({ cap: e.target.value })} />
           <SelectField label="Khối" value={grade} options={GRADE_OPTIONS} onChange={(e) => update({ khoi: e.target.value, 'chu-de': null })} />
+          <GradeSubjectSelect
+            label="Môn học"
+            name="mon"
+            value={subjectParam ? Number(subjectParam) : null}
+            placeholder="Tất cả môn học"
+            withMyClasses={!school}
+            onChange={(id) => update({ mon: id === null ? '' : String(id) })}
+          />
           <SelectField
             label="Sắp xếp"
             value={sort === 'newest' ? '' : SORT_SLUG.toSlug(sort)}
@@ -278,7 +290,7 @@ export default function LessonLibraryPage({ audience = 'teacher' }: { audience?:
                 }}
               >
                 <Icon name={planLocked ? 'lock' : 'copy'} size={16} />
-                Dùng cho lớp…
+                Dùng bài mẫu…
               </Button>
             )
           }

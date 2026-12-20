@@ -2,7 +2,6 @@ import { DIFFICULTY_LABEL, REVIEW_STATUS_LABEL, levelRangeLabel } from '@dsvhvn/
 import type { QuestionDifficulty, QuestionPreview, QuestionReviewStatus } from '@dsvhvn/dung-chung/api';
 import { QuestionMediaBlock } from '@dsvhvn/dung-chung/lesson';
 import { Badge, type BadgeTone } from '@dsvhvn/dung-chung/ui';
-import { API_BASE_URL } from '../../config/env';
 import { fileUrl } from '../../lib/fileUrl';
 
 // Các mảnh nhỏ dùng chung của khu Ngân hàng câu hỏi: nhãn trạng thái, độ khó, cấp và khung xem trước như học sinh.
@@ -58,16 +57,9 @@ export function QuestionPreviewCard({
           {preview.passageSource && <footer className="mt-1 type-body-s text-on-surface-variant">Nguồn: {preview.passageSource}</footer>}
         </blockquote>
       )}
+      <QuestionMediaBlock resources={preview.resources} variant="compact" className="mt-3" />
       <p className={`mt-3 text-on-surface ${text}`}>{preview.content}</p>
-      <QuestionMediaBlock
-        imageUrl={preview.imageUrl}
-        audioUrl={preview.audioUrl}
-        videoUrl={preview.videoUrl}
-        model3d={preview.model3d}
-        apiBaseUrl={API_BASE_URL}
-        variant="compact"
-        className="mt-2"
-      />
+      <QuestionMediaBlock imageUrl={preview.imageUrl} imageAlt="Hình ảnh của câu hỏi" variant="compact" className="mt-2" />
 
       {preview.options.length > 0 && (
         <ul className={big ? 'mt-3 grid grid-cols-2 gap-3' : 'mt-3 flex flex-col gap-2'}>

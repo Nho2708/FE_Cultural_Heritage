@@ -1,7 +1,9 @@
 # Luồng Bài học cho lớp theo cấp, AI soạn nội dung, mã bài học (giao diện)
 
-Phần giao diện của luồng **Bài học**: giáo viên tạo bài cho **một lớp**, để AI soạn bản nháp **đúng cấp** của lớp, sửa, duyệt rồi xuất bản và đưa mã
-bài học cho lớp; học sinh của lớp đăng nhập, gõ mã và thấy bài theo **bố cục riêng của cấp mình**. Backend ở
+Phần giao diện của luồng **Bài học**: giáo viên soạn bài **một lần cho một môn học của khối** (khối 6-12), để AI soạn bản nháp **đúng cấp** của khối,
+sửa, duyệt rồi xuất bản và **giao cho nhiều lớp** cùng khối (mỗi lớp một mã bài học riêng, có giờ mở và hạn học xong riêng); các bài được giao xếp
+theo thứ tự trong **kế hoạch dạy học** của môn trong năm học, có thể bật "Phải học xong bài trước". Học sinh của lớp đăng nhập, gõ mã và thấy bài
+theo **bố cục riêng của cấp mình**. Backend ở
 `BE_Cultural_Heritage-/docs/bai-hoc-theo-cap.md` (nhánh `feature/DSVHVN-008-bai-hoc-theo-cap`); thiết kế ở Figma
 (file `AfNZ3KxFxJqqUxmGhYLXuS`, frame đặt đúng tên màn hình) và ảnh trong `doc/design/mockups/`.
 
@@ -9,13 +11,15 @@ bài học cho lớp; học sinh của lớp đăng nhập, gõ mã và thấy b
 
 | Route | Màn hình | Nội dung |
 |---|---|---|
-| `/giao-vien/bai-hoc` | Bài học của tôi | Bảng bài học ở mọi lớp: tiêu đề kèm di sản, lớp, trạng thái (Nháp · Đã xuất bản · Lưu trữ), mã bài học (chỉ bài đã xuất bản), số bài kiểm tra, ngày sửa. Lọc theo lớp, trạng thái, loại di sản, từ khóa; bộ lọc và trang nằm trên URL. Thao tác trên dòng: Mã bài học, Nhân bản sang lớp khác, Soạn, Lưu trữ (hỏi xác nhận), Xóa (chỉ bài chưa có bài kiểm tra) |
-| — | Tạo bài học: chọn lớp và di sản | Hộp thoại hai bước: chọn lớp (cấp hiện kèm), rồi chọn 1-10 di sản **đã xuất bản** (tìm theo tên, lọc tỉnh và loại, phân trang) và đặt tiêu đề. Mở từ Chi tiết lớp thì lớp chọn sẵn và khóa, bỏ bước 1. Tạo xong mở Soạn bài học |
-| `/giao-vien/bai-hoc/:baiHoc` | Soạn bài học | Thông tin bài (lớp khóa, tiêu đề, di sản); khối **Nội dung bài theo cấp** có bảng AI, tóm tắt, các phần theo khung của cấp, ý chính; cột phải: Mã bài học, điều kiện xuất bản, bài kiểm tra của bài. Nút: Nhân bản sang lớp khác · Lưu trữ · Lưu nháp (Lưu thay đổi) · Xuất bản (Xuất bản lại) |
-| — | Mã bài học | Hộp thoại: mã lớn, đường dẫn tới web học tập, Sao chép mã, Sao chép đường dẫn, **Chiếu lên bảng** |
+| `/giao-vien/bai-hoc` | Bài học của tôi | Bảng bài học: tiêu đề kèm di sản, môn học của khối, **lớp đã giao kèm mã của từng lớp** ("Chưa giao lớp nào" khi chưa giao), trạng thái (Nháp · Đã xuất bản · Lưu trữ), số bài kiểm tra, độ khó, ngày sửa. Lọc theo môn học của khối (`?mon=`), lớp đã giao (`?lop=`), trạng thái, loại di sản, độ khó, từ khóa; bộ lọc và trang nằm trên URL. Thao tác trên dòng: Giao cho lớp (bài đã xuất bản), Mã bài học (chỉ khi bài giao đúng một lớp), Nhân bản, Soạn, Lưu trữ (hỏi xác nhận), Xóa (chỉ bài chưa có bài kiểm tra) |
+| — | Tạo bài học: chọn môn học của khối và di sản | Hộp thoại hai bước: chọn "Môn học của khối" (khối 6-12; khối có lớp thầy cô đang dạy đứng đầu, vẫn chọn được mọi môn đang dùng), rồi chủ đề chương trình (không bắt buộc), 1-10 di sản **đã xuất bản** và tiêu đề. Mở từ Chi tiết lớp hoặc Gợi ý ôn tập thì môn của khối của lớp chọn sẵn. Tạo xong mở Soạn bài học |
+| `/giao-vien/bai-hoc/:baiHoc` | Soạn bài học | Thông tin bài (môn học của khối: đổi được khi bài chưa giao lớp nào, máy chủ từ chối khi bài đã vào kế hoạch; chủ đề chính; tiêu đề; di sản); khối **Nội dung bài theo cấp**; cột phải: **Lớp đã giao** (mã từng lớp, giờ mở, hạn; nút "Giao cho lớp" hoặc "Quản lý lớp đã giao"), điều kiện xuất bản, bài kiểm tra của bài. Xuất bản bài chưa giao lớp nào thì mở ngay hộp "Giao cho lớp" kèm câu của máy chủ. Nút: Giao cho lớp · Nhân bản · Lưu trữ · Lưu nháp (Lưu thay đổi) · Xuất bản (Xuất bản lại) |
+| — | Giao bài cho lớp | Hộp "Giao cho lớp": các lớp đã giao (mã, sao chép mã, hiện mã và gửi thông báo cho lớp, sửa giờ mở và hạn, rút bài khỏi lớp; máy chủ từ chối rút khi học sinh đã mở bài thì câu lý do hiện trong hộp xác nhận; lớp do thầy cô khác giao chỉ xem). Giao thêm: chọn một hay nhiều lớp **cùng khối** thầy cô dạy trong năm học đang mở, giờ mở và hạn học xong không bắt buộc (gõ "07:00 20/10/2026") |
+| — | Mã bài học | Hộp thoại: mã lớn của **một lớp**, đường dẫn tới web học tập, Sao chép mã, Sao chép đường dẫn, **Chiếu lên bảng**, Gửi thông báo cho lớp |
 | — | Chiếu lên bảng | Toàn màn hình nền tối: "Mở DiViet → Nhập mã" và mã chia nhóm `BH 7F3 K2Q` chữ rất lớn, Esc để thoát. Học sinh **gõ tay**, không quét mã QR |
-| — | Nhân bản bài học sang lớp khác | Chọn lớp đích khác của thầy cô (khối và cấp hiện kèm); lớp khác cấp thì cảnh báo xem lại hoặc nhờ AI soạn lại; tạo bài Nháp chưa có mã |
-| `/giao-vien/lop/:lop?tab=bai-hoc` | Chi tiết lớp, tab Bài học | Bài học của riêng lớp và nút "Tạo bài học" với lớp khóa sẵn |
+| — | Nhân bản bài học | Chọn "Môn học của khối của bài mới" (mặc định môn của bài gốc); khối khác cấp thì cảnh báo xem lại hoặc nhờ AI soạn lại; tạo bài Nháp chưa giao lớp nào |
+| `/giao-vien/ke-hoach-day-hoc` | Kế hoạch dạy học | Chọn năm học (`?nam-hoc=`, mặc định năm học đang mở) và môn học của khối (`?mon=`, mặc định môn của khối có lớp thầy cô dạy); lối tắt sang các kế hoạch khác cùng năm học. Danh sách bài theo thứ tự học kèm trạng thái, người soạn, lớp đã giao và mã; đổi thứ tự bằng nút mũi tên hoặc kéo thả (lưu ngay, `PUT /teacher/teaching-plans/{id}/order`); ô "Phải học xong bài trước" (từ bài thứ hai); bỏ bài khỏi kế hoạch (máy chủ từ chối khi bài còn giao cho lớp, câu lý do hiện trong hộp xác nhận); giao bài của mình cho lớp ngay trên dòng. Máy chủ báo `canEdit = false` hoặc trả 403 thì trang chỉ đọc |
+| `/giao-vien/lop/:lop?tab=bai-hoc` | Chi tiết lớp, tab Bài học | Bài học đã giao cho lớp kèm **mã của lớp này**, nút "Tạo bài học" với môn của khối của lớp chọn sẵn |
 
 ### Khung nội dung theo cấp (màn hình Soạn bài học đổi theo cấp của lớp)
 
@@ -85,21 +89,22 @@ Trạng thái bài kiểm tra với riêng em: Chưa mở · Đang mở · Em đ
 
 - Soạn bài học có khối "Thư viện bài mẫu" (`SampleLibraryBlock.tsx`): trạng thái, đề xuất (bài Đã xuất bản và đủ điều kiện, đã lưu hết thay đổi), rút khỏi thư viện;
   lưu bài đang ở thư viện thì nhắc bài sẽ chờ duyệt lại. Bài học của tôi có nhãn trạng thái thư viện.
-- Giáo viên: trang "Thư viện bài mẫu" `/giao-vien/thu-vien-bai-mau` (lọc theo cấp, khối, di sản, từ khóa, sắp xếp; xem trước chỉ đọc; "Dùng cho lớp…" chép kèm bài kiểm tra được,
-  rồi mở bài Nháp mới kèm câu lưu ý).
+- Giáo viên: trang "Thư viện bài mẫu" `/giao-vien/thu-vien-bai-mau` (lọc theo cấp, khối, di sản, từ khóa, sắp xếp; xem trước chỉ đọc; "Dùng bài mẫu…" chọn môn học của khối của bài mới (mặc định
+  môn của khối của bài mẫu), chép kèm bài kiểm tra được, rồi mở bài Nháp mới kèm câu lưu ý).
 - Quản trị trường: trang "Thư viện bài mẫu" `/truong/thu-vien-bai-mau`, cùng trang của giáo viên với `audience="school"` (`GET /org/lesson-library`): lọc, xem trước chỉ đọc,
-  không có "Dùng cho lớp…", không lọc theo chủ đề, không gọi hạn mức AI. Bộ lọc của cả hai chỉ có cấp 2, cấp 3 và khối 6-12.
+  không có "Dùng bài mẫu…", không lọc theo chủ đề, không gọi hạn mức AI. Bộ lọc của cả hai chỉ có cấp 2, cấp 3 và khối 6-12.
 - Quản trị hệ thống: trang "Thư viện bài mẫu" `/quan-tri/thu-vien-bai-mau` (ba tab Chờ duyệt, Trong thư viện, Đã từ chối; xem trước; Duyệt; Từ chối hoặc Gỡ khỏi thư viện bắt buộc lý do).
 - Mã: `lib/api/libraryEndpoints.ts`, `components/lesson/` (`LibraryPreviewDialog`, `UseSampleDialog`, `SampleReviewDialogs`, `sampleNotice.ts`), `pages/teacher/LessonLibraryPage`,
   `pages/admin/LessonLibraryReviewPage`. Kiểm thử: `LessonLibraryPage.test.tsx`, `SchoolLessonLibraryPage.test.tsx`, `LessonLibraryReviewPage.test.tsx`, `LessonEditorRewriteAndLibrary.test.tsx`.
 
 ### Chủ đề chương trình (bản gọn)
 
-- Hộp Tạo bài học, bước Chọn di sản: ô "Chủ đề chương trình (lớp N)" theo khối của lớp, nhóm theo chủ đề lớn (`TopicPicker.tsx`, `GET /teacher/curriculum-topics?grade=`).
+- Hộp Tạo bài học, bước Chọn di sản: ô "Chủ đề chương trình (Khối N · Môn)" theo môn học của khối đã chọn, nhóm theo chủ đề lớn (`TopicPicker.tsx`,
+  `GET /teacher/curriculum-topics?gradeSubjectId=`); chọn chủ đề thì bài mới gửi kèm `curriculumTopicId`.
   Chọn chủ đề thì danh sách di sản là di sản đã xuất bản của chủ đề (`GET /teacher/curriculum-topics/{id}/heritages`, lọc theo tên ngay trên trang); chủ đề "Địa phương em"
-  (`localProvince`) nhắc chọn tỉnh, thành phố của trường và giữ danh sách thường; khối không có chủ đề (hoặc chưa tải được) thì ẩn ô. Đổi lớp ở bước một thì bỏ chủ đề đã chọn.
-- Soạn bài học: nhãn "Chủ đề chương trình" dưới ô Lớp (`TopicLabels.tsx`, từ `curriculumTopics` của chi tiết bài; ẩn khi rỗng). Thư viện bài mẫu của giáo viên: nhãn trên thẻ và
-  bộ lọc chủ đề (chỉ hiện khi đã chọn khối có chủ đề; `?chu-de=`, gửi `topicId`; đổi khối thì bỏ chủ đề).
+  (`localProvince`) nhắc chọn tỉnh, thành phố của trường và giữ danh sách thường; môn không có chủ đề (hoặc chưa tải được) thì ẩn ô. Đổi môn ở bước một thì bỏ chủ đề đã chọn.
+- Soạn bài học: ô chủ đề chính của bài (lưu `curriculumTopicId`, 0 là bỏ) và nhãn "Chủ đề chương trình" (`TopicLabels.tsx`, từ `curriculumTopics` của chi tiết bài; ẩn khi rỗng).
+  Thư viện bài mẫu của giáo viên: nhãn trên thẻ và bộ lọc chủ đề (chỉ hiện khi đã chọn khối có chủ đề; chủ đề gom từ các môn học của khối; `?chu-de=`, gửi `topicId`; đổi khối thì bỏ chủ đề).
 - Quản trị hệ thống: trang "Chủ đề chương trình" `/quan-tri/chu-de-chuong-trinh` (lọc và thêm chủ đề chỉ khối 6-12; chủ đề lớp 4, 5 của tiểu học đã bỏ khỏi dữ liệu) và trang con quản lý di sản của chủ đề; trang Biên tập di sản hiện nhãn chủ đề chỉ đọc kèm lối sang trang này.
 - Mã: `lib/api/curriculumEndpoints.ts`, `packages/dung-chung/src/api/curriculum.ts` (kiểu dữ liệu), `SelectField` có nhóm (`group` của mục), `components/curriculum/` (`topicForm`,
   `CurriculumTopicFormDialog`), `pages/admin/CurriculumTopicsPage`, `CurriculumTopicHeritagesPage`. Kiểm thử: `CreateLessonTopics.test.tsx`, `LessonEditorTopics.test.tsx`,
@@ -110,7 +115,7 @@ Trạng thái bài kiểm tra với riêng em: Chưa mở · Đang mở · Em đ
 | Nơi | Tệp |
 |---|---|
 | `packages/dung-chung` | `src/api/lessons.ts` (kiểu dữ liệu giáo viên và học sinh), `studentApi.lessonByCode`, `src/lessons.ts` (chuẩn hóa và chia nhóm mã, nhãn, giới hạn, đếm từ), icon mới (sao chép, lấp lánh, bàn phím, tai nghe…) |
-| `apps/web-quan-tri` | `lib/api/lessonEndpoints.ts`; `components/lesson/` (`lessonForm.ts` biểu mẫu và kiểm điều kiện xuất bản, `SectionCard`, `ContentParts` bảng AI và ý chính, `CreateLessonDialog`, `LessonCodeDialog` kèm chiếu lên bảng, `DuplicateLessonDialog`, `ImagePickerDialog`, `ClassLessonsTab`); `pages/teacher/LessonsPage`, `LessonEditorPage` |
+| `apps/web-quan-tri` | `lib/api/lessonEndpoints.ts`, `lib/api/teachingPlanEndpoints.ts` (giao bài cho lớp, kế hoạch dạy học); `components/lesson/` (`lessonForm.ts` biểu mẫu và kiểm điều kiện xuất bản, `SectionCard`, `ContentParts` bảng AI và ý chính, `CreateLessonDialog`, `gradeSubjects.ts` và `GradeSubjectSelect` (môn học của khối), `AssignLessonDialog` và `assignTime.ts`, `LessonCodeDialog` kèm chiếu lên bảng, `DuplicateLessonDialog`, `ImagePickerDialog`, `ClassLessonsTab`); `pages/teacher/LessonsPage`, `LessonEditorPage`, `TeachingPlanPage` |
 | `apps/web-hoc-tap` | `pages/EnterCodePage`, `pages/LessonPage`; `lessons/` (`LevelOneLesson`, `LevelTwoLesson`, `LevelThreeLesson`, `LessonParts`, `useSpeech`, `recent.ts`, `lessonData.ts`) |
 
 ## 4. Kiểm thử
@@ -118,6 +123,9 @@ Trạng thái bài kiểm tra với riêng em: Chưa mở · Đang mở · Em đ
 - Đơn vị và giao diện (vitest + Testing Library, API giả theo khuôn phản hồi thật): gói dùng chung 111, web quản trị 171, web học tập 127 bài; lint, typecheck, build đều sạch.
   Phần mới: `lessonForm.test.ts` (đổi qua lại dữ liệu, kiểm điều kiện từng cấp), `LessonsPage.test.tsx` (danh sách, lọc, mã, chiếu lên bảng, lưu trữ, khóa theo gói, tạo bài hai bước),
   `LessonEditorPage.test.tsx` (khung ba cấp, AI soạn và lỗi, lưu, xuất bản, bài lưu trữ, nhân bản), `EnterCodePage.test.tsx`, `LessonPage.test.tsx` (ba bố cục), `recent.test.ts`.
+- Giao bài cho nhiều lớp và kế hoạch dạy học: `AssignLessonDialog.test.tsx` (lớp đã giao, giao thêm, giờ, sửa giờ, gửi thông báo, rút bài bị từ chối), `TeachingPlanPage.test.tsx`
+  (mặc định, thứ tự, "Phải học xong bài trước", bỏ bài bị từ chối, chỉ đọc, 403), cùng các bài trong `LessonsPage`, `LessonEditorPage`, `LessonEditorTopics`, `CreateLessonTopics`,
+  `LessonLibraryPage`, `QuizResultsPage` (ô Lớp khi bài giao nhiều lớp). Phía học sinh: `PlanLessonsLocked.test.tsx` (web học tập), `lockedLessons.test.tsx` (app).
 - **Trình duyệt thật + API thật**: xem mục "Bài học theo cấp" trong [kiem-thu-trinh-duyet.md](kiem-thu-trinh-duyet.md) — 29/29 bước đạt.
 
 ## 5. Chưa có trong luồng này
@@ -125,5 +133,6 @@ Trạng thái bài kiểm tra với riêng em: Chưa mở · Đang mở · Em đ
 - "Xem trước" bài như học sinh thấy ngay trong màn hình Soạn bài học; thêm hoặc bớt di sản của bài Nháp ngay trong Soạn bài học (hiện chọn di sản khi tạo bài).
 - Cột "Độ khó" của Bài học của tôi (suy từ câu hỏi của bài kiểm tra) và "Chép kèm các bài kiểm tra" khi nhân bản: thuộc luồng bài kiểm tra.
 - Màn hình làm bài kiểm tra, kết quả, tiến độ, sao của cấp 1; các tab Tiến độ, Thành thạo, Gợi ý ôn tập của Chi tiết lớp.
-- Kéo thả để sắp xếp phần (đang dùng nút mũi tên).
+- Kéo thả để sắp xếp phần của bài (đang dùng nút mũi tên; kế hoạch dạy học thì kéo thả được).
+- Lọc bài kiểm tra theo môn học của khối (máy chủ chưa có tham số này; danh sách bài kiểm tra lọc theo bài học và lớp đã giao).
 - Bố cục cấp 3 chưa chạy trên trình duyệt thật (chỉ có test giao diện); lần chạy thật dùng lớp khối 3 và khối 8.

@@ -131,7 +131,7 @@ export const ko: Strings = {
     notFoundText: '이 유산은 존재하지 않거나 공개되지 않았습니다.',
     readMore: '더 읽기',
   },
-  timeline: { title: '연표', empty: '이 유산에는 아직 연표가 없습니다.', events: '사건 {{count}}건', pickerText: '유산마다 고유한 연표가 있습니다. 유산을 선택해 시대와 사건을 확인하세요.', pickerPlaceholder: '유산 이름으로 빠르게 검색' },
+  timeline: { title: '연표', empty: '이 유산에는 아직 연표가 없습니다.', events: '사건 {{count}}건', pickerText: '유산마다 고유한 연표가 있습니다. 유산을 선택해 시대와 사건을 확인하세요.', pickerPlaceholder: '유산 이름으로 빠르게 검색', verified: '검증 완료', verifiedSources: '대조 자료:' },
   summary: {
     title: '유산 요약',
     detailed: '읽기',

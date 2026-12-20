@@ -247,7 +247,10 @@ export default function QuestionModerationPage() {
                       >
                         {q.content}
                       </button>
-                      <p className="type-body-s text-on-surface-variant">{q.heritageName}</p>
+                      <p className="type-body-s text-on-surface-variant">
+                        {q.heritageName}
+                        {(q.resourceCount ?? 0) > 0 && ` · ${q.resourceCount} học liệu`}
+                      </p>
                       {q.isHidden && (
                         <span className="mt-1 inline-block">
                           <Badge tone="danger">Đã ẩn</Badge>

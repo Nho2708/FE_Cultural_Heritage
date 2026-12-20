@@ -1,4 +1,4 @@
-// Bảng màn hình và ma trận phân quyền của web quản trị (46 màn hình: xác thực và tài khoản, khu giáo viên, khu quản
+// Bảng màn hình và ma trận phân quyền của web quản trị (56 màn hình: xác thực và tài khoản, khu giáo viên, khu quản
 // trị trường, khu quản trị hệ thống; 12 hộp thoại không có URL). Đây là nguồn duy nhất cho route guard, thanh bên và
 // menu tài khoản. Tên màn hình bằng lời, khóa đặt theo nghĩa. Học sinh không dùng web quản trị (web học tập riêng).
 // Ẩn menu ở giao diện chỉ để tiện dùng; backend tự kiểm vai trò ở mọi endpoint.
@@ -47,6 +47,9 @@ export const SCREENS = [
   { key: 'classDetail', name: 'Chi tiết lớp', area: 'teacher', actors: TEACHER, path: '/giao-vien/lop/:lop' },
   { key: 'addStudents', name: 'Thêm học sinh và tạo tài khoản', area: 'teacher', actors: TEACHER, path: null },
   { key: 'loginSlips', name: 'Phiếu đăng nhập của học sinh', area: 'teacher', actors: TEACHER, path: null },
+  // Giáo viên chủ nhiệm mở từ Chi tiết lớp; quản trị trường mở từ Lớp và phân công giảng dạy.
+  { key: 'studentTransfer', name: 'Chuyển lớp học sinh', area: 'teacher', actors: ['TEACHER', 'ORG_ADMIN'], path: null },
+  { key: 'classPromotion', name: 'Lên lớp', area: 'teacher', actors: ['TEACHER', 'ORG_ADMIN'], path: null },
   {
     key: 'studentRecord',
     name: 'Hồ sơ học tập của học sinh',
@@ -55,12 +58,14 @@ export const SCREENS = [
     path: '/giao-vien/lop/:lop/hoc-sinh/:hocSinh',
   },
   { key: 'lessons', name: 'Bài học của tôi', area: 'teacher', actors: TEACHER, path: '/giao-vien/bai-hoc' },
-  { key: 'lessonCreate', name: 'Tạo bài học: chọn lớp và di sản', area: 'teacher', actors: TEACHER, path: null },
+  { key: 'lessonCreate', name: 'Tạo bài học: chọn môn học của khối và di sản', area: 'teacher', actors: TEACHER, path: null },
   { key: 'lessonEditor', name: 'Soạn bài học', area: 'teacher', actors: TEACHER, path: '/giao-vien/bai-hoc/:baiHoc' },
   { key: 'lessonCode', name: 'Mã bài học', area: 'teacher', actors: TEACHER, path: null },
-  { key: 'lessonCopy', name: 'Nhân bản bài học sang lớp khác', area: 'teacher', actors: TEACHER, path: null },
+  { key: 'lessonCopy', name: 'Nhân bản bài học', area: 'teacher', actors: TEACHER, path: null },
+  { key: 'lessonAssign', name: 'Giao bài cho lớp', area: 'teacher', actors: TEACHER, path: null },
+  { key: 'teachingPlan', name: 'Kế hoạch dạy học', area: 'teacher', actors: TEACHER, path: '/giao-vien/ke-hoach-day-hoc' },
   { key: 'lessonLibrary', name: 'Thư viện bài mẫu', area: 'teacher', actors: TEACHER, path: '/giao-vien/thu-vien-bai-mau' },
-  { key: 'lessonLibraryUse', name: 'Dùng bài mẫu cho lớp', area: 'teacher', actors: TEACHER, path: null },
+  { key: 'lessonLibraryUse', name: 'Dùng bài mẫu', area: 'teacher', actors: TEACHER, path: null },
   {
     key: 'aiQuestions',
     name: 'Sinh và duyệt câu hỏi bằng AI',
@@ -94,6 +99,9 @@ export const SCREENS = [
   { key: 'schoolInfo', name: 'Thông tin trường', area: 'school', actors: ORG_ADMIN, path: '/truong/thong-tin' },
   { key: 'schoolSubscription', name: 'Gói đã mua', area: 'school', actors: ORG_ADMIN, path: '/truong/goi' },
   { key: 'schoolTeachers', name: 'Giáo viên của trường', area: 'school', actors: ORG_ADMIN, path: '/truong/giao-vien' },
+  { key: 'schoolYears', name: 'Năm học', area: 'school', actors: ORG_ADMIN, path: '/truong/nam-hoc' },
+  { key: 'schoolClasses', name: 'Lớp và phân công giảng dạy', area: 'school', actors: ORG_ADMIN, path: '/truong/lop' },
+  { key: 'teachingAssignmentForm', name: 'Phân công giáo viên dạy môn', area: 'school', actors: ORG_ADMIN, path: null },
   { key: 'schoolLessonLibrary', name: 'Thư viện bài mẫu của trường', area: 'school', actors: ORG_ADMIN, path: '/truong/thu-vien-bai-mau' },
   // Quản trị trường mở để tạo giáo viên; quản trị hệ thống mở từ Chi tiết trường để tạo quản trị trường.
   { key: 'accountForm', name: 'Biểu mẫu tài khoản', area: 'school', actors: ['ORG_ADMIN', 'ADMIN'], path: null },
@@ -127,6 +135,15 @@ export const SCREENS = [
     aliases: ['/quan-tri/di-san/moi'],
   },
   { key: 'timelineForm', name: 'Biểu mẫu giai đoạn và sự kiện', area: 'admin', actors: ADMIN, path: null },
+  { key: 'reconstructions', name: 'Dựng mô hình 3D', area: 'admin', actors: ADMIN, path: '/quan-tri/dung-mo-hinh-3d' },
+  {
+    key: 'reconstructionDetail',
+    name: 'Hồ sơ dựng mô hình 3D',
+    area: 'admin',
+    actors: ADMIN,
+    path: '/quan-tri/dung-mo-hinh-3d/:hoSo',
+  },
+  { key: 'gradeSubjects', name: 'Khối và môn học', area: 'admin', actors: ADMIN, path: '/quan-tri/khoi-va-mon-hoc' },
   { key: 'curriculumTopics', name: 'Chủ đề chương trình', area: 'admin', actors: ADMIN, path: '/quan-tri/chu-de-chuong-trinh' },
   {
     key: 'curriculumTopicHeritages',
@@ -212,6 +229,12 @@ export const PATHS = {
   heritage: (id: number) => `/quan-tri/di-san/${id}`,
   /** Quản lý di sản của một chủ đề chương trình (tìm thêm, bỏ, lưu). */
   curriculumTopicHeritages: (id: number) => `/quan-tri/chu-de-chuong-trinh/${id}/di-san`,
+  /** Tab Mô hình 3D của một di sản. */
+  heritageModels: (id: number) => `/quan-tri/di-san/${id}?tab=mo-hinh-3d`,
+  /** Tab Dòng thời gian của một di sản. */
+  heritageTimeline: (id: number) => `/quan-tri/di-san/${id}?tab=dong-thoi-gian`,
+  /** Chi tiết một hồ sơ dựng mô hình 3D. */
+  reconstruction: (id: number) => `/quan-tri/dung-mo-hinh-3d/${id}`,
   /** Tab Bản dịch và tóm tắt của một di sản. */
   heritageTranslations: (id: number) => `/quan-tri/di-san/${id}?tab=ban-dich`,
 } as const;

@@ -39,6 +39,11 @@ export function validateSchoolYear(value: string): string | null {
   return isSchoolYear(value) ? null : MESSAGES.invalid('Năm học', SCHOOL_YEAR_RULE);
 }
 
+/** Năm học chọn từ danh sách năm học của trường (mã năm học dạng chuỗi của ô chọn); rỗng là chưa chọn. */
+export function validateSchoolYearChoice(value: string): string | null {
+  return value.trim() === '' ? MESSAGES.required('năm học') : null;
+}
+
 /** Năm học hiện hành theo năm dương lịch Việt Nam: từ tháng 8 trở đi là năm học mới (tháng 10/2026 → 2026-2027). */
 export function currentSchoolYear(now: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: 'numeric' }).formatToParts(now);

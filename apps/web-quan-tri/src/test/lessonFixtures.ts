@@ -1,4 +1,5 @@
 import type {
+  AssignedLesson,
   AdminLessonLibraryDetail,
   AdminLessonLibraryRow,
   AiQuota,
@@ -116,14 +117,48 @@ const SCHOOL_LEVEL_NAME: Record<SchoolLevel, string> = {
   3: 'Cấp 3 (Trung học phổ thông)',
 };
 
+/** Một lần giao bài cho lớp (mặc định lớp 7A1, năm học 2026-2027, mở ngay). */
+export function assignedOf(id: number, overrides: Partial<AssignedLesson> = {}): AssignedLesson {
+  return {
+    id,
+    plannedLessonId: 100 + id,
+    teachingPlanId: 9,
+    lessonId: 5,
+    classId: 1,
+    className: '7A1',
+    grade: 7,
+    schoolYearId: 31,
+    schoolYearName: '2026-2027',
+    accessCode: null,
+    accessPath: null,
+    openAt: null,
+    dueAt: null,
+    assignedBy: 1,
+    assignedByName: 'Trần Văn Bình',
+    assignedAt: '2026-10-05T03:00:00Z',
+    notifiedAt: null,
+    studentCount: 3,
+    openedCount: 0,
+    canManage: true,
+    ...overrides,
+  };
+}
+
+/**
+ * Chi tiết bài học. Như máy chủ: bài giao đúng một lớp thì `classId`, `className`, `accessCode` có giá trị và `assignments` có đúng lần giao đó
+ * (tự dựng từ ba trường này khi không truyền `assignments`); `classId: null` là bài chưa giao lớp nào.
+ */
 export function lessonOf(overrides: Partial<LessonDetail> & { level?: SchoolLevel } = {}): LessonDetail {
   const { level = 2, ...rest } = overrides;
+  const grade = rest.grade ?? (level === 1 ? 4 : level === 3 ? 10 : 7);
+  const classId = rest.classId === undefined ? 1 : rest.classId;
+  const className = rest.className === undefined ? (level === 1 ? '4B1' : level === 3 ? '10A1' : '7A1') : rest.className;
+  const assignments =
+    rest.assignments ??
+    (classId === null ? [] : [assignedOf(1, { lessonId: rest.id ?? 5, classId, className, grade, accessCode: rest.accessCode ?? null })]);
   return {
     id: 5,
     title: 'Ngọ Môn và Kinh thành Huế',
-    classId: 1,
-    className: level === 1 ? '4B1' : level === 3 ? '10A1' : '7A1',
-    grade: level === 1 ? 4 : level === 3 ? 10 : 7,
     schoolLevel: level,
     schoolLevelName: SCHOOL_LEVEL_NAME[level],
     status: 'DRAFT',
@@ -133,6 +168,9 @@ export function lessonOf(overrides: Partial<LessonDetail> & { level?: SchoolLeve
     keyPoints: ['Kinh thành Huế khởi công năm 1805.'],
     sections: [],
     heritages: [{ id: 11, slug: 'quan-the-co-do-hue', name: 'Quần thể di tích Cố đô Huế', thumbnailUrl: null, status: 'PUBLISHED' }],
+    gradeSubjectId: grade,
+    subjectName: level === 3 ? 'Lịch sử' : 'Lịch sử và Địa lí',
+    curriculumTopicId: null,
     frame: FRAMES[level],
     wordCount: 8,
     readiness: { isReady: false, missing: [], warnings: [] },
@@ -141,6 +179,10 @@ export function lessonOf(overrides: Partial<LessonDetail> & { level?: SchoolLeve
     createdAt: '2026-10-05T01:00:00Z',
     updatedAt: '2026-10-05T02:00:00Z',
     ...rest,
+    classId,
+    className,
+    grade,
+    assignments,
   };
 }
 
@@ -158,9 +200,16 @@ export function lessonRowOf(id: number, overrides: Partial<LessonRow> = {}): Les
     quizCount: 0,
     difficulty: null,
     difficultyLabel: 'Chưa có bài kiểm tra',
+    gradeSubjectId: overrides.grade ?? 7,
+    subjectName: 'Lịch sử và Địa lí',
+    curriculumTopicId: null,
     createdAt: '2026-10-05T01:00:00Z',
     updatedAt: '2026-10-05T02:00:00Z',
     ...overrides,
+    // Như máy chủ: lớp duy nhất đã giao cũng nằm trong `assignments` (tự dựng khi không truyền).
+    assignments:
+      overrides.assignments ??
+      (overrides.classId === null ? [] : [{ id: id * 10, classId: overrides.classId ?? 1, className: overrides.className ?? '7A1', accessCode: overrides.accessCode ?? null }]),
   };
 }
 

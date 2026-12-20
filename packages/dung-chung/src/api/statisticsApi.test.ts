@@ -24,6 +24,21 @@ describe('lớp gọi API thống kê của giáo viên', () => {
     ]);
   });
 
+  it('kết quả bài kiểm tra của một lớp khi bài học giao cho nhiều lớp', async () => {
+    const calls = mockApi(() => envelope(200, { data: {} }));
+    const api = createStatisticsApi(client());
+    await api.quizOverview(9, 4);
+    await api.quizStudents(9, 4);
+    await api.quizOverview(9, null);
+    await createClassRecommendationsApi(client()).forQuiz(9, { classId: 4 });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'GET /teacher/quizzes/9/results?classId=4',
+      'GET /teacher/quizzes/9/results/students?classId=4',
+      'GET /teacher/quizzes/9/results',
+      'GET /teacher/quizzes/9/results/recommendations?classId=4',
+    ]);
+  });
+
   it('tiến độ, thành thạo (bộ lọc rỗng bị bỏ) và hồ sơ học sinh', async () => {
     const calls = mockApi(() => envelope(200, { data: {} }));
     const api = createStatisticsApi(client());

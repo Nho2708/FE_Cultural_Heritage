@@ -137,6 +137,8 @@ export const en: Strings = {
     events: '{{count}} events',
     pickerText: 'Each site has its own timeline. Choose a site to see its periods and events.',
     pickerPlaceholder: 'Quick search by heritage name',
+    verified: 'Verified',
+    verifiedSources: 'Sources checked:',
   },
   summary: {
     title: 'Heritage summary',

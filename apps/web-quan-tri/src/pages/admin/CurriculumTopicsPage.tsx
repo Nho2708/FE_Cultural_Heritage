@@ -5,14 +5,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PATHS } from '../../access/screens';
 import { CurriculumTopicFormDialog } from '../../components/curriculum/CurriculumTopicFormDialog';
-import { TOPIC_GRADES } from '../../components/curriculum/topicForm';
+import { TOPIC_GRADES, defaultGradeSubjectId } from '../../components/curriculum/topicForm';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
 import { adminCurriculumApi } from '../../lib/api/curriculumEndpoints';
+import { gradesApi } from '../../lib/api/gradeSubjectEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { slugMap, useListParams } from '../../lib/listParams';
 
 // Chủ đề chương trình — quản trị hệ thống. Bảng chủ đề của môn học theo Chương trình giáo dục phổ thông 2018 (khối, chủ đề lớn, nội dung, số di sản,
-// trạng thái), lọc theo khối (6-12: hệ thống chỉ phục vụ cấp 2 và cấp 3) và trạng thái. Thêm, sửa, ngừng dùng, dùng lại chủ đề (không xóa cứng); "Di sản" mở trang con quản lý di sản của chủ
+// trạng thái), lọc theo khối (6-12: hệ thống chỉ phục vụ cấp 2 và cấp 3), môn học của khối và trạng thái. Thêm, sửa, ngừng dùng, dùng lại chủ đề (không xóa cứng); "Di sản" mở trang con quản lý di sản của chủ
 // đề. Chủ đề ngừng dùng không hiện cho giáo viên nhưng vẫn giữ liên kết với di sản. Bộ lọc nằm trên URL.
 
 type StatusFilter = 'active' | 'inactive';
@@ -31,9 +32,28 @@ export default function CurriculumTopicsPage() {
   const queryClient = useQueryClient();
   const { params, update } = useListParams();
   const grade = params.get('khoi') ?? '';
+  const gradeSubject = /^\d+$/.test(params.get('mon') ?? '') ? (params.get('mon') ?? '') : '';
   const status = STATUS_SLUG.fromSlug(params.get('trang-thai'));
   // Chỉ xin chủ đề đang dùng khi đang lọc "Đang dùng"; còn lại xin cả chủ đề ngừng dùng để quản trị thấy và dùng lại được.
-  const query = { grade: grade ? Number(grade) : ('' as const), includeInactive: status !== 'active' };
+  const query = {
+    grade: grade ? Number(grade) : ('' as const),
+    gradeSubjectId: gradeSubject ? Number(gradeSubject) : ('' as const),
+    includeInactive: status !== 'active',
+  };
+
+  // Danh mục khối và môn (kể cả môn, liên kết đang ngừng) cho ô lọc "Môn học của khối" và biểu mẫu chủ đề.
+  const catalog = useQuery({ queryKey: queryKeys.gradeCatalog(true), queryFn: () => gradesApi.catalog(true).then((r) => r.data.items) });
+  const gradeSubjectFilterOptions = [
+    { value: '', label: 'Tất cả môn học' },
+    ...(catalog.data ?? [])
+      .filter((g) => TOPIC_GRADES.includes(g.id) && (!grade || String(g.id) === grade))
+      .flatMap((g) =>
+        g.subjects.map((s) => ({
+          value: String(s.id),
+          label: `Khối ${g.id} · ${s.subjectName}${s.isActive && s.subjectIsActive ? '' : ' (đang ngừng)'}`,
+        })),
+      ),
+  ];
 
   const list = useQuery({
     queryKey: queryKeys.adminTopicList(query),
@@ -45,7 +65,7 @@ export default function CurriculumTopicsPage() {
 
   const all = list.data ?? [];
   const rows = status === 'inactive' ? all.filter((t) => !t.isActive) : all;
-  const filtered = Boolean(grade || status);
+  const filtered = Boolean(grade || gradeSubject || status);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminTopics });
     void queryClient.invalidateQueries({ queryKey: queryKeys.teacherTopics });
@@ -86,7 +106,13 @@ export default function CurriculumTopicsPage() {
       />
 
       <div className="grid gap-3 dsvsm:grid-cols-2 dsvlg:grid-cols-3">
-        <SelectField label="Khối" value={grade} options={GRADE_OPTIONS} onChange={(e) => update({ khoi: e.target.value })} />
+        <SelectField label="Khối" value={grade} options={GRADE_OPTIONS} onChange={(e) => update({ khoi: e.target.value, mon: null })} />
+        <SelectField
+          label="Môn học của khối"
+          value={gradeSubject}
+          options={gradeSubjectFilterOptions}
+          onChange={(e) => update({ mon: e.target.value })}
+        />
         <SelectField
           label="Trạng thái"
           value={status ? STATUS_SLUG.toSlug(status) : ''}
@@ -105,7 +131,7 @@ export default function CurriculumTopicsPage() {
             icon="search"
             title={MESSAGES.noResults}
             action={
-              <Button variant="secondary" onClick={() => update({ khoi: null, 'trang-thai': null })}>
+              <Button variant="secondary" onClick={() => update({ khoi: null, mon: null, 'trang-thai': null })}>
                 Bỏ bộ lọc
               </Button>
             }
@@ -176,7 +202,7 @@ export default function CurriculumTopicsPage() {
         <CurriculumTopicFormDialog
           key={dialog.topic?.id ?? 'moi'}
           topic={dialog.topic}
-          defaults={{ grade, sortOrder: String(nextOrder), subject: all.find((t) => String(t.grade) === grade)?.subject ?? '' }}
+          defaults={{ sortOrder: String(nextOrder), gradeSubjectId: defaultGradeSubjectId(catalog.data, grade, gradeSubject) }}
           onClose={() => setDialog(null)}
           onSaved={(_saved, message) => {
             setDialog(null);

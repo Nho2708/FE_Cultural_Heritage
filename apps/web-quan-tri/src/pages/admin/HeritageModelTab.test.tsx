@@ -1,4 +1,4 @@
-import type { HeritageDetail, HeritageModel } from '@dsvhvn/dung-chung/api';
+import type { HeritageDetail, HeritageModel, ReconstructionStatus } from '@dsvhvn/dung-chung/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -425,6 +425,79 @@ describe('Biên tập di sản — tab Mô hình 3D', () => {
       expect(await screen.findByText('Gỡ mô hình 3D thành công.')).toBeInTheDocument();
       expect(calls.some((c) => c.path === '/admin/models/1' && c.method === 'DELETE')).toBe(true);
       expect(await screen.findByText('Di sản chưa có mô hình 3D.')).toBeInTheDocument();
+    });
+  });
+
+  describe('mô hình dựng từ hồ sơ dựng 3D', () => {
+    const dossier = (status: ReconstructionStatus) => ({ id: 7, title: 'Dựng lại Ngọ Môn', status });
+    const SCENE = '{"template":"pagoda-tower","params":{"tiers":7}}';
+
+    it('hồ sơ đang chờ duyệt: khóa sửa, thay tệp, gỡ, hiện và nói rõ lý do; vẫn xem thử được', async () => {
+      signInAs('ADMIN');
+      api({ models: [heritageModelOf(1, { dossier: dossier('REVIEWING') })] });
+      renderApp(PATH);
+
+      const reason = await screen.findByText('Mô hình đang chờ duyệt trong hồ sơ dựng 3D. Trả lại hồ sơ rồi mới sửa.');
+      for (const name of ['Hiện', 'Thay tệp', 'Sửa Cổng Ngọ Môn', 'Gỡ Cổng Ngọ Môn']) {
+        const button = screen.getByRole('button', { name });
+        expect(button).toBeDisabled();
+        expect(button).toHaveAccessibleDescription(reason.textContent!);
+      }
+      expect(screen.getByRole('button', { name: 'Xem thử' })).toBeEnabled();
+    });
+
+    it.each([
+      ['tệp .glb', {}],
+      ['Three.js', { fileFormat: 'THREEJS', fileUrl: 'threejs://pagoda-tower', sceneConfigJson: SCENE }],
+    ] as const)('hồ sơ đã xuất bản, mô hình %s: chỉ sửa thông tin và ghi công, không gửi nội dung 3D; vẫn ẩn được', async (_, kind) => {
+      signInAs('ADMIN');
+      const model = heritageModelOf(1, { ...kind, status: 'PUBLISHED', statusLabel: 'Đang hiển thị', dossier: dossier('PUBLISHED') });
+      const calls = api({ models: [model] }, (call) => (call.path === '/admin/models/1' && call.method === 'PUT' ? envelope(200, { data: model }) : undefined));
+      const user = userEvent.setup();
+      renderApp(PATH);
+
+      const row = (await screen.findByText(/Nội dung 3D đã được duyệt: chỉ sửa được thông tin/)).closest('li')!;
+      expect(within(row).getByRole('button', { name: 'Ẩn' })).toBeEnabled();
+      const replace = within(row).queryAllByRole<HTMLButtonElement>('button', { name: 'Thay tệp' });
+      expect(replace.filter((button) => !button.disabled)).toHaveLength(0);
+
+      await user.click(screen.getByRole('button', { name: 'Sửa Cổng Ngọ Môn' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Sửa mô hình 3D' });
+      expect(within(dialog).queryByLabelText(/Đường dẫn tệp khác/)).not.toBeInTheDocument();
+      expect(within(dialog).queryByLabelText(/Khuôn mẫu/)).not.toBeInTheDocument();
+      const title = within(dialog).getByLabelText('Tên mô hình');
+      await user.clear(title);
+      await user.type(title, 'Ngọ Môn thời Nguyễn');
+      await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+      await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+      const body = calls.find((c) => c.method === 'PUT')!.body as Record<string, unknown>;
+      expect(body).toMatchObject({ title: 'Ngọ Môn thời Nguyễn', fileUrl: null });
+      expect(body).not.toHaveProperty('sceneConfigJson');
+    });
+
+    it('ghi "Dựng từ hồ sơ …" kèm liên kết sang chi tiết hồ sơ', async () => {
+      signInAs('ADMIN');
+      api({ models: [heritageModelOf(1, { dossier: dossier('MODELING') }), heritageModelOf(2, { title: 'Mô hình tải từ ngoài' })] });
+      renderApp(PATH);
+
+      const link = await screen.findByRole('link', { name: 'Dựng lại Ngọ Môn' });
+      expect(link).toHaveAttribute('href', '/quan-tri/dung-mo-hinh-3d/7');
+      expect(link.closest('p')).toHaveTextContent('Dựng từ hồ sơ Dựng lại Ngọ Môn');
+      const other = screen.getByText('Mô hình tải từ ngoài').closest('li')!;
+      expect(within(other).queryByText(/Dựng từ hồ sơ/)).not.toBeInTheDocument();
+    });
+
+    it('hiện trực tiếp mô hình của hồ sơ chưa xuất bản: hiện câu từ chối của máy chủ', async () => {
+      signInAs('ADMIN');
+      const refusal = 'Không thể hiện mô hình 3D. Mô hình là kết quả của một hồ sơ dựng 3D chưa xuất bản. Hãy gửi duyệt và xuất bản hồ sơ đó.';
+      api({ models: [heritageModelOf(1, { title: 'Ngọ Môn bản nháp', status: 'DRAFT', statusLabel: 'Nháp' })] }, (call) =>
+        call.path === '/admin/models/1/show' ? envelope(422, { errorCode: 'BLOCKED', message: refusal }) : undefined,
+      );
+      const user = userEvent.setup();
+      renderApp(PATH);
+
+      await user.click(await screen.findByRole('button', { name: 'Hiện' }));
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
     });
   });
 });

@@ -1,7 +1,7 @@
 import { isWellFormedAccessCode, normalizeLessonCode } from '@dsvhvn/dung-chung';
-import { ApiError, errorMessage } from '@dsvhvn/dung-chung/api';
+import { ApiError, errorMessage, isLessonGateError } from '@dsvhvn/dung-chung/api';
 import { LessonLinksProvider, LessonView, type LessonLinks, type LessonPosition } from '@dsvhvn/dung-chung/lesson';
-import { ButtonLink, ErrorState, LoadingState } from '@dsvhvn/dung-chung/ui';
+import { ButtonLink, ErrorState, Icon, LoadingState } from '@dsvhvn/dung-chung/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo } from 'react';
 import { Navigate, useParams } from 'react-router';
@@ -16,7 +16,8 @@ import { albumQueryKey, homeQueryKey, takeQuizPath } from '../quiz/quizData';
 
 // Bài học (mở bằng mã trên đường dẫn /bai-hoc/<mã>; mã bài kiểm tra thì chuyển thẳng tới bài đó): lấy bài từ máy chủ rồi chọn bố cục theo cấp của lớp em (cấp 1 kể chuyện từng
 // bước, cấp 2 bài đọc và dòng thời gian, cấp 3 tài liệu). Học sinh không chọn bố cục. Mã sai, bài chưa xuất bản hoặc không thuộc
-// lớp của em đều hiện cùng một câu; nhập sai quá nhiều lần thì hiện câu chặn của máy chủ.
+// lớp của em đều hiện cùng một câu; nhập sai quá nhiều lần thì hiện câu chặn của máy chủ. Bài chưa mở cho em (cần học xong bài trước, hoặc chưa tới
+// giờ thầy cô hẹn) hiện ổ khóa và đúng câu của máy chủ, kèm lối về trang học để xem thứ tự bài.
 
 function CodeProblem({ message }: { message: string }) {
   return (
@@ -29,6 +30,31 @@ function CodeProblem({ message }: { message: string }) {
         </p>
         <div className="mt-6">
           <ButtonLink to={pathOf('enterCode')} size="lg">
+            Nhập mã khác
+          </ButtonLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LessonGate({ message }: { message: string }) {
+  return (
+    <section className="dsv-content dsv-section">
+      <title>Bài học chưa mở · DiViet</title>
+      <div className="mx-auto max-w-[560px] py-10">
+        <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
+          <Icon name="lock" size={28} />
+        </span>
+        <h1 className="mt-4 type-h1 text-on-surface">Bài học chưa mở</h1>
+        <p role="alert" className="mt-3 type-body-m text-on-surface-variant">
+          {message}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <ButtonLink to={pathOf('learnHome')} size="lg">
+            Về trang học
+          </ButtonLink>
+          <ButtonLink to={pathOf('enterCode')} variant="secondary" size="lg">
             Nhập mã khác
           </ButtonLink>
         </div>
@@ -91,6 +117,7 @@ export function LessonPage() {
 
   if (!valid) return <CodeProblem message="Mã gồm 8 ký tự, bắt đầu bằng BH (bài học) hoặc KT (bài kiểm tra). Em hãy kiểm tra lại mã thầy cô đã đưa." />;
   if (query.isError) {
+    if (isLessonGateError(query.error)) return <LessonGate message={query.error.message} />;
     const status = query.error instanceof ApiError ? query.error.status : 0;
     if (status === 404 || status === 429) return <CodeProblem message={errorMessage(query.error)} />;
     return (

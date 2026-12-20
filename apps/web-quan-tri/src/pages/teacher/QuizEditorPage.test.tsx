@@ -273,8 +273,7 @@ describe('Soạn bài kiểm tra: danh sách câu', () => {
     await user.click(await screen.findByRole('button', { name: 'Thêm câu từ ngân hàng' }));
     const dialog = await screen.findByRole('dialog', { name: 'Chọn câu từ ngân hàng' });
     expect(await within(dialog).findByText(/Chỉ hiện câu có dạng dùng được ở lớp cấp 2 \(Một đáp án đúng, Đúng\/Sai, Sắp xếp, Điền từ\)/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Câu đã duyệt về các di sản đã gắn với bài học/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /Di sản của bài/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Mặc định hiện câu về các di sản của bài học/)).toBeInTheDocument();
     expect(calls.find((c) => c.path.includes('question-candidates'))?.path).not.toContain('lessonHeritagesOnly');
     const existing = within(dialog).getByRole('checkbox', { name: /Chọn câu: Câu hỏi số 101/ });
     expect(existing).toBeChecked();
@@ -315,6 +314,55 @@ describe('Soạn bài kiểm tra: danh sách câu', () => {
       expect(last).toContain('difficultyLevel=HARD');
       expect(last).toContain('questionType=FILL_BLANK');
       expect(last).toContain('keyword=văn+miếu');
+    });
+  });
+
+  it('hộp chọn câu: bật mở rộng hoặc lọc nhiều di sản gửi includeAllHeritages và heritageIds để ghép đề tổng hợp', async () => {
+    signInAs('TEACHER');
+    const mixed = [
+      quizQuestionOf(101, 1, { heritageId: 11, heritageName: 'Hoàng thành Thăng Long' }),
+      quizQuestionOf(102, 2, { heritageId: 21, heritageName: 'Văn Miếu - Quốc Tử Giám' }),
+      quizQuestionOf(103, 3, { heritageId: 22, heritageName: 'Đô thị cổ Hội An' }),
+    ];
+    const calls = api(draft({ questions: mixed }), (call) => {
+      if (call.path.startsWith('/public/heritages')) {
+        return envelope(200, {
+          data: {
+            items: [
+              { id: 11, name: 'Hoàng thành Thăng Long', provinceName: 'Hà Nội', heritageType: 'TANGIBLE' },
+              { id: 21, name: 'Văn Miếu - Quốc Tử Giám', provinceName: 'Hà Nội', heritageType: 'TANGIBLE' },
+              { id: 22, name: 'Đô thị cổ Hội An', provinceName: 'Quảng Nam', heritageType: 'TANGIBLE' },
+            ],
+            page: 1,
+            pageSize: 30,
+            totalItems: 3,
+            totalPages: 1,
+          },
+        });
+      }
+      if (call.path.startsWith('/teacher/quizzes/9/question-candidates')) return envelope(200, { data: candidatePageOf([candidateOf(201)]) });
+      return undefined;
+    });
+    const user = userEvent.setup();
+    renderApp('/giao-vien/kiem-tra/9');
+
+    expect(await screen.findByTestId('quiz-tong-hop-di-san')).toHaveTextContent(
+      'Bài kiểm tra tổng hợp 3 di sản: Hoàng thành Thăng Long, Văn Miếu - Quốc Tử Giám, Đô thị cổ Hội An',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Thêm câu từ ngân hàng' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Chọn câu từ ngân hàng' });
+    await user.click(await within(dialog).findByRole('button', { name: 'Chọn nhiều di sản' }));
+    const picker = await screen.findByRole('dialog', { name: 'Chọn nhiều di sản để lọc câu hỏi' });
+    await user.click(await within(picker).findByRole('checkbox', { name: 'Chọn di sản Văn Miếu - Quốc Tử Giám' }));
+    await user.click(within(picker).getByRole('checkbox', { name: 'Chọn di sản Đô thị cổ Hội An' }));
+    await user.click(within(picker).getByRole('button', { name: 'Xong (2 di sản)' }));
+
+    await waitFor(() => {
+      const last = decodeURIComponent(calls.filter((c) => c.path.includes('question-candidates')).at(-1)?.path ?? '');
+      expect(last).toContain('includeAllHeritages=true');
+      expect(last).toContain('heritageIds=21');
+      expect(last).toContain('heritageIds=22');
     });
   });
 

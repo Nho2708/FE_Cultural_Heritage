@@ -7,10 +7,12 @@ import { pathOf } from '../access/screens';
 import { lessonPath } from '../lessons/lessonData';
 import { resultPath, takeQuizPath } from '../quiz/quizData';
 import { Bar } from '../quiz/Meters';
+import { PlanLessons } from './PlanLessons';
 import { HomeRecommendations } from './Recommendations';
 import { useStudentHome } from './useStudentHome';
 
-// Các khối học tập của trang học: bài kiểm tra em đang làm dở, bài kiểm tra còn mở, bài học của em (đã mở bằng mã), huy hiệu gần đây.
+// Các khối học tập của trang học: bài kiểm tra em đang làm dở, bài kiểm tra còn mở, bài học theo kế hoạch của lớp (có bài khóa), bài học của em
+// (đã mở bằng mã), huy hiệu gần đây.
 // Dữ liệu từ một lần gọi máy chủ. Hai cách trình bày theo cấp: cấp 2 thẻ cân bằng, cấp 3 danh sách dạng dòng. Cấp 1 có bố cục riêng ở trang học nên không dùng khối này.
 
 type Level = 2 | 3;
@@ -159,6 +161,8 @@ function Sections({ home, level }: { home: StudentHome; level: Level }) {
         </Section>
       )}
 
+      <PlanLessons lessons={home.planLessons} level={level} />
+
       {home.myLessons.length > 0 && (
         <Section id="bai-hoc-cua-em" title="Bài học của em" hint="Các bài học em đã mở bằng mã thầy cô đưa.">
           <List level={level}>
@@ -213,7 +217,7 @@ export function LearningSections({ level }: { level: Level }) {
   if (home.isPending) return <LoadingState rows={2} />;
   if (home.isError) return <ErrorState error={home.error} onRetry={() => void home.refetch()} />;
   const data = home.data;
-  const empty = data.inProgress.length === 0 && data.openQuizzes.length === 0 && data.myLessons.length === 0 && data.recentBadges.length === 0;
+  const empty = data.inProgress.length === 0 && data.openQuizzes.length === 0 && data.myLessons.length === 0 && data.recentBadges.length === 0 && (data.planLessons?.length ?? 0) === 0;
   if (empty) {
     return (
       <div className="flex flex-col gap-(--dsv-block-gap)">

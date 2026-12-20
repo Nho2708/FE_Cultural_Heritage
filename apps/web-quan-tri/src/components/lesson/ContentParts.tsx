@@ -121,16 +121,52 @@ export function AiPanel({ frame, quota, length, onLength, hasContent, composing,
   );
 }
 
+interface ManualGuideProps {
+  frame: LessonFrame;
+  disabled: boolean;
+  onApplyTemplate: () => void;
+}
+
+/** Hướng dẫn nhanh cấu trúc chuẩn theo cấp và nút điền khung mẫu soạn tay (không tốn lượt AI). */
+export function ManualGuide({ frame, disabled, onApplyTemplate }: ManualGuideProps) {
+  const levelGuide =
+    frame.level === 1
+      ? 'Tiêu đề · Tóm tắt · Kể chuyện (1-3 bước, mỗi bước cần chọn hình ảnh) · 1-10 Ý chính.'
+      : frame.level === 2
+        ? 'Tiêu đề · Tóm tắt · Nội dung đọc (2-4 phần) · ít nhất 1 Mốc thời gian · 1-10 Ý chính.'
+        : 'Tiêu đề · Tóm tắt · Nội dung đọc (3-6 phần) · ít nhất 1 Mốc thời gian · ít nhất 1 Đoạn trích tư liệu (có Nguồn) · 1-10 Ý chính.';
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-container/60 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="type-label text-on-surface">Soạn bài thủ công (không dùng AI · không tốn lượt)</p>
+        <p className="mt-0.5 type-body-s text-on-surface-variant">
+          Cấu trúc chuẩn Cấp {frame.level} khi xuất bản: {levelGuide}
+        </p>
+      </div>
+      <Button variant="secondary" size="sm" disabled={disabled} onClick={onApplyTemplate}>
+        Điền khung mẫu soạn tay
+      </Button>
+    </div>
+  );
+}
+
 interface KeyPointsEditorProps {
   points: string[];
   readOnly: boolean;
+  error?: string;
+  itemErrors?: Map<number, string>;
   onChange: (points: string[]) => void;
 }
 
-export function KeyPointsEditor({ points, readOnly, onChange }: KeyPointsEditorProps) {
+export function KeyPointsEditor({ points, readOnly, error, itemErrors, onChange }: KeyPointsEditorProps) {
   const set = (index: number, value: string) => onChange(points.map((p, i) => (i === index ? value : p)));
+  const hasAnyError = Boolean(error) || (itemErrors !== undefined && itemErrors.size > 0);
   return (
-    <section aria-labelledby="y-chinh" className="rounded-md border border-border bg-surface p-4">
+    <section
+      aria-labelledby="y-chinh"
+      className={cn('rounded-md border bg-surface p-4', hasAnyError ? 'border-danger' : 'border-border')}
+    >
       <div className="flex flex-wrap items-baseline gap-2">
         <h4 id="y-chinh" className="type-label text-on-surface">
           Ý chính
@@ -139,6 +175,11 @@ export function KeyPointsEditor({ points, readOnly, onChange }: KeyPointsEditorP
           đóng khung ở cuối bài · {LESSON_LIMITS.minKeyPoints}-{LESSON_LIMITS.maxKeyPoints} ý · mỗi ý tối đa {LESSON_LIMITS.keyPointMaxLength} ký tự
         </span>
       </div>
+      {error && (
+        <p role="alert" className="mt-2 type-body-s text-danger">
+          {error}
+        </p>
+      )}
       <ul className="mt-3 flex flex-col gap-2">
         {points.map((point, index) => (
           <li key={index} className="flex items-start gap-2">
@@ -146,6 +187,10 @@ export function KeyPointsEditor({ points, readOnly, onChange }: KeyPointsEditorP
               label={`Ý chính ${index + 1}`}
               readOnly={readOnly}
               value={point}
+              error={
+                itemErrors?.get(index) ??
+                (index === 0 && error && points.every((p) => p.trim() === '') ? 'Vui lòng nhập ít nhất 1 ý chính.' : undefined)
+              }
               maxLength={LESSON_LIMITS.keyPointMaxLength}
               containerClassName="min-w-0 flex-1 [&>label]:sr-only"
               onChange={(e) => set(index, e.target.value)}

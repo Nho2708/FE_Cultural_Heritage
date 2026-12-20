@@ -19,7 +19,7 @@ import { ModelFileField } from './ModelFileField';
 
 // Khai báo hoặc sửa mô hình 3D của di sản (tab Mô hình 3D). Thêm mới: tải tệp .glb từ máy lên hoặc dán đường dẫn của tệp đã có trong kho tệp
 // của nền tảng; ghi công bắt buộc đủ ba phần (tác giả, giấy phép mở, nguồn). Sửa: thông tin và ghi công; điền đường dẫn tệp khác trong kho thì
-// thay tệp, để trống thì giữ tệp. Tệp được kiểm ngay khi chọn (đuôi, 15 MB, đầu tệp glTF 2.0); backend kiểm lại theo nội dung. Mở dialog bằng
+// thay tệp, để trống thì giữ tệp. Mô hình đã duyệt qua hồ sơ dựng 3D (cả .glb và Three.js) thì không có ô tệp, chỉ sửa thông tin. Tệp được kiểm ngay khi chọn (đuôi, 15 MB, đầu tệp glTF 2.0); backend kiểm lại theo nội dung. Mở dialog bằng
 // cách gắn vào cây khi cần để mỗi lần mở là một biểu mẫu mới.
 
 type Source = 'upload' | 'path';
@@ -82,6 +82,7 @@ export function ModelFormDialog({ heritageId, heritageName, model, initialSource
   };
 
   const editing = model !== null;
+  const approved = model?.dossier?.status === 'PUBLISHED';
   const mode = editing ? ({ kind: 'edit' } as const) : source === 'upload' ? ({ kind: 'upload', file } as const) : ({ kind: 'path' } as const);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -128,7 +129,11 @@ export function ModelFormDialog({ heritageId, heritageName, model, initialSource
     <Modal
       open
       title={editing ? 'Sửa mô hình 3D' : 'Thêm mô hình 3D'}
-      description={`Mô hình 3D của di sản ${heritageName}. Chỉ nhận tệp .glb giấy phép mở, kèm ghi công đầy đủ: tác giả, giấy phép và nguồn.`}
+      description={
+        approved
+          ? `Mô hình 3D của di sản ${heritageName}. Nội dung 3D đã được duyệt qua hồ sơ nên giữ nguyên; chỉ sửa thông tin và ghi công.`
+          : `Mô hình 3D của di sản ${heritageName}. Chỉ nhận tệp .glb giấy phép mở, kèm ghi công đầy đủ: tác giả, giấy phép và nguồn.`
+      }
       size="panel"
       busy={saving}
       onClose={onClose}
@@ -146,7 +151,7 @@ export function ModelFormDialog({ heritageId, heritageName, model, initialSource
 
         {!editing && source === 'upload' && <ModelFileField file={file} error={errors.file} disabled={saving} onChange={(picked) => void pickFile(picked)} />}
 
-        {(editing || source === 'path') && (
+        {(editing ? !approved : source === 'path') && (
           <TextField
             label={editing ? 'Đường dẫn tệp khác (không bắt buộc)' : 'Đường dẫn tệp mô hình'}
             name="fileUrl"

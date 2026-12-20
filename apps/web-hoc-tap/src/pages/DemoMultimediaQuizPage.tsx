@@ -1,5 +1,5 @@
 import { hasAnswer } from '@dsvhvn/dung-chung';
-import type { AttemptQuestion, ModelFormat, QuestionSubmission, StudentQuestionReview } from '@dsvhvn/dung-chung/api';
+import type { AttemptQuestion, ModelFormat, QuestionSubmission, StudentQuestionReview, StudentResource } from '@dsvhvn/dung-chung/api';
 import { LessonThemeScope } from '@dsvhvn/dung-chung/lesson';
 import { THREEJS_TEMPLATE_OPTIONS } from '@dsvhvn/dung-chung/procedural3d';
 import { Badge, Button, Icon, InlineMessage } from '@dsvhvn/dung-chung/ui';
@@ -10,7 +10,7 @@ import { QuestionReview } from '../quiz/QuestionReview';
 import type { QuizLevel } from '../quiz/QuestionInput';
 
 // Màn hình trình diễn cục bộ (chỉ bật ở môi trường DEV) để kiểm thử và tập demo luồng Quiz đa phương tiện
-// (Ảnh phóng to, Âm thanh, Video, Mô hình 3D tải theo bấm nút, Tư liệu Cấp 3) trước khi Backend hoàn thiện ERD v5.
+// (Ảnh phóng to, Âm thanh, Video, Mô hình 3D tải theo bấm nút, Tư liệu Cấp 3) mà không cần tạo bài kiểm tra thật. Dữ liệu mẫu cùng dạng học liệu của máy chủ.
 
 function encodeBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -107,6 +107,11 @@ const EXPLANATIONS: Record<number, string> = {
   9005: 'Theo tư liệu Đại Nam Nhất Thống Chí, vị trí quy hoạch kinh đô bám theo trục sông Hương — núi Ngự tạo thế phong thủy hài hòa.',
 };
 
+/** Học liệu mẫu đúng dạng máy chủ trả cho học sinh. */
+function demoResource(fields: Pick<StudentResource, 'id' | 'type' | 'url' | 'title'> & Partial<StudentResource>): StudentResource {
+  return { posterUrl: null, altText: null, startSecond: null, endSecond: null, cameraOrbit: null, credit: null, embed: false, ...fields };
+}
+
 function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuestion[] {
   const huePoster = live.imageUrl ?? createHeritagePosterDataUri('Ngọ Môn — Kinh thành Huế', 'Ảnh minh họa di sản (bấm để phóng to)', '#6b2d1b');
   const drumPoster = live.modelPosterUrl ?? createHeritagePosterDataUri('Mô hình 3D Di sản Việt Nam', 'Ảnh xem trước nhẹ — bấm nút 3D để tải & xoay', '#234236');
@@ -121,9 +126,6 @@ function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuest
       typeName: 'Một đáp án đúng · Hình ảnh',
       content: 'Quan sát hình ảnh kiến trúc di sản trên: công trình nào gắn liền với lầu Ngũ Phụng tại Kinh thành Huế?',
       imageUrl: huePoster,
-      audioUrl: null,
-      videoUrl: null,
-      model3d: null,
       passage: null,
       passageSource: null,
       options: [
@@ -151,9 +153,7 @@ function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuest
       typeName: 'Một đáp án đúng · Âm thanh',
       content: 'Hãy nghe đoạn âm thanh ngũ cung minh họa và cho biết loại hình nghệ thuật nào được UNESCO ghi danh năm 2003 tại Việt Nam?',
       imageUrl: null,
-      audioUrl: audioUri,
-      videoUrl: null,
-      model3d: null,
+      resources: [demoResource({ id: 1, type: 'AUDIO', url: audioUri, title: 'Giai điệu ngũ cung minh họa' })],
       passage: null,
       passageSource: null,
       options: [
@@ -181,9 +181,7 @@ function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuest
       typeName: 'Đúng / Sai · Video tư liệu',
       content: 'Video tư liệu về di sản giúp người học quan sát trình diễn và không gian lễ hội. Nhận định sau đúng hay sai: Không gian văn hóa Cồng chiêng Tây Nguyên gắn với các nghi lễ cộng đồng?',
       imageUrl: null,
-      audioUrl: null,
-      videoUrl: SAMPLE_VIDEO_URL,
-      model3d: null,
+      resources: [demoResource({ id: 2, type: 'VIDEO', url: SAMPLE_VIDEO_URL, title: 'Video tư liệu di sản' })],
       passage: null,
       passageSource: null,
       options: [
@@ -209,16 +207,19 @@ function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuest
       typeName: 'Một đáp án đúng · Mô hình 3D nhẹ',
       content: 'Bấm "Mở & xoay mô hình 3D" để quan sát trực quan (chỉ tải tệp .glb khi học sinh bấm mở). Lợi ích lớn nhất của chế độ tải 3D theo tương tác trong bài Quiz là gì?',
       imageUrl: null,
-      audioUrl: null,
-      videoUrl: null,
-      model3d: {
-        title: live.heritageName ? `3D ${live.heritageName} (dữ liệu thật)` : 'Nhà bia & Bia Tiến sĩ Văn Miếu (Three.js nhẹ)',
-        fileUrl: live.modelUrl ?? 'threejs://stele-pavilion',
-        fileFormat: live.modelUrl ? live.modelFormat : 'THREEJS',
-        sceneConfigJson: live.modelUrl ? live.modelSceneConfigJson : DEFAULT_THREEJS_DEMO_CONFIG,
-        posterUrl: drumPoster,
-        credit: live.modelCredit ?? 'Chế độ tải 3D theo tương tác DiViet',
-      },
+      resources: [
+        demoResource({
+          id: 3,
+          type: 'MODEL_3D',
+          title: live.modelUrl && live.heritageName ? `${live.heritageName} (dữ liệu thật)` : 'Nhà bia & Bia Tiến sĩ Văn Miếu (Three.js nhẹ)',
+          url: live.modelUrl ?? 'threejs://stele-pavilion',
+          fileFormat: live.modelUrl ? live.modelFormat : 'THREEJS',
+          sceneConfigJson: live.modelUrl ? live.modelSceneConfigJson : DEFAULT_THREEJS_DEMO_CONFIG,
+          posterUrl: drumPoster,
+          altText: 'Mô hình 3D của di sản để xoay và quan sát',
+          credit: live.modelCredit ?? 'Chế độ tải 3D theo tương tác DiViet',
+        }),
+      ],
       passage: null,
       passageSource: null,
       options: [
@@ -246,9 +247,6 @@ function buildQuestions(audioUri: string, live: LiveMediaOverride): AttemptQuest
       typeName: 'Đọc tư liệu · Lịch sử + Ảnh',
       content: 'Dựa vào đoạn tư liệu lịch sử và hình ảnh minh họa, yếu tố địa lý nào đóng vai trò tiền án và minh đường tự nhiên của Kinh thành Huế?',
       imageUrl: docPoster,
-      audioUrl: null,
-      videoUrl: null,
-      model3d: null,
       passage:
         'Kinh thành Phú Xuân tọa lạc ở bờ Bắc sông Hương, phía trước lấy núi Ngự Bình làm bình phong, hai cồn Hến và Dã Viên làm Tả Thanh Long, Hữu Bạch Hổ chầu vào.',
       passageSource: 'Đại Nam Nhất Thống Chí — Quốc sử quán triều Nguyễn (lược trích)',
@@ -394,7 +392,7 @@ export function DemoMultimediaQuizPage() {
           <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="warning">Bản xem trước DEV (chưa cần sửa ERD/DB)</Badge>
+                <Badge tone="warning">Bản xem trước DEV (không lưu dữ liệu)</Badge>
                 <Badge tone={liveStatus === 'loaded' ? 'success' : 'neutral'}>
                   {liveStatus === 'loaded' ? 'Đã ghép ảnh/3D từ API công khai' : 'Dữ liệu mẫu cục bộ + SVG/WAV'}
                 </Badge>

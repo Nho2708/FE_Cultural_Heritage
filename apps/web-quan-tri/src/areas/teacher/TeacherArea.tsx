@@ -5,12 +5,12 @@ import { teacherNav } from '../../components/layout/navigation';
 import { useAuth } from '../../lib/auth/context';
 
 // Khu giáo viên /giao-vien. Tải lười: chunk này chỉ tải khi người dùng là giáo viên.
-// Thanh bên: Lớp học · Bài học · Ngân hàng câu hỏi · Bài kiểm tra. Thanh báo gói hết hiệu lực thêm khi có API cho giáo
+// Thanh bên gom theo mô-đun (xem navigation.ts). Thanh báo gói hết hiệu lực thêm khi có API cho giáo
 // viên đọc gói của trường (cùng đồng hồ hạn mức AI).
 export default function TeacherArea({ children }: { children?: ReactNode }) {
   const { user } = useAuth();
   return (
-    <AreaLayout title="Khu giáo viên" context={user?.organization?.name} root={AREA_ROOT.teacher} items={teacherNav(user?.role)}>
+    <AreaLayout title="Khu giáo viên" context={user?.organization?.name} root={AREA_ROOT.teacher} groups={teacherNav(user?.role)}>
       {children}
     </AreaLayout>
   );

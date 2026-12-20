@@ -290,6 +290,8 @@ export const zhHans: Strings = {
     viewEvents: (n) => `查看 ${n} 个事件`,
     noEvents: '这个时期暂无事件。',
     latest: (date, name) => `最近节点：${date} — ${name}`,
+    verified: '已核实',
+    verifiedSources: '核对来源：',
     perHeritage: '每处遗产都有自己的时间线，没有适用于所有遗产的统一时间轴。',
     loading: '正在加载时间线…',
     pickerKicker: '时间线',

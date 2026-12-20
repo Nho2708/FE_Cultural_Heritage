@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { levelOneStations, type LevelOneStation } from '@dsvhvn/dung-chung';
+import { levelOneStations, lockedLessonText, notOpenYetText, type LevelOneStation } from '@dsvhvn/dung-chung';
 import type { StudentHome } from '@dsvhvn/dung-chung/api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,8 +9,9 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { StarRow } from './parts';
 import { pathHeight, roadSegments, stationPoints, type PathPoint } from './pathLayout';
 
-// Con đường các bài học của lớp ở trang học cấp 1: mỗi bài thầy cô đã xuất bản là một trạm theo đúng thứ tự học, không khóa bài nào.
+// Con đường các bài học của lớp ở trang học cấp 1: mỗi bài thầy cô đã giao là một trạm theo thứ tự kế hoạch dạy học.
 // Trạm đã xong có dấu tích và sao nhỏ, trạm hiện tại nền xanh có vòng sáng và bong bóng "Học tiếp", trạm còn lại nhạt hơn nhưng vẫn bấm được.
+// Bài cần học xong bài trước hoặc chưa tới giờ mở (máy chủ báo) là trạm khóa: ổ khóa, lời nhắc dưới tên bài, không bấm được.
 // Cuối đường là trạm Album di sản. Trạng thái thể hiện bằng hình nên em chưa đọc được chữ vẫn hiểu.
 
 const DOT = 80;
@@ -65,9 +66,13 @@ function StationView({ station, point, onPress }: { station: LevelOneStation; po
   const { lesson, state } = station;
   const title = lesson.title ?? t('hs.one.untitled');
   const now = state === 'current';
+  const locked = state === 'locked';
   const size = now ? DOT_NOW : DOT;
+  const note = locked ? (lesson.locked ? lockedLessonText(lesson.previousLessonTitle) : notOpenYetText(null)) : null;
   const label =
-    state === 'done'
+    locked
+      ? t('hs.one.stationLocked', { title, note })
+      : state === 'done'
       ? lesson.stars !== null
         ? t('hs.one.stationStars', { title, count: lesson.stars })
         : t('hs.one.stationDone', { title })
@@ -79,7 +84,9 @@ function StationView({ station, point, onPress }: { station: LevelOneStation; po
       ? { backgroundColor: theme.color.primary, borderBottomWidth: 5, borderColor: theme.color.primaryActive }
       : state === 'current'
         ? { backgroundColor: theme.color.primary, borderWidth: 4, borderColor: theme.color.surface }
-        : { backgroundColor: theme.color.surface, borderWidth: 3, borderColor: theme.color.primaryContainer };
+        : locked
+          ? { backgroundColor: theme.color.surfaceContainerLow, borderWidth: 3, borderStyle: 'dashed' as const, borderColor: theme.color.border }
+          : { backgroundColor: theme.color.surface, borderWidth: 3, borderColor: theme.color.primaryContainer };
   return (
     <View style={[local.station, { left: point.x - SLOT / 2, top: point.y - DOT_NOW / 2 }]} pointerEvents="box-none">
       {now ? (
@@ -92,18 +99,29 @@ function StationView({ station, point, onPress }: { station: LevelOneStation; po
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
+          accessibilityState={{ disabled: locked }}
+          disabled={locked}
           onPress={onPress}
           style={({ pressed }) => [local.dot, { width: size, height: size, borderRadius: size / 2, opacity: pressed ? 0.85 : 1 }, dotStyle]}
         >
-          <Ionicons name={state === 'done' ? 'checkmark' : state === 'current' ? 'play' : 'book'} size={38} color={state === 'open' ? theme.color.primary : theme.color.onPrimary} />
+          <Ionicons
+            name={locked ? 'lock-closed' : state === 'done' ? 'checkmark' : state === 'current' ? 'play' : 'book'}
+            size={locked ? 34 : 38}
+            color={locked ? theme.color.onSurfaceVariant : state === 'open' ? theme.color.primary : theme.color.onPrimary}
+          />
         </Pressable>
       </View>
       <Text
         numberOfLines={2}
-        style={[local.name, { color: state === 'open' ? theme.color.onSurfaceVariant : theme.color.onBackground, fontWeight: state === 'open' ? '600' : '700' }]}
+        style={[local.name, { color: state === 'open' || locked ? theme.color.onSurfaceVariant : theme.color.onBackground, fontWeight: state === 'open' || locked ? '600' : '700' }]}
       >
         {title}
       </Text>
+      {note ? (
+        <Text numberOfLines={3} style={[local.note, { color: theme.color.onSurfaceVariant }]}>
+          {note}
+        </Text>
+      ) : null}
       {state === 'done' && lesson.stars !== null ? <StarRow count={lesson.stars} size={18} /> : null}
     </View>
   );
@@ -174,4 +192,5 @@ const local = StyleSheet.create({
   glow: { position: 'absolute', top: -8, opacity: 0.35 },
   bubble: { position: 'absolute', bottom: '100%', marginBottom: -6, paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, borderWidth: 2, zIndex: 2 },
   name: { fontSize: 18, lineHeight: 23, textAlign: 'center', paddingHorizontal: 6, borderRadius: 8, overflow: 'hidden' },
+  note: { fontSize: 15, lineHeight: 20, textAlign: 'center', paddingHorizontal: 4 },
 });

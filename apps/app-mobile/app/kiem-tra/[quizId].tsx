@@ -1,5 +1,5 @@
 import { formatDateTime } from '@dsvhvn/dung-chung';
-import { ApiError, type StudentAttempt, type StudentAttemptResult, type StudentQuizIntro } from '@dsvhvn/dung-chung/api';
+import { ApiError, isLessonGateError, type StudentAttempt, type StudentAttemptResult, type StudentQuizIntro } from '@dsvhvn/dung-chung/api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -54,6 +54,8 @@ export default function TakeQuiz() {
   const [attempt, setAttempt] = useState<StudentAttempt | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  // Bài học của bài kiểm tra chưa mở cho em (cần học xong bài trước, chưa tới giờ mở): câu của máy chủ hiện ở khung nhắc thường, không phải lỗi.
+  const [startGated, setStartGated] = useState(false);
   const autoStarted = useRef(false);
 
   const intro = useQuery({
@@ -68,6 +70,7 @@ export default function TakeQuiz() {
   const start = useCallback(async () => {
     setStarting(true);
     setStartError(null);
+    setStartGated(false);
     try {
       const { data: started } = await studentApi.startAttempt(quizId);
       setAttempt(started);
@@ -76,6 +79,7 @@ export default function TakeQuiz() {
         router.replace({ pathname: '/ket-qua/[luot]', params: { luot: String(attemptId) } });
         return;
       }
+      setStartGated(isLessonGateError(error));
       setStartError(serverErrorText(error, t('hs.common.error')));
     } finally {
       setStarting(false);
@@ -143,7 +147,7 @@ export default function TakeQuiz() {
       {data.action === 'VIEW_RESULT' ? <Txt>{t('hs.quiz.introDone')}</Txt> : null}
       {data.notice ? <Notice text={data.notice} /> : null}
       {open ? <Notice text={timed ? t('hs.quiz.onceTimed') : t('hs.quiz.once')} /> : null}
-      {startError ? <Notice tone="error" text={startError} /> : null}
+      {startError ? <Notice tone={startGated ? 'info' : 'error'} text={startError} /> : null}
       {open ? <Button label={data.action === 'CONTINUE' ? t('hs.lesson.continue') : t('hs.quiz.begin')} loading={starting} onPress={() => void start()} full /> : null}
       {data.action === 'VIEW_RESULT' && data.attemptId !== null ? <Button label={t('hs.lesson.viewResult')} onPress={viewResult} full /> : null}
       <Button label={open ? t('hs.quiz.later') : t('hs.quiz.close')} variant="secondary" onPress={later} full />

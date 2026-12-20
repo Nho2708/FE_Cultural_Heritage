@@ -1,15 +1,14 @@
 import { splitApiError } from '@dsvhvn/dung-chung';
-import type { ClassRoom, DuplicateLessonResult, LessonLibraryItem } from '@dsvhvn/dung-chung/api';
-import { Badge, Button, CheckboxField, ErrorState, Icon, InlineMessage, LoadingState, Modal, SelectField } from '@dsvhvn/dung-chung/ui';
-import { useQuery } from '@tanstack/react-query';
+import type { DuplicateLessonResult, LessonLibraryItem } from '@dsvhvn/dung-chung/api';
+import { Badge, Button, CheckboxField, Icon, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
 import { useState, type FormEvent } from 'react';
-import { classesApi } from '../../lib/api/classroomEndpoints';
 import { lessonLibraryApi } from '../../lib/api/libraryEndpoints';
-import { queryKeys } from '../../lib/api/queryKeys';
+import { GradeSubjectSelect } from './GradeSubjectSelect';
+import { activeGrades, defaultGradeSubject, findGradeSubject, useGradeCatalog, useMyClasses } from './gradeSubjects';
 
-// Dùng một bài mẫu cho lớp của mình: chọn một lớp (khối lớp hiện kèm để tránh chọn nhầm cấp) và, nếu bài mẫu có bài kiểm tra, chọn chép kèm.
-// Tạo bài Nháp mới ở lớp đó bằng cách nhân bản bài mẫu (bỏ di sản đã ẩn; lớp khác cấp thì kèm lời nhắc cấp); bài mẫu gốc không đổi.
-// Cần gói hiệu lực; không tốn lượt AI.
+// Dùng một bài mẫu: chọn môn học của khối cho bài mới (chọn sẵn môn của khối của bài mẫu; khối khác cấp thì kèm lời nhắc cấp) và, nếu bài mẫu
+// có bài kiểm tra, chọn chép kèm. Tạo bài Nháp mới chưa giao lớp nào bằng cách nhân bản bài mẫu (bỏ di sản đã ẩn); bài mẫu gốc không đổi.
+// Sau khi xuất bản, thầy cô giao bài cho các lớp. Cần gói hiệu lực; không tốn lượt AI.
 
 interface Props {
   item: Pick<LessonLibraryItem, 'id' | 'title' | 'schoolLevel' | 'grade' | 'quizCount'>;
@@ -18,36 +17,38 @@ interface Props {
 }
 
 export function UseSampleDialog({ item, onDone, onClose }: Props) {
-  const [target, setTarget] = useState('');
+  /** `undefined`: thầy cô chưa chọn, dùng môn chọn sẵn. */
+  const [picked, setPicked] = useState<number | null | undefined>(undefined);
   const [includeQuizzes, setIncludeQuizzes] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const classes = useQuery({
-    queryKey: queryKeys.classList({ page: 1, pageSize: 100 }),
-    queryFn: () => classesApi.list({ page: 1, pageSize: 100 }).then((r) => r.data),
-  });
-  const options: ClassRoom[] = classes.data?.items ?? [];
-  const chosen = options.find((c) => String(c.id) === target);
+  // Chọn sẵn môn của khối của bài mẫu; khối đó không có môn đang dùng thì lấy môn của khối có lớp thầy cô dạy.
+  const catalog = useGradeCatalog();
+  const classes = useMyClasses();
+  const preset = defaultGradeSubject(catalog.data, [item.grade, ...activeGrades(classes.data?.items)]);
+  const target = picked === undefined ? preset : picked;
+  const chosen = findGradeSubject(catalog.data, target);
+
   const hasQuizzes = item.quizCount > 0;
-  const differentLevel = chosen !== undefined && chosen.schoolLevel !== item.schoolLevel;
+  const differentLevel = chosen !== null && chosen.schoolLevel !== item.schoolLevel;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
-    if (!chosen) {
-      setFieldError('Vui lòng chọn lớp.');
+    if (target === null) {
+      setFieldError('Vui lòng chọn môn học của khối.');
       return;
     }
     setFieldError(null);
     setSaving(true);
     try {
-      const { data } = await lessonLibraryApi.use(item.id, { targetClassId: chosen.id, includeQuizzes: hasQuizzes && includeQuizzes });
+      const { data } = await lessonLibraryApi.use(item.id, { gradeSubjectId: target, includeQuizzes: hasQuizzes && includeQuizzes });
       onDone(data);
     } catch (err) {
-      const failure = splitApiError<'targetClassId'>(err, ['targetClassId']);
-      setFieldError(failure.fields.targetClassId ?? null);
+      const failure = splitApiError<'gradeSubjectId'>(err, ['gradeSubjectId']);
+      setFieldError(failure.fields.gradeSubjectId ?? null);
       setError(failure.form);
     } finally {
       setSaving(false);
@@ -55,7 +56,7 @@ export function UseSampleDialog({ item, onDone, onClose }: Props) {
   };
 
   return (
-    <Modal open title="Dùng bài mẫu cho lớp" size="panel" busy={saving} onClose={onClose}>
+    <Modal open title="Dùng bài mẫu" size="panel" busy={saving} onClose={onClose}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
         {error && <InlineMessage tone="danger">{error}</InlineMessage>}
         <div>
@@ -72,33 +73,17 @@ export function UseSampleDialog({ item, onDone, onClose }: Props) {
           </div>
         </div>
 
-        {classes.isPending ? (
-          <LoadingState rows={1} />
-        ) : classes.isError ? (
-          <ErrorState error={classes.error} onRetry={() => void classes.refetch()} />
-        ) : options.length === 0 ? (
-          <InlineMessage tone="info">Thầy cô chưa có lớp nào. Hãy tạo lớp ở màn hình Lớp học rồi quay lại dùng bài mẫu.</InlineMessage>
-        ) : (
-          <SelectField
-            label="Lớp"
-            name="targetClassId"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            error={fieldError}
-            hint="Chỉ hiện các lớp của thầy cô; khối lớp hiện kèm để tránh chọn nhầm cấp."
-            options={[
-              { value: '', label: 'Chọn lớp' },
-              ...options.map((c) => ({
-                value: String(c.id),
-                label: `${c.name} · Khối ${c.grade} · Cấp ${c.schoolLevel}${c.schoolLevel !== item.schoolLevel ? ' (khác cấp bài mẫu)' : ''}`,
-              })),
-            ]}
-          />
-        )}
+        <GradeSubjectSelect
+          label="Môn học của khối của bài mới"
+          value={target}
+          error={fieldError}
+          hint="Chọn sẵn môn của khối của bài mẫu. Sau khi xuất bản, thầy cô giao bài cho các lớp cùng khối."
+          onChange={(id) => setPicked(id)}
+        />
 
         {chosen && differentLevel && (
           <InlineMessage tone="warning">
-            Lớp {chosen.name} thuộc cấp {chosen.schoolLevel}, khác cấp {item.schoolLevel} của bài mẫu. Nội dung đang theo khung của cấp bài mẫu; thầy cô nên xem lại hoặc
+            Khối {chosen.grade} thuộc cấp {chosen.schoolLevel}, khác cấp {item.schoolLevel} của bài mẫu. Nội dung đang theo khung của cấp bài mẫu; thầy cô nên xem lại hoặc
             nhờ AI soạn lại cho đúng cấp.
             {hasQuizzes && includeQuizzes && ` Câu hỏi có dạng không dùng được ở cấp ${chosen.schoolLevel} sẽ không được chép.`}
           </InlineMessage>
@@ -119,14 +104,14 @@ export function UseSampleDialog({ item, onDone, onClose }: Props) {
         )}
 
         <p className="type-body-s text-on-surface-variant">
-          Bài học mới ở trạng thái Nháp, chưa có mã bài học. Di sản đã ẩn không được chép. Dùng bài mẫu không tốn lượt AI và không thay đổi bài mẫu gốc.
+          Bài học mới ở trạng thái Nháp, chưa giao lớp nào. Di sản đã ẩn không được chép. Dùng bài mẫu không tốn lượt AI và không thay đổi bài mẫu gốc.
         </p>
 
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Hủy
           </Button>
-          <Button type="submit" loading={saving} disabled={options.length === 0}>
+          <Button type="submit" loading={saving}>
             <Icon name="copy" size={16} />
             Dùng bài mẫu
           </Button>

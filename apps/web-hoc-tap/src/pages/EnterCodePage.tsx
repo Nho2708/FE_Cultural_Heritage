@@ -1,5 +1,5 @@
 import { isWellFormedAccessCode, normalizeLessonCode } from '@dsvhvn/dung-chung';
-import { ApiError, errorMessage } from '@dsvhvn/dung-chung/api';
+import { ApiError, errorMessage, isLessonGateError } from '@dsvhvn/dung-chung/api';
 import { Button, Icon, InlineMessage, TextField } from '@dsvhvn/dung-chung/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -13,7 +13,8 @@ import { takeQuizPath } from '../quiz/quizData';
 // Nhập mã: em gõ tay mã bài học (BH…) hoặc mã bài kiểm tra (KT…) thầy cô đưa cho lớp (không quét mã QR); mã bài kiểm tra vào thẳng bài đó.
 // Mã tự viết hoa, bỏ khoảng trắng và dấu gạch ("bh 7f3-k2q" vẫn đúng). Mã sai dạng báo ngay, không gọi máy chủ. Mã đúng dạng thì máy chủ kiểm: mã sai, bài chưa xuất bản hoặc không thuộc lớp của em
 // đều nhận cùng một câu (không cho biết mã có ở lớp khác hay không) và tính vào giới hạn nhập sai; nhập sai quá nhiều lần thì bị chặn
-// một lúc, mã đúng cũng chưa mở được. Dưới ô nhập là các mã em đã mở gần đây trên máy này.
+// một lúc, mã đúng cũng chưa mở được. Mã đúng nhưng bài chưa mở cho em (cần học xong bài trước, hoặc chưa tới giờ thầy cô hẹn) thì hiện câu của
+// máy chủ trong khung nhắc riêng, không coi là nhập sai mã. Dưới ô nhập là các mã em đã mở gần đây trên máy này.
 
 export function EnterCodePage() {
   const { user } = useAuth();
@@ -22,12 +23,14 @@ export function EnterCodePage() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [gate, setGate] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const recent = useMemo(() => (user ? readRecentLessons(user.id) : []), [user]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBlocked(false);
+    setGate(null);
     const code = normalizeLessonCode(text);
     if (code === '') return setError('Vui lòng nhập mã.');
     if (!isWellFormedAccessCode(code)) {
@@ -39,6 +42,10 @@ export function EnterCodePage() {
       const lesson = await queryClient.fetchQuery({ queryKey: lessonQueryKey(code), queryFn: lessonQueryFn(code), staleTime: 30_000 });
       void navigate(lesson.focusQuizId ? takeQuizPath(lesson.accessCode, lesson.focusQuizId) : lessonPath(code));
     } catch (err) {
+      if (isLessonGateError(err)) {
+        setGate(err.message);
+        return;
+      }
       setBlocked(err instanceof ApiError && err.status === 429);
       setError(errorMessage(err));
     } finally {
@@ -79,7 +86,15 @@ export function EnterCodePage() {
               Mở
             </Button>
           </div>
-          {!error && (
+          {gate && (
+            <InlineMessage tone="warning" className="mt-3">
+              <span className="flex items-start gap-2">
+                <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
+                <span>{gate}</span>
+              </span>
+            </InlineMessage>
+          )}
+          {!error && !gate && (
             <p className="mt-3 flex items-start gap-2 type-body-s text-on-surface-variant">
               <Icon name="info" size={16} className="mt-0.5 shrink-0" />
               Mã tự viết hoa và bỏ khoảng trắng khi em gõ. Mã chỉ mở được bài của lớp em.

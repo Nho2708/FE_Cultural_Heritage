@@ -1,12 +1,15 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react';
-import { errorMessage, type Generate3dSceneResponse, type HeritageModel } from '@dsvhvn/dung-chung/api';
+import { errorMessage, type ApiResult, type Generate3dSceneResponse, type HeritageModel, type ReconstructionSceneInput } from '@dsvhvn/dung-chung/api';
 import {
   getTemplateOption,
   parseSceneConfigJson,
   presetForSlug,
+  THREEJS_TEMPLATE_OPTIONS,
   type ProceduralModelConfig,
+  type TemplateId,
 } from '@dsvhvn/dung-chung/procedural3d';
 import { Button, CheckboxField, Icon, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
+import { splitApiError } from '@dsvhvn/dung-chung';
 import { adminModelsApi } from '../../lib/api/endpoints';
 
 const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/viewer'));
@@ -18,20 +21,27 @@ interface ThreeJsModelDialogProps {
   model: HeritageModel | null;
   hasVisible: boolean;
   heritagePublished: boolean;
+  /**
+   * Có thì mô hình lưu làm kết quả của hồ sơ dựng 3D (luôn là bản nháp, chỉ hiện khi hồ sơ được xuất bản) thay vì lưu thẳng vào tab Mô hình 3D.
+   */
+  saveToDossier?: (input: ReconstructionSceneInput) => Promise<ApiResult<unknown>>;
   onSaved: (message: string | null) => void;
   onClose: () => void;
 }
 
+type CreditField = 'title' | 'author' | 'license' | 'licenseUrl' | 'sourceUrl';
+const CREDIT_FIELDS: readonly CreditField[] = ['title', 'author', 'license', 'licenseUrl', 'sourceUrl'];
+
 const PREVIEW_HINT = 'Kéo để xoay 360°, cuộn chuột để phóng to/thu nhỏ. Kiểm tra kỹ mô hình trước khi bật Hiển thị cho học sinh.';
 
-function initialConfigFor(model: HeritageModel | null, heritageSlug: string | null, heritageName: string): ProceduralModelConfig {
+function initialConfigFor(model: HeritageModel | null, heritageSlug: string | null, heritageName: string, fallbackTemplate: TemplateId): ProceduralModelConfig {
   if (model?.sceneConfigJson) {
     const parsed = parseSceneConfigJson(model.sceneConfigJson, model.title ?? heritageName);
     if (parsed) return parsed;
   }
   const bySlug = presetForSlug(heritageSlug);
   if (bySlug) return bySlug;
-  const fallback = structuredClone(getTemplateOption('custom-scene').defaultConfig);
+  const fallback = structuredClone(getTemplateOption(fallbackTemplate).defaultConfig);
   fallback.slug = heritageSlug ?? undefined;
   fallback.title = heritageName || fallback.title;
   return fallback;
@@ -44,16 +54,22 @@ export function ThreeJsModelDialog({
   model,
   hasVisible,
   heritagePublished,
+  saveToDossier,
   onSaved,
   onClose,
 }: ThreeJsModelDialogProps) {
   const editing = model !== null;
-  const [config, setConfig] = useState<ProceduralModelConfig>(() => initialConfigFor(model, heritageSlug, heritageName));
+  // Hồ sơ dựng từ khuôn mẫu chọn được khuôn mẫu có sẵn; tab Mô hình 3D chỉ dựng bằng AI.
+  const fallbackTemplate: TemplateId = saveToDossier ? 'stele-pavilion' : 'custom-scene';
+  const [config, setConfig] = useState<ProceduralModelConfig>(() => initialConfigFor(model, heritageSlug, heritageName, fallbackTemplate));
   const [title, setTitle] = useState(() => model?.title ?? config.title);
   const [author, setAuthor] = useState(() => model?.author ?? 'Nhóm thực hiện DiViet');
   const [license, setLicense] = useState(() => model?.license ?? 'Mô hình nhóm tự dựng');
+  const [licenseUrl, setLicenseUrl] = useState(() => model?.licenseUrl ?? '');
+  const [sourceUrl, setSourceUrl] = useState(() => model?.sourceUrl ?? '');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<CreditField, string>>>({});
   const [show, setShow] = useState(false);
-  const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfigFor(model, heritageSlug, heritageName), null, 2));
+  const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfigFor(model, heritageSlug, heritageName, fallbackTemplate), null, 2));
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [aiPrompt, setAiPrompt] = useState('');
@@ -65,6 +81,14 @@ export function ThreeJsModelDialog({
     setConfig(next);
     setRawJson(JSON.stringify(next, null, 2));
     setJsonError(null);
+  };
+
+  const changeTemplate = (templateId: TemplateId) => {
+    const next = structuredClone(getTemplateOption(templateId).defaultConfig);
+    next.slug = heritageSlug ?? undefined;
+    next.title = title.trim() || next.title;
+    applyConfig(next);
+    if (!editing) setTitle(next.title);
   };
 
   const generateWithAi = async () => {
@@ -108,6 +132,7 @@ export function ThreeJsModelDialog({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
+    setFieldErrors({});
     if (jsonError) {
       setFormError(jsonError);
       return;
@@ -116,6 +141,13 @@ export function ThreeJsModelDialog({
       setFormError('Vui lòng nhập tên tác giả.');
       return;
     }
+    const credit = {
+      title: title.trim() || null,
+      author: author.trim(),
+      license: license.trim(),
+      licenseUrl: licenseUrl.trim() || null,
+      sourceUrl: sourceUrl.trim() || null,
+    };
 
     const finalConfig: ProceduralModelConfig = {
       ...config,
@@ -127,27 +159,21 @@ export function ThreeJsModelDialog({
     setSaving(true);
     try {
       const wantShow = show && !hasVisible;
-      const { message } = editing
+      const { message } = saveToDossier
+        ? await saveToDossier({ ...credit, sceneConfigJson })
+        : editing
         ? await adminModelsApi.update(model.id, {
-            title: title.trim() || null,
+            ...credit,
             fileUrl: null,
-            posterUrl: null,
-            author: author.trim(),
-            license: license.trim(),
-            licenseUrl: null,
-            sourceUrl: null,
+            posterUrl: model.posterUrl,
             sortOrder: model.sortOrder,
             fileFormat: 'THREEJS',
             sceneConfigJson,
           })
         : await adminModelsApi.create(heritageId, {
-            title: title.trim() || null,
+            ...credit,
             fileUrl: null,
             posterUrl: null,
-            author: author.trim(),
-            license: license.trim(),
-            licenseUrl: null,
-            sourceUrl: null,
             sortOrder: null,
             show: wantShow,
             fileFormat: 'THREEJS',
@@ -155,7 +181,9 @@ export function ThreeJsModelDialog({
           });
       onSaved(message);
     } catch (err) {
-      setFormError(errorMessage(err));
+      const split = splitApiError(err, CREDIT_FIELDS);
+      setFieldErrors(split.fields);
+      setFormError(split.form ?? (Object.keys(split.fields).length > 0 ? null : errorMessage(err)));
     } finally {
       setSaving(false);
     }
@@ -164,8 +192,8 @@ export function ThreeJsModelDialog({
   return (
     <Modal
       open
-      title={editing ? 'Sửa mô hình 3D Three.js' : 'AI dựng mô hình 3D (Three.js)'}
-      description={`Di sản: ${heritageName}. Bấm AI tự dựng 3D để tạo mô hình riêng theo tên, mô tả và ảnh di sản rồi xem trước trực tiếp trước khi lưu nháp hoặc xuất bản.`}
+      title={editing ? 'Sửa mô hình 3D Three.js' : saveToDossier ? 'Dựng mô hình 3D bằng Three.js' : 'AI dựng mô hình 3D (Three.js)'}
+      description={`Di sản: ${heritageName}. ${saveToDossier ? 'Chọn khuôn mẫu kiến trúc hoặc bấm' : 'Bấm'} AI tự dựng 3D để tạo mô hình riêng theo tên, mô tả và ảnh di sản rồi xem trước trực tiếp trước khi ${saveToDossier ? 'lưu làm kết quả của hồ sơ' : 'lưu nháp hoặc xuất bản'}.`}
       size="full"
       busy={saving}
       onClose={onClose}
@@ -173,6 +201,28 @@ export function ThreeJsModelDialog({
       <form noValidate onSubmit={submit} className="grid gap-6 dsvlg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="flex flex-col gap-4">
           {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
+
+          {saveToDossier && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="threejs-template" className="type-label text-on-surface">
+                Khuôn mẫu kiến trúc (Template)
+              </label>
+              <select
+                id="threejs-template"
+                value={config.template}
+                disabled={saving || aiBusy}
+                onChange={(e) => changeTemplate(e.target.value as TemplateId)}
+                className="h-11 rounded-sm border border-border bg-surface px-3 type-body-m text-on-surface"
+              >
+                {THREEJS_TEMPLATE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="type-body-s text-on-surface-variant">{getTemplateOption(config.template).description}</p>
+            </div>
+          )}
 
           <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-container-low p-3">
             <p className="type-label text-on-surface">AI tự dựng 3D riêng theo di sản (không trùng khuôn mẫu)</p>
@@ -201,7 +251,7 @@ export function ThreeJsModelDialog({
             )}
           </div>
 
-          <TextField label="Tên mô hình" name="title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />
+          <TextField label="Tên mô hình" name="title" value={title} error={fieldErrors.title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />
 
           <div className="grid grid-cols-2 gap-3 dsvsm:grid-cols-4">
             <label className="flex flex-col gap-1 type-label text-on-surface">
@@ -293,8 +343,25 @@ export function ThreeJsModelDialog({
           )}
 
           <div className="grid gap-4 dsvsm:grid-cols-2">
-            <TextField label="Tác giả" name="author" value={author} onChange={(e) => setAuthor(e.target.value)} disabled={saving} />
-            <TextField label="Giấy phép" name="license" value={license} onChange={(e) => setLicense(e.target.value)} disabled={saving} />
+            <TextField label="Tác giả" name="author" value={author} error={fieldErrors.author} onChange={(e) => setAuthor(e.target.value)} disabled={saving} />
+            <TextField label="Giấy phép" name="license" value={license} error={fieldErrors.license} onChange={(e) => setLicense(e.target.value)} disabled={saving} />
+            <TextField
+              label="Đường dẫn giấy phép"
+              name="licenseUrl"
+              value={licenseUrl}
+              error={fieldErrors.licenseUrl}
+              onChange={(e) => setLicenseUrl(e.target.value)}
+              disabled={saving}
+            />
+            <TextField
+              label="Đường dẫn nguồn"
+              name="sourceUrl"
+              hint="Mô hình nhóm tự dựng thì để trống được."
+              value={sourceUrl}
+              error={fieldErrors.sourceUrl}
+              onChange={(e) => setSourceUrl(e.target.value)}
+              disabled={saving}
+            />
           </div>
 
           <details className="rounded-sm border border-border bg-surface-container-low p-3">
@@ -312,7 +379,7 @@ export function ThreeJsModelDialog({
             </div>
           </details>
 
-          {!editing && (
+          {!editing && !saveToDossier && (
             <CheckboxField
               label="Hiện luôn cho khách và học sinh"
               checked={show && !hasVisible}
@@ -333,7 +400,7 @@ export function ThreeJsModelDialog({
               Hủy
             </Button>
             <Button type="submit" disabled={saving || Boolean(jsonError)}>
-              {saving ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : show && !hasVisible ? 'Lưu & Xuất bản' : 'Lưu bản nháp'}
+              {saving ? 'Đang lưu…' : saveToDossier ? 'Lưu làm kết quả' : editing ? 'Lưu thay đổi' : show && !hasVisible ? 'Lưu & Xuất bản' : 'Lưu bản nháp'}
             </Button>
           </div>
         </div>

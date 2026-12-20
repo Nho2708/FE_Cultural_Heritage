@@ -5,6 +5,7 @@ import type {
   ClassStudentList,
   LoginSheet,
   HeritageDetail,
+  SchoolYear,
   HeritageEvent,
   HeritageMedia,
   HeritageModel,
@@ -215,11 +216,32 @@ export function classOf(id: number, overrides: Partial<ClassRoom> = {}): ClassRo
     schoolLevel: 2,
     schoolLevelName: 'Cấp 2',
     schoolYear: '2026-2027',
+    schoolYearId: 31,
+    schoolYearStatus: 'ACTIVE',
     activeStudentCount: 3,
     maxStudents: 60,
     lessonCount: 0,
     neverLoggedInCount: 1,
     createdAt: '2026-10-06T01:00:00Z',
+    isHomeroom: true,
+    homeroomTeacherName: 'Nguyễn Văn An',
+    mySubjects: [],
+    ...overrides,
+  };
+}
+
+export function schoolYearOf(id: number, overrides: Partial<SchoolYear> = {}): SchoolYear {
+  const name = overrides.name ?? '2026-2027';
+  const first = Number(name.slice(0, 4));
+  return {
+    id,
+    name,
+    startDate: `${first}-09-05`,
+    endDate: `${first + 1}-05-31`,
+    status: 'ACTIVE',
+    classCount: 0,
+    createdAt: '2026-08-20T01:00:00Z',
+    updatedAt: null,
     ...overrides,
   };
 }
@@ -233,6 +255,7 @@ export function classStudentOf(id: number, overrides: Partial<ClassStudent> = {}
     lastLoginAt: '2026-10-05T01:00:00Z',
     passwordChanged: true,
     createdAt: '2026-10-04T01:00:00Z',
+    enrollmentStatus: 'ACTIVE',
     ...overrides,
   };
 }

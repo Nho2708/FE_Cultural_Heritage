@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StudentResource } from '../api/resources';
 import * as webgl from '../model3d/webgl';
 import { THREEJS_TEMPLATE_OPTIONS } from '../model3d/procedural/presets';
 import { Modal } from '../ui/Modal';
@@ -16,6 +17,11 @@ class FakeModelViewer extends HTMLElement {
   cameraOrbit = '0deg 75deg 105%';
   cameraTarget = 'auto auto auto';
   fieldOfView = 'auto';
+}
+
+/** Học liệu tối thiểu như máy chủ trả cho học sinh. */
+function resourceOf(fields: Pick<StudentResource, 'type' | 'url' | 'title'> & Partial<StudentResource>): StudentResource {
+  return { id: 1, posterUrl: null, altText: null, startSecond: null, endSecond: null, cameraOrbit: null, credit: null, embed: false, ...fields };
 }
 
 afterEach(() => {
@@ -41,8 +47,10 @@ describe('QuestionMediaBlock', () => {
       <QuestionMediaBlock
         apiBaseUrl="http://localhost:5080/api/v1"
         imageUrl="/files/images/ngo-mon.jpg"
-        audioUrl="/files/audio/nha-nhac.mp3"
-        videoUrl="https://cdn.example.com/hue.mp4"
+        resources={[
+          resourceOf({ id: 1, type: 'AUDIO', url: '/files/audio/nha-nhac.mp3', title: 'Nhã nhạc' }),
+          resourceOf({ id: 2, type: 'VIDEO', url: 'https://cdn.example.com/hue.mp4', title: 'Cố đô Huế' }),
+        ]}
         imageAlt="Ngọ Môn Huế"
       />,
     );
@@ -62,12 +70,16 @@ describe('QuestionMediaBlock', () => {
     render(
       <QuestionMediaBlock
         apiBaseUrl="http://localhost:5080/api/v1"
-        model3d={{
-          title: 'Trống đồng Đông Sơn',
-          fileUrl: '/files/models/trong-dong.glb',
-          posterUrl: '/files/images/trong-dong.jpg',
-          credit: 'Bảo tàng Lịch sử Quốc gia',
-        }}
+        resources={[
+          resourceOf({
+            type: 'MODEL_3D',
+            title: 'Trống đồng Đông Sơn',
+            url: '/files/models/trong-dong.glb',
+            posterUrl: '/files/images/trong-dong.jpg',
+            credit: 'Bảo tàng Lịch sử Quốc gia',
+            cameraOrbit: '45deg 70deg 105%',
+          }),
+        ]}
       />,
     );
 
@@ -79,6 +91,7 @@ describe('QuestionMediaBlock', () => {
     await user.click(screen.getByRole('button', { name: 'Mở & xoay mô hình 3D' }));
     await waitFor(() => expect(document.querySelector('model-viewer')).not.toBeNull());
     expect(document.querySelector('model-viewer')).toHaveAttribute('src', 'http://localhost:5080/files/models/trong-dong.glb');
+    expect(document.querySelector('model-viewer')).toHaveAttribute('camera-orbit', '45deg 70deg 105%');
   });
 
   it('hiện thông báo gọn khi ảnh minh họa không tải được thay vì hiện khung rỗng', async () => {
@@ -93,14 +106,16 @@ describe('QuestionMediaBlock', () => {
     const config = THREEJS_TEMPLATE_OPTIONS[0]!.defaultConfig;
     render(
       <QuestionMediaBlock
-        model3d={{
-          title: 'Nhà bia Văn Miếu',
-          fileUrl: 'threejs://stele-pavilion',
-          fileFormat: 'THREEJS',
-          sceneConfigJson: JSON.stringify(config),
-          posterUrl: null,
-          credit: 'Nhóm DSVHVN',
-        }}
+        resources={[
+          resourceOf({
+            type: 'MODEL_3D',
+            title: 'Nhà bia Văn Miếu',
+            url: 'threejs://stele-pavilion',
+            fileFormat: 'THREEJS',
+            sceneConfigJson: JSON.stringify(config),
+            credit: 'Nhóm DSVHVN',
+          }),
+        ]}
       />,
     );
 
@@ -109,6 +124,32 @@ describe('QuestionMediaBlock', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mở & xoay mô hình 3D' }));
     expect(await screen.findByTestId('mock-threejs-viewer')).toHaveTextContent('Mô hình 3D: Nhà bia Văn Miếu');
+  });
+
+  it('nhiều học liệu giữ thứ tự đã xếp; đoạn phát, ghi công và chữ thay thế đi cùng từng mục', () => {
+    render(
+      <QuestionMediaBlock
+        label="Học liệu của câu 1"
+        resources={[
+          resourceOf({ id: 5, type: 'AUDIO', url: 'https://kho.test/nha-nhac.mp3', title: 'Nhã nhạc', startSecond: 30, endSecond: 65, credit: 'Đài phát thanh' }),
+          resourceOf({ id: 3, type: 'IMAGE', url: 'https://kho.test/doan-mon.jpg', title: 'Đoan Môn', altText: 'Cổng Đoan Môn nhìn từ phía nam' }),
+          resourceOf({ id: 4, type: 'VIDEO', url: 'https://www.youtube.com/watch?v=abcDEF12345', title: 'Ca trù', embed: true }),
+        ]}
+      />,
+    );
+    const items = within(screen.getByRole('list', { name: 'Học liệu của câu 1' })).getAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('figcaption')?.textContent)).toEqual(['Âm thanh: Nhã nhạcĐoạn 0:30 - 1:05Nguồn: Đài phát thanh', 'Ảnh: Đoan Môn', 'Video: Ca trù']);
+    expect(items[0]!.querySelector('audio')).toHaveAttribute('src', 'https://kho.test/nha-nhac.mp3#t=30,65');
+    expect(items[0]!.querySelector('audio')).not.toHaveAttribute('autoplay');
+    expect(within(items[1]!).getByRole('img', { name: 'Cổng Đoan Môn nhìn từ phía nam' })).toBeInTheDocument();
+    expect(within(items[2]!).getByTitle('Video: Ca trù').tagName).toBe('IFRAME');
+  });
+
+  it('thiết bị không vẽ được 3D: báo một dòng kèm chữ thay thế, không có nút mở', () => {
+    vi.spyOn(webgl, 'supportsWebGL').mockReturnValue(false);
+    render(<QuestionMediaBlock resources={[resourceOf({ type: 'MODEL_3D', url: 'https://kho.test/a.glb', title: 'Trống đồng', altText: 'Mặt trống có ngôi sao ở tâm' })]} />);
+    expect(screen.getByText(/Thiết bị chưa hỗ trợ WebGL.* Mặt trống có ngôi sao ở tâm/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mở & xoay mô hình 3D' })).not.toBeInTheDocument();
   });
 
   it('đóng ảnh phóng to nằm trong Modal cha không làm đóng luôn Modal cha', async () => {

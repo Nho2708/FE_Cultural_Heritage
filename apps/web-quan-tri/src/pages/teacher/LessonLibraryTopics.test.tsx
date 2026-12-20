@@ -3,21 +3,22 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { classOf, envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
-import { GRADE_FOUR_TOPICS, topicRefOf } from '../../test/curriculumFixtures';
+import { GRADE_FOUR_TOPICS, gradesRoute, topicRefOf } from '../../test/curriculumFixtures';
 import { libraryItemOf, quotaOf } from '../../test/lessonFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 
-// Thư viện bài mẫu của giáo viên: nhãn chủ đề trên thẻ và bộ lọc chủ đề theo khối đang lọc (nằm trên URL).
+// Thư viện bài mẫu của giáo viên: nhãn chủ đề trên thẻ và bộ lọc chủ đề theo khối đang lọc (nằm trên URL). Chủ đề lấy theo các môn học
+// của khối; trong dữ liệu mẫu mã môn học của khối trùng số khối.
 
-function api(items: LessonLibraryItem[], topicsByGrade: Record<number, unknown[]> = { 10: GRADE_FOUR_TOPICS }) {
+function api(items: LessonLibraryItem[], topicsBySubject: Record<number, unknown[]> = { 10: GRADE_FOUR_TOPICS }) {
   return mockApi((call) => {
     if (call.path === '/me') return envelope(200, { data: userOf('TEACHER') });
     if (call.path.startsWith('/teacher/lesson-library?')) return envelope(200, { data: { items, page: 1, pageSize: 20, totalItems: items.length, totalPages: 1 } });
     if (call.path === '/teacher/lessons/ai-quota') return envelope(200, { data: quotaOf() });
     if (call.path.startsWith('/teacher/classes?')) return envelope(200, { data: { items: [classOf(1)], page: 1, pageSize: 100, totalItems: 1, totalPages: 1 } });
-    const topics = /^\/teacher\/curriculum-topics\?grade=(\d+)$/.exec(call.path);
-    if (topics) return envelope(200, { data: { items: topicsByGrade[Number(topics[1])] ?? [] } });
-    return undefined;
+    const topics = /^\/teacher\/curriculum-topics\?gradeSubjectId=(\d+)$/.exec(call.path);
+    if (topics) return envelope(200, { data: { items: topicsBySubject[Number(topics[1])] ?? [] } });
+    return gradesRoute(call);
   });
 }
 

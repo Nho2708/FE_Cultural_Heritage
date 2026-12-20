@@ -7,7 +7,9 @@ import {
   draftFromQuiz,
   focusFirstInvalid,
   formatDateTime,
+  formatDateTimeInput,
   quizDraftToBody,
+  quizHasTimesPerClass,
   quizNeedsOpenWindow,
   sameQuizDraft,
   splitApiError,
@@ -41,17 +43,21 @@ import { QuestionPickerDialog } from '../../components/quiz/QuestionPickerDialog
 import { QuestionPreviewDialog } from '../../components/quiz/QuestionPreviewDialog';
 import { QuizQuestionList } from '../../components/quiz/QuizQuestionList';
 import { QuizStatusBadge, SubmissionProgress, SwitchRow } from '../../components/quiz/QuizBits';
+import { QuizSessionsTable } from '../../components/quiz/QuizSessionsTable';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { quizzesApi } from '../../lib/api/quizEndpoints';
+import { quizClassNames } from '../../components/quiz/quizClasses';
 import { NotFoundPage } from '../errors/ErrorPages';
 
 // Soạn và phát hành bài kiểm tra — giáo viên. Thông tin chung (tên, bài học và lớp chỉ đọc, mô tả, độ khó, thời gian làm theo cấp của
 // lớp, giờ mở, giờ đóng, xáo câu, cho xem đáp án sau khi nộp) và danh sách câu (điểm, thứ tự, bỏ câu, tổng điểm tự tính; thêm câu ở hộp
-// Chọn câu từ ngân hàng). Không chọn lớp: lớp là lớp của bài học. Lớp cấp 1 không đặt giờ mở và đóng: bài chơi mở ngay khi phát hành.
+// Chọn câu từ ngân hàng). Không chọn lớp: lớp làm bài là các lớp đã được giao bài học; mỗi lớp một đợt kiểm tra (bảng "Lớp làm bài": mã bài kiểm tra,
+// giờ mở và giờ đóng riêng, đóng cho từng lớp). Ô giờ ở phần thông tin chung là giờ chung áp cho mọi lớp; các lớp đang đặt giờ riêng thì ô trống
+// và để trống là giữ giờ riêng. Lớp cấp 1 không đặt giờ mở và đóng: bài chơi mở ngay khi phát hành.
 //   - Nháp: sửa mọi thứ. "Phát hành" lưu thiết lập, hỏi xác nhận (khóa danh sách câu) rồi đưa mã bài kiểm tra để giao cho lớp; thiếu điều kiện
 //     thì liệt kê đủ ngay dưới thanh thao tác.
 //   - Đang phát hành: danh sách câu, điểm, thứ tự, bài học, thời gian làm, giờ mở, xáo câu, cờ hiện đáp án bị khóa; vẫn sửa tên, mô tả,
-//     giờ đóng. Có Nhân bản, Kết quả, Đóng bài kiểm tra. Đã đóng: chỉ đọc, còn Nhân bản và Kết quả.
+//     giờ đóng. Có Nhân bản, Kết quả, Đóng bài kiểm tra (mọi lớp). Đã đóng: chỉ đọc, còn Nhân bản và Kết quả.
 // Thao tác trên danh sách câu gửi ngay; "Lưu" chỉ lưu phần thông tin chung.
 
 type Fields = 'name' | 'description' | 'timeLimitMinutes' | 'openAt' | 'closeAt';
@@ -91,7 +97,7 @@ function quizCodeTarget(quiz: QuizDetail): CodeTarget {
   const canNotify = quiz.status === 'PUBLISHED' && quiz.openState !== 'ENDED';
   return {
     title: quiz.name,
-    className: quiz.className,
+    className: quizClassNames(quiz),
     accessCode: quiz.accessCode ?? '',
     kind: 'quiz',
     notify: canNotify ? (message) => quizzesApi.notifyClass(quiz.id, message) : undefined,
@@ -125,6 +131,8 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   const [confirmingClose, setConfirmingClose] = useState(false);
   const [busy, setBusy] = useState<'publish' | 'close' | 'duplicate' | null>(null);
   const [code, setCode] = useState<CodeTarget | null>(null);
+  /** Lời báo phát hành khi bài có từ hai lớp (nêu mã của từng lớp), giữ lại trên trang thay vì chỉ hiện trong thông báo nhanh. */
+  const [publishedNote, setPublishedNote] = useState<string | null>(null);
 
   const draftStatus = quiz.status === 'DRAFT';
   const published = quiz.status === 'PUBLISHED';
@@ -134,6 +142,8 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   const canClose = quiz.access.canEditCloseTime;
   const canQuestions = quiz.access.canEditQuestions;
   const dirty = !sameQuizDraft(draft, baseline);
+  const sessions = quiz.sessions ?? [];
+  const timesPerClass = quizHasTimesPerClass(quiz);
   const title = quiz.name ?? 'Bài kiểm tra chưa có tên';
 
   const store = (next: QuizDetail) => queryClient.setQueryData(queryKeys.quizDetail(quiz.id), next);
@@ -175,7 +185,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   /** Lưu phần thông tin chung; trả chi tiết mới, hoặc null khi còn lỗi nhập. */
   const save = async (forPublish = false): Promise<QuizDetail | null> => {
     setAttempt(forPublish ? 'publish' : 'save');
-    const found = validateQuizDraft(draft, level, { forPublish });
+    const found = validateQuizDraft(draft, level, { forPublish, timesPerClass });
     if (Object.keys(found).length > 0) {
       focusFirstInvalid(formRef.current);
       return null;
@@ -210,7 +220,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   const onPublishClick = async () => {
     setAttempt('publish');
     await queue.current;
-    const found = validateQuizDraft(draft, level, { forPublish: true });
+    const found = validateQuizDraft(draft, level, { forPublish: true, timesPerClass });
     if (Object.keys(found).length > 0) {
       focusFirstInvalid(formRef.current);
       return;
@@ -234,6 +244,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
       setDraft(next);
       setBaseline(next);
       if (data.quiz.accessCode) setCode(quizCodeTarget(data.quiz));
+      else if ((data.quiz.sessions ?? []).length > 1) setPublishedNote(data.message ?? message);
     } catch (err) {
       setConfirmingPublish(false);
       setFormError(errorMessage(err));
@@ -258,6 +269,23 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
     }
   };
 
+  /**
+   * Giờ hoặc trạng thái của một lớp vừa đổi: tải lại chi tiết và đặt lại hai ô giờ chung theo máy chủ (giữ các chỗ đang sửa khác), để lần Lưu sau
+   * không ghi đè giờ riêng vừa đặt bằng giờ chung cũ.
+   */
+  const sessionsChanged = async () => {
+    try {
+      const { data } = await quizzesApi.get(quiz.id);
+      store(data);
+      refreshList();
+      const times = { openAt: formatDateTimeInput(data.openAt), closeAt: formatDateTimeInput(data.closeAt) };
+      setDraft((current) => ({ ...current, ...times }));
+      setBaseline((current) => ({ ...current, ...times }));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
   const duplicate = async () => {
     setBusy('duplicate');
     try {
@@ -272,10 +300,12 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
     }
   };
 
-  const errors: QuizDraftErrors = attempt ? { ...validateQuizDraft(draft, level, { forPublish: attempt === 'publish' }), ...serverErrors } : serverErrors;
+  const errors: QuizDraftErrors = attempt
+    ? { ...validateQuizDraft(draft, level, { forPublish: attempt === 'publish', timesPerClass }), ...serverErrors }
+    : serverErrors;
   const unusableAt = quiz.questions.findIndex((q) => !q.isUsable);
   const lessonDraft = quiz.lessonStatus !== 'PUBLISHED';
-  const showMissing = draftStatus && quiz.readiness.missing.length > 0 && (attempt === 'publish' || quiz.questionCount > 0 || quiz.openAt !== null);
+  const showMissing = draftStatus && quiz.readiness.missing.length > 0 && (attempt === 'publish' || quiz.questionCount > 0 || quiz.openAt !== null || timesPerClass);
   const timeDisabled = !canSettings || level === 1;
   // Bài cấp 1 không đặt giờ; bài cũ đã có giờ thì vẫn hiện để thầy cô thấy.
   const showTimes = quizNeedsOpenWindow(level) || quiz.openAt !== null || quiz.closeAt !== null;
@@ -294,7 +324,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
           <span className="flex flex-wrap items-center gap-3">
             <QuizStatusBadge status={quiz.status} openState={quiz.openState} openStateLabel={quiz.openStateLabel} />
             <span>
-              Bài học: {quiz.lessonTitle} · Lớp {quiz.className} · Cấp {level}
+              Bài học: {quiz.lessonTitle} · {quizClassNames(quiz) ? `Lớp ${quizClassNames(quiz)}` : 'Bài học chưa giao lớp nào'} · Cấp {level}
               {editedBy ? ` · ${editedBy}` : ''}
             </span>
           </span>
@@ -349,6 +379,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
         </div>
       )}
 
+      {publishedNote && <InlineMessage tone="success">{publishedNote}</InlineMessage>}
       {published && (
         <InlineMessage tone="success">
           Bài kiểm tra đã phát hành: danh sách câu, điểm, thứ tự, bài học, thời gian làm, giờ mở, xáo câu và cách hiện đáp án đã bị khóa. Vẫn sửa
@@ -401,7 +432,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
           <TextField
             label="Bài học"
             name="lesson"
-            value={`${quiz.lessonTitle ?? ''} · Lớp ${quiz.className} · Cấp ${level}`}
+            value={`${quiz.lessonTitle ?? ''} · ${quizClassNames(quiz) ? `Lớp ${quizClassNames(quiz)}` : 'chưa giao lớp nào'} · Cấp ${level}`}
             disabled
             readOnly
             hint="Không đổi sau khi tạo; lớp làm bài là lớp của bài học."
@@ -441,7 +472,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
           {showTimes && (
             <>
               <TextField
-                label="Mở lúc *"
+                label={sessions.length > 1 ? 'Mở lúc (chung cho mọi lớp)' : 'Mở lúc *'}
                 name="openAt"
                 value={draft.openAt}
                 placeholder="07:00 06/10/2026"
@@ -449,10 +480,15 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
                 disabled={!canSettings}
                 onChange={(e) => edit({ openAt: e.target.value })}
                 error={errors.openAt}
-                hint={timeHint(draft.openAt, 'Giờ Việt Nam, đồng hồ 24 giờ: 00:30 là nửa đêm, 12:30 là giữa trưa.')}
+                hint={timeHint(
+                  draft.openAt,
+                  timesPerClass
+                    ? 'Các lớp đang đặt giờ riêng (bảng Lớp làm bài). Để trống là giữ giờ riêng; nhập giờ thì áp cho mọi lớp.'
+                    : 'Giờ Việt Nam, đồng hồ 24 giờ: 00:30 là nửa đêm, 12:30 là giữa trưa.',
+                )}
               />
               <TextField
-                label="Đóng lúc *"
+                label={sessions.length > 1 ? 'Đóng lúc (chung cho mọi lớp)' : 'Đóng lúc *'}
                 name="closeAt"
                 value={draft.closeAt}
                 placeholder="17:00 07/10/2026"
@@ -460,7 +496,10 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
                 disabled={!canClose}
                 onChange={(e) => edit({ closeAt: e.target.value })}
                 error={errors.closeAt}
-                hint={timeHint(draft.closeAt, 'Phải sau giờ mở. Quá giờ đóng, hệ thống tự đóng bài.')}
+                hint={timeHint(
+                  draft.closeAt,
+                  timesPerClass ? 'Để trống là giữ giờ đóng riêng của từng lớp.' : 'Phải sau giờ mở. Quá giờ đóng, hệ thống tự đóng bài.',
+                )}
               />
             </>
           )}
@@ -487,6 +526,8 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
           />
         </div>
       </form>
+
+      {sessions.length > 0 && <QuizSessionsTable quiz={quiz} sessions={sessions} onChanged={sessionsChanged} onShowCode={setCode} />}
 
       <QuizQuestionList
         quiz={quiz}
@@ -532,7 +573,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
         onConfirm={() => void close()}
         onClose={() => setConfirmingClose(false)}
       >
-        Sau khi đóng, học sinh lớp {quiz.className} không vào làm được nữa và bài kiểm tra không mở lại được. Lượt đang làm dở được tự nộp theo
+        Sau khi đóng, học sinh {quizClassNames(quiz) ? `${sessions.length > 1 ? 'mọi lớp' : 'lớp'} ${quizClassNames(quiz)}` : 'các lớp đã giao'} không vào làm được nữa và bài kiểm tra không mở lại được. Lượt đang làm dở được tự nộp theo
         các câu đã lưu. Hiện {quiz.submittedCount}/{quiz.studentCount} em đã nộp.
       </ConfirmDialog>
     </AreaPage>

@@ -1,7 +1,8 @@
 import type { ApiClient } from './client';
 import type { HeritageType } from './heritage';
 import type { StudentQuizState } from './lessons';
-import type { QuestionModel3D, QuestionPreviewOption, QuestionSubmission, QuestionType } from './questions';
+import type { QuestionPreviewOption, QuestionSubmission, QuestionType } from './questions';
+import type { StudentResource } from './resources';
 import type { Paged } from './types';
 
 // Luồng Học tập của học sinh theo cấp: kiểu dữ liệu và lớp gọi API làm bài kiểm tra (web học tập và app mobile dùng chung).
@@ -40,9 +41,6 @@ export interface AttemptQuestion {
   typeName: string;
   content: string;
   imageUrl: string | null;
-  audioUrl?: string | null;
-  videoUrl?: string | null;
-  model3d?: QuestionModel3D | null;
   passage: string | null;
   passageSource: string | null;
   options: QuestionPreviewOption[];
@@ -57,6 +55,8 @@ export interface AttemptQuestion {
   answer: QuestionSubmission | null;
   /** Cấp 1: em đã kiểm câu này ít nhất một lần (lần đầu đã được chốt để chấm). Cấp khác luôn false. */
   checked: boolean;
+  /** Học liệu của câu theo thứ tự (ảnh, âm thanh, video, mô hình 3D); vắng ở máy chủ cũ. */
+  resources?: StudentResource[];
 }
 
 export interface StudentAttempt {
@@ -105,6 +105,10 @@ export interface StudentQuizIntro {
   attemptId: number | null;
   attemptStatus: AttemptStatus | null;
   notice: string | null;
+  /** Đợt kiểm tra của lớp em (giờ mở, giờ đóng ở trên là của đợt này); vắng khi máy chủ cũ. */
+  quizSessionId?: number | null;
+  /** Mã bài kiểm tra của lớp em; vắng khi máy chủ cũ hoặc bài chưa phát hành. */
+  accessCode?: string | null;
 }
 
 export interface SavedAnswer {
@@ -287,6 +291,27 @@ export interface StudentProgress {
   totalStars: number | null;
   mastery: StudentMastery[];
   badges: StudentEarnedBadge[];
+  /** Bài thầy cô đã giao cho lớp em theo thứ tự kế hoạch dạy học; máy chủ cũ không trả. */
+  planLessons?: StudentPlanLesson[];
+}
+
+/**
+ * Một bài học thầy cô đã giao cho lớp em, xếp theo thứ tự kế hoạch dạy học của môn. `locked` bật khi bài yêu cầu học xong bài liền trước
+ * (`previousLessonTitle`) mà em chưa xong; `notOpenYet` bật khi chưa tới giờ mở (`openAt`). `accessCode` chỉ có khi em đã mở bài
+ * (cấp 2, 3 vẫn mở bài lần đầu bằng mã thầy cô đưa) hoặc em học cấp 1.
+ */
+export interface StudentPlanLesson {
+  lessonId: number;
+  title: string | null;
+  accessCode: string | null;
+  sortOrder: number;
+  requiresPrevious: boolean;
+  completed: boolean;
+  locked: boolean;
+  previousLessonTitle: string | null;
+  openAt: string | null;
+  dueAt: string | null;
+  notOpenYet: boolean;
 }
 
 export interface StudentInProgress {
@@ -324,7 +349,8 @@ export interface StudentLessonRef {
 }
 
 /**
- * Cấp 1: một bài học thầy cô đã xuất bản cho lớp em, hiện thẳng trên con đường (em không phải gõ mã). Xếp theo thứ tự thầy cô tạo bài.
+ * Cấp 1: một bài học thầy cô đã giao cho lớp em, hiện thẳng trên con đường (em không phải gõ mã). Xếp theo thứ tự kế hoạch dạy học.
+ * `locked`, `previousLessonTitle`, `notOpenYet` vắng khi máy chủ cũ (coi như bài mở).
  */
 export interface StudentClassLesson {
   lessonId: number;
@@ -341,6 +367,11 @@ export interface StudentClassLesson {
   stars: number | null;
   /** Em đã tới bước Nhận thẻ của bài, hoặc đã làm hết các bài chơi đã phát hành của bài. */
   completed: boolean;
+  /** Em cần học xong bài `previousLessonTitle` trước mới mở được bài này. */
+  locked?: boolean;
+  previousLessonTitle?: string | null;
+  /** Chưa tới giờ thầy cô hẹn mở bài. */
+  notOpenYet?: boolean;
 }
 
 export interface StudentRecentBadge {
@@ -374,6 +405,8 @@ export interface StudentHome {
   /** Cấp 1: số thẻ em đã có trong album và tổng số thẻ của lớp. Cấp khác null. */
   albumCollected: number | null;
   albumTotal: number | null;
+  /** Bài thầy cô đã giao cho lớp em theo thứ tự kế hoạch dạy học; máy chủ cũ không trả. */
+  planLessons?: StudentPlanLesson[];
 }
 
 export function createAttemptsApi(client: ApiClient) {
@@ -391,6 +424,7 @@ export function createAttemptsApi(client: ApiClient) {
               openQuizzes: res.data.openQuizzes ?? [],
               myLessons: res.data.myLessons ?? [],
               recentBadges: res.data.recentBadges ?? [],
+              planLessons: res.data.planLessons ?? [],
             }
           : res.data,
       };

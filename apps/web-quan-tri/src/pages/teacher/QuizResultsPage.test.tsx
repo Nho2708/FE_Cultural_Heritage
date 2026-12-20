@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { classOf, envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
+import { gradesRoute } from '../../test/curriculumFixtures';
+import { quizOf } from '../../test/quizFixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 import {
   attemptDetailOf,
@@ -22,10 +24,10 @@ function api(extra?: (call: FetchCall) => Response | undefined, overview = overv
     (call) => extra?.(call),
     (call) => {
       if (call.path === '/me') return envelope(200, { data: userOf('TEACHER') });
-      if (call.path === BASE) return envelope(200, { data: overview });
+      if (call.path === BASE || call.path.startsWith(`${BASE}?`)) return envelope(200, { data: overview });
       if (call.path === `${BASE}/questions`) return envelope(200, { data: questionStatsOf() });
       if (call.path === `${BASE}/topics`) return envelope(200, { data: quizTopicsOf() });
-      if (call.path === `${BASE}/students`) {
+      if (call.path === `${BASE}/students` || call.path.startsWith(`${BASE}/students?`)) {
         return envelope(200, {
           data: quizStudentsOf([
             studentRowOf(1, { fullName: 'Nguyễn Minh Anh', studentCode: 'HS8K2QX7', score: 7.5 }),
@@ -37,7 +39,7 @@ function api(extra?: (call: FetchCall) => Response | undefined, overview = overv
       }
       if (call.path.startsWith(`${BASE}/recommendations`)) return envelope(200, { data: classRecommendationsOf({ quizId: 9 }) });
       if (call.path === '/teacher/attempts/301') return envelope(200, { data: attemptDetailOf() });
-      return undefined;
+      return gradesRoute(call);
     },
   );
 }
@@ -150,11 +152,15 @@ describe('Kết quả bài kiểm tra — Gợi ý', () => {
     expect(first?.path).toMatch(/from=/);
 
     await user.selectOptions(screen.getByLabelText('Thời gian'), 'all');
-    await waitFor(() => expect(calls.some((c) => c.path === `${BASE}/recommendations`)).toBe(true));
+    // Bài học giao một lớp: gợi ý tính cho đúng lớp đó.
+    await waitFor(() => expect(calls.some((c) => c.path === `${BASE}/recommendations?classId=1`)).toBe(true));
 
     await user.click(within(await screen.findByRole('region', { name: 'Di sản nên ôn' })).getByRole('button', { name: 'Tạo bài ôn tập về Văn Miếu – Quốc Tử Giám' }));
     const dialog = await screen.findByRole('dialog', { name: 'Tạo bài học' }, { timeout: 5000 });
-    expect(within(dialog).getByLabelText('Tiêu đề bài học')).toHaveValue('Ôn tập: Văn Miếu – Quốc Tử Giám');
+    // Môn học của khối của lớp được chọn sẵn.
+    await waitFor(() => expect(within(dialog).getByLabelText('Môn học của khối')).toHaveValue('7'));
+    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }));
+    expect(await within(dialog).findByLabelText('Tiêu đề bài học')).toHaveValue('Ôn tập: Văn Miếu – Quốc Tử Giám');
   }, 20_000);
 
   it('dịch vụ AI chưa phản hồi: báo di sản liên quan chọn theo cùng tỉnh hoặc loại', async () => {
@@ -196,5 +202,42 @@ describe('Kết quả bài kiểm tra — Đóng bài', () => {
     renderApp('/giao-vien/kiem-tra/9/ket-qua');
     await screen.findByText('Điểm trung bình', undefined, { timeout: 5000 });
     expect(screen.queryByRole('button', { name: 'Đóng bài kiểm tra' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Kết quả bài kiểm tra — bài học giao cho nhiều lớp', () => {
+  const twoClasses = quizOf({
+    id: 9,
+    classId: null,
+    className: null,
+    classes: [
+      { id: 11, classId: 1, className: '7A1', accessCode: 'BH7F3K2Q' },
+      { id: 12, classId: 3, className: '7A2', accessCode: 'BH9D4T6R' },
+    ],
+  });
+
+  it('ô Lớp chọn một lớp: tổng quan và từng học sinh gọi theo lớp, lựa chọn nằm trên URL', async () => {
+    signInAs('TEACHER');
+    const calls = api((call) => (call.path === '/teacher/quizzes/9' ? envelope(200, { data: twoClasses }) : undefined));
+    const user = userEvent.setup();
+    const { router } = renderApp('/giao-vien/kiem-tra/9/ket-qua');
+
+    const select = await screen.findByLabelText('Lớp');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Mọi lớp đã giao', 'Lớp 7A1', 'Lớp 7A2']);
+    await user.selectOptions(select, '3');
+    await waitFor(() => expect(calls.some((c) => c.path === `${BASE}?classId=3`)).toBe(true));
+    expect(router.state.location.search).toContain('lop=3');
+
+    await user.click(screen.getByRole('tab', { name: 'Từng học sinh' }));
+    await waitFor(() => expect(calls.some((c) => c.path === `${BASE}/students?classId=3`)).toBe(true));
+  });
+
+  it('tab Gợi ý khi chưa chọn lớp: nhắc chọn một lớp, không gọi gợi ý', async () => {
+    signInAs('TEACHER');
+    const calls = api((call) => (call.path === '/teacher/quizzes/9' ? envelope(200, { data: twoClasses }) : undefined));
+    renderApp('/giao-vien/kiem-tra/9/ket-qua?tab=goi-y');
+
+    expect(await screen.findByText(/Hãy chọn một lớp ở ô Lớp phía trên để xem gợi ý ôn tập cho lớp đó/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(calls.some((c) => c.path.startsWith(`${BASE}/recommendations`))).toBe(false);
   });
 });

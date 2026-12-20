@@ -33,9 +33,10 @@ vi.mock('../discovery/LocationMap', () => ({
   default: ({ route }: { route: { coordinates: unknown[] } | null }) => <div data-testid="ban-do-nho">{route ? `tuyến ${route.coordinates.length} điểm` : 'chưa có tuyến'}</div>,
 }));
 
-vi.mock('@dsvhvn/dung-chung/model3d', async () => {
+vi.mock('@dsvhvn/dung-chung/model3d', async (original) => {
   const { createElement } = await import('react');
   return {
+    ...(await original<typeof import('@dsvhvn/dung-chung/model3d')>()),
     ModelViewer: ({ src, onLoaded, onProgress, onFailure }: { src: string; onLoaded?: () => void; onProgress?: (fraction: number) => void; onFailure?: (reason: 'unsupported' | 'load-error') => void }) =>
       createElement(
         'div',
@@ -184,6 +185,16 @@ describe('Trang xem 3D nhúng', () => {
       { type: 'model-loaded', version: 1 },
       { type: 'model-error', version: 1, reason: 'webgl' },
     ]);
+  });
+
+  it('mô hình dựng bằng Three.js: vẽ từ cấu hình, không đưa đường dẫn giả vào trình xem tệp .glb; cấu hình hỏng thì báo lỗi cho app', async () => {
+    const messages = mockNativeBridge();
+    const scene = { ...MODEL, fileUrl: 'threejs://la', fileFormat: 'THREEJS', sceneConfigJson: '{"template":"la"}' };
+    mockApi((call) => (call.path === '/public/heritages/hue/model' ? envelope(200, { data: scene }) : envelope(404, { errorCode: 'NOT_FOUND', message: 'x' })));
+    renderApp('/nhung/3d/hue');
+
+    await waitFor(() => expect(messages()).toContainEqual({ type: 'model-error', version: 1, reason: 'load' }));
+    expect(screen.queryByTestId('trinh-xem')).not.toBeInTheDocument();
   });
 
   it('di sản không có mô hình thì báo lỗi cho app để quay về bộ ảnh', async () => {

@@ -103,6 +103,8 @@ export interface ClassRecommendationFilter {
   /** ISO 8601 có múi giờ. */
   from?: string;
   to?: string;
+  /** Chỉ dùng với gợi ý của một bài kiểm tra: lớp cần xem khi bài học giao từ hai lớp trở lên. */
+  classId?: number | null;
 }
 
 
@@ -123,6 +125,7 @@ export function createClassRecommendationsApi(client: ApiClient) {
     quizId: filter.quizId === '' ? undefined : filter.quizId,
     from: filter.from || undefined,
     to: filter.to || undefined,
+    classId: filter.classId ?? undefined,
   });
   return {
     /** Gợi ý riêng cho một bài kiểm tra, trong khoảng thời gian tùy chọn. */

@@ -62,6 +62,17 @@ export const AUDIT_ACTION_LABEL: Record<AuditAction, string> = {
   BILLING_STATUS_CHANGED: 'Hệ thống đổi trạng thái gói, hóa đơn, giao dịch',
   IPN_REJECTED: 'Từ chối IPN',
   AD_REWARD_REJECTED: 'Từ chối phần thưởng quảng cáo',
+  SUBJECT_CREATED: 'Thêm môn học',
+  SUBJECT_UPDATED: 'Sửa môn học',
+  SUBJECT_DEACTIVATED: 'Ngừng dùng môn học',
+  SUBJECT_ACTIVATED: 'Dùng lại môn học',
+  GRADE_SUBJECT_ADDED: 'Gắn môn học cho khối',
+  GRADE_SUBJECT_DEACTIVATED: 'Bỏ môn học khỏi khối',
+  GRADE_SUBJECT_ACTIVATED: 'Gắn lại môn học cho khối',
+  SCHOOL_YEAR_CREATED: 'Thêm năm học',
+  SCHOOL_YEAR_UPDATED: 'Sửa năm học',
+  SCHOOL_YEAR_CLOSED: 'Đóng năm học',
+  SCHOOL_YEAR_REOPENED: 'Mở lại năm học',
 };
 
 /** `audit_logs.target_type` là tên bảng (AuditTargets của backend); giao diện hiện tên tiếng Việt. */
@@ -81,6 +92,9 @@ export const AUDIT_TARGET_LABEL: Record<string, string> = {
   invoices: 'Hóa đơn',
   payments: 'Giao dịch',
   ad_unlocks: 'Lượt mở khóa bằng quảng cáo',
+  subjects: 'Môn học',
+  grade_subjects: 'Môn học của khối',
+  school_years: 'Năm học',
 };
 
 /** Khóa trong `old_value` / `new_value` (JSON rút gọn do backend ghi) sang nhãn tiếng Việt. */

@@ -2,7 +2,6 @@ import { cn, formatNumber, hasAnswer, optionLetter, splitBlanks } from '@dsvhvn/
 import type { StudentQuestionReview } from '@dsvhvn/dung-chung/api';
 import { QuestionMediaBlock } from '@dsvhvn/dung-chung/lesson';
 import { Badge, Icon } from '@dsvhvn/dung-chung/ui';
-import { API_BASE_URL } from '../config/env';
 import type { QuizLevel } from './QuestionInput';
 
 // Xem lại một câu sau khi nộp (chỉ khi bài kiểm tra cho xem đáp án): câu như em đã thấy, câu em trả lời, đáp án đúng và lời giải thích.
@@ -216,20 +215,9 @@ export function QuestionReview({ review, index, total, level }: { review: Studen
           {q.passageSource && <span className="mt-1 block not-italic text-on-surface-variant">Nguồn: {q.passageSource}</span>}
         </blockquote>
       )}
+      <QuestionMediaBlock resources={q.resources} label={`Học liệu của câu ${index + 1}`} variant="compact" className="mt-3" />
       {q.questionType !== 'FILL_BLANK' && <h3 className={cn('mt-3 text-on-surface', level === 1 ? 'type-h3' : 'type-body-m font-medium')}>{q.content}</h3>}
-      {level === 1 ? (
-        q.imageUrl && <img src={q.imageUrl} alt="" className="mt-3 max-h-64 rounded-md object-cover" loading="lazy" />
-      ) : (
-        <QuestionMediaBlock
-          imageUrl={q.imageUrl}
-          audioUrl={q.audioUrl}
-          videoUrl={q.videoUrl}
-          model3d={q.model3d}
-          apiBaseUrl={API_BASE_URL}
-          variant="compact"
-          className="mt-3"
-        />
-      )}
+      <QuestionMediaBlock imageUrl={q.imageUrl} imageAlt={`Hình ảnh của câu ${index + 1}`} variant="compact" className="mt-3" />
       <div className="mt-4">
         <Body review={review} level={level} />
       </div>

@@ -2,13 +2,18 @@ import type { ContentStatus } from './heritage';
 import type { HeritageCard } from './discovery';
 
 // Chủ đề chương trình (bản gọn): các chủ đề của môn học theo Chương trình giáo dục phổ thông 2018 mà giáo viên dùng để chọn di sản
-// khi tạo bài. Chủ đề thuộc một khối; chủ đề "Địa phương em" (`localProvince`) không gắn di sản cố định vì phụ thuộc tỉnh của trường.
+// khi tạo bài. Chủ đề thuộc một môn học của khối (`gradeSubjectId`); môn và khối trả kèm để hiển thị, chỉ đọc.
+// Chủ đề "Địa phương em" (`localProvince`) không gắn di sản cố định vì phụ thuộc tỉnh của trường.
 
 /** Dạng ngắn của chủ đề, gắn vào bài học, bài mẫu và chi tiết di sản (chỉ đọc). */
 export interface CurriculumTopicRef {
   id: number;
+  /** Tên môn học (chỉ đọc, lấy từ môn học của khối). */
   subject: string;
+  /** Số khối (chỉ đọc, lấy từ môn học của khối). */
   grade: number;
+  /** Mã môn học của khối mà chủ đề thuộc về. */
+  gradeSubjectId: number;
   /** Chủ đề lớn (nhóm), ví dụ "Đồng bằng Bắc Bộ". */
   groupTitle: string;
   /** Nội dung của chủ đề, ví dụ "Thăng Long - Hà Nội". */
@@ -41,13 +46,14 @@ export interface AdminCurriculumTopic extends CurriculumTopic {
 
 export interface AdminCurriculumTopicQuery {
   grade?: number | '';
+  /** Lọc theo một môn học của khối. */
+  gradeSubjectId?: number | '';
   includeInactive?: boolean;
 }
 
-/** Thân tạo và sửa chủ đề. */
+/** Thân tạo và sửa chủ đề: môn và khối chọn qua môn học của khối, không gõ tay. */
 export interface CurriculumTopicInput {
-  subject: string;
-  grade: number;
+  gradeSubjectId: number;
   groupTitle: string;
   title: string;
   description?: string | null;

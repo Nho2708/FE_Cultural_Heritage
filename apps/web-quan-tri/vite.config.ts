@@ -9,7 +9,10 @@ export default defineConfig({
   resolve: {
     dedupe: ['react', 'react-dom'],
   },
-  optimizeDeps: { include: ['react', 'react-dom', 'react-router'] },
+  // Trình xem 3D chỉ được nạp khi mở mô hình; khai báo trước để Vite không tải lại trang giữa chừng (mất biểu mẫu đang nhập).
+  optimizeDeps: {
+    include: ['react', 'react-dom', 'react-router', '@google/model-viewer', 'three', 'three/examples/jsm/controls/OrbitControls.js'],
+  },
   server: { port: 5173, strictPort: true },
   preview: { port: 5173, strictPort: true },
 });

@@ -1,6 +1,6 @@
 import type { ApiClient } from './client';
 import type { AiQuota } from './lessons';
-import type { ModelFormat } from './models';
+import type { LearningResource, StudentResource } from './resources';
 import type { Paged } from './types';
 
 // Luồng Ngân hàng câu hỏi theo dạng, AI sinh câu: kiểu dữ liệu và lớp gọi API (khu giáo viên của web quản trị). JSON camelCase,
@@ -54,9 +54,6 @@ export interface SaveQuestionBody {
   levelMin?: number | null;
   levelMax?: number | null;
   imageUrl?: string | null;
-  audioUrl?: string | null;
-  videoUrl?: string | null;
-  model3dId?: number | null;
   passage?: string | null;
   passageSource?: string | null;
   answerIsTrue?: boolean | null;
@@ -66,6 +63,8 @@ export interface SaveQuestionBody {
   blanks?: QuestionBlank[];
   distractors?: string[];
   statements?: QuestionStatement[];
+  /** Học liệu của câu theo thứ tự hiển thị (tối đa 3). Khi sửa: không gửi là giữ nguyên, mảng rỗng là gỡ hết. */
+  resourceIds?: number[];
 }
 
 export interface QuestionImage {
@@ -108,6 +107,8 @@ export interface QuestionRow {
   isMine: boolean;
   isHidden: boolean;
   quizCount: number;
+  /** Số học liệu gắn vào câu; vắng ở máy chủ cũ. */
+  resourceCount?: number;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -125,9 +126,6 @@ export interface QuestionDetail {
   levelMax: number;
   levels: number[];
   imageUrl: string | null;
-  audioUrl?: string | null;
-  videoUrl?: string | null;
-  model3d?: QuestionModel3D | null;
   passage: string | null;
   passageSource: string | null;
   answerIsTrue: boolean | null;
@@ -149,6 +147,8 @@ export interface QuestionDetail {
   reviewedBy: number | null;
   reviewedAt: string | null;
   quizCount: number;
+  /** Học liệu của câu theo thứ tự (tối đa 3); vắng ở máy chủ cũ. */
+  resources?: LearningResource[];
   access: QuestionAccess;
   createdAt: string | null;
   updatedAt: string | null;
@@ -204,16 +204,6 @@ export interface GradeResult {
   fraction: number;
 }
 
-export interface QuestionModel3D {
-  id?: number;
-  title: string | null;
-  fileUrl: string;
-  fileFormat?: ModelFormat;
-  sceneConfigJson?: string | null;
-  posterUrl: string | null;
-  credit: string | null;
-}
-
 export interface QuestionPreviewOption {
   content: string | null;
   imageUrl: string | null;
@@ -228,9 +218,6 @@ export interface QuestionPreview {
   typeName: string;
   content: string;
   imageUrl: string | null;
-  audioUrl?: string | null;
-  videoUrl?: string | null;
-  model3d?: QuestionModel3D | null;
   passage: string | null;
   passageSource: string | null;
   options: QuestionPreviewOption[];
@@ -240,6 +227,8 @@ export interface QuestionPreview {
   blankCount: number;
   wordBank: string[];
   statements: string[];
+  /** Học liệu như học sinh thấy (chỉ có khi xem trước câu đã lưu). */
+  resources?: StudentResource[];
 }
 
 export interface ValidateQuestionResult {
@@ -262,6 +251,7 @@ export interface GenerateQuestionsBody {
   difficultyLevel?: QuestionDifficulty;
   types?: QuestionType[];
   heritageId?: number;
+  heritageIds?: number[];
 }
 
 export interface QuestionBatch {

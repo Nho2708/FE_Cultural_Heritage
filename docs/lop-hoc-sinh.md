@@ -14,7 +14,7 @@ Phần giao diện của luồng này trên hai ứng dụng web, nối với ba
 
 | Route | Màn hình | Nội dung |
 |---|---|---|
-| `/giao-vien/lop` | Lớp học | Khối "Tạo lớp" ngay trên trang (tên lớp, khối 1-12, năm học mặc định theo năm học hiện hành), bảng lớp (khối kèm cấp học, năm học, sĩ số, số bài học, số em chưa đăng nhập lần nào), tìm theo tên, lọc theo khối, sửa và xóa mềm từng dòng |
+| `/giao-vien/lop` | Lớp học | Khối "Tạo lớp" ngay trên trang (tên lớp, khối 6-12, năm học chọn trong các năm học đang mở của trường, chọn sẵn năm học hiện hành; trường chưa mở năm học nào thì nhắc nhờ quản trị trường và khóa nút), bảng lớp (khối kèm cấp học, năm học kèm nhãn "Đã đóng", sĩ số, số bài học, số em chưa đăng nhập lần nào), tìm theo tên, lọc theo khối và năm học (`?nam-hoc=`), sửa (giữ được năm học đã đóng của lớp) và xóa mềm từng dòng |
 | `/giao-vien/lop/:lop` | Chi tiết lớp | Đầu trang: tên lớp, khối và cấp học, năm học, sĩ số, "Sửa lớp". Năm tab nằm trên URL (`?tab=`): **Học sinh** dựng ở luồng này, **Bài học** dựng ở luồng bài học theo cấp; Tiến độ, Thành thạo, Gợi ý ôn tập báo "sẽ có ở bản sau" |
 | — | Thêm học sinh và tạo tài khoản | Hộp thoại hai chế độ: **Thêm từng em** (một hoặc vài dòng họ tên) và **Nhập danh sách** (tệp `.xlsx` / `.csv` kéo thả hoặc chọn, hoặc dán họ tên; tải tệp mẫu; xem trước từng dòng; "Lưu các dòng hợp lệ") |
 | — | Phiếu đăng nhập của học sinh | Hộp thoại rộng, mỗi em một phiếu (mã học sinh, mật khẩu tạm, hướng dẫn); "In phiếu" khổ A4 8 phiếu mỗi trang có đường cắt; đóng thì hỏi "Thầy cô đã in hoặc lưu phiếu chưa?" |
@@ -28,6 +28,16 @@ Phần giao diện của luồng này trên hai ứng dụng web, nối với ba
 - Chọn một hoặc nhiều em đang hoạt động (kể cả khác trang) rồi "Đặt lại mật khẩu": hộp xác nhận, rồi hiện Phiếu đăng nhập mới. Em đã vô hiệu không chọn được.
 - Lớp đủ 60 học sinh đang hoạt động thì "Thêm học sinh" và "Nhập danh sách" bị khóa kèm lý do.
 - Danh sách tải lại khi thầy cô quay lại cửa sổ (em có thể vừa đăng nhập hoặc đổi mật khẩu).
+
+### Chủ nhiệm và dạy môn, chuyển lớp, lên lớp
+
+- Lớp hiện với giáo viên có hai vai: **chủ nhiệm** (`isHomeroom`) và **dạy môn** được quản trị trường phân công (`mySubjects`). Bảng Lớp học có cột "Thầy cô ở lớp"
+  ("Chủ nhiệm", "Dạy …", "Chủ nhiệm: …"); chỉ lớp chủ nhiệm có nút sửa, xóa.
+- Chi tiết lớp ghi vai của thầy cô dưới tên lớp. Giáo viên dạy môn chỉ xem danh sách học sinh (không thêm, sửa, vô hiệu, xóa, đặt lại mật khẩu, chuyển lớp), kèm lời nhắc tên giáo viên chủ nhiệm.
+- Giáo viên chủ nhiệm: "Chuyển lớp" từng em (nút mũi tên trên dòng) sang lớp khác mình chủ nhiệm **cùng năm học**; "Lên lớp" ở đầu trang chuyển cả lớp hoặc từng em sang lớp mình chủ nhiệm
+  ở **năm học sau** (cùng khối hoặc khối trên). Lớp đích ghi khối, năm học, số chỗ còn; câu từ chối của máy chủ (đang làm bài kiểm tra, đủ sĩ số, năm học đã đóng) hiện trong hộp.
+- Em đã lên lớp (ghi danh đã học xong) vẫn ở danh sách lớp cũ để xem kết quả, nhãn "Đã lên lớp", không chọn và không thao tác được. Em đã chuyển lớp không còn ở lớp cũ.
+- Quản trị trường làm các việc này cho mọi lớp ở màn hình "Lớp và phân công giảng dạy" (`/truong/lop`).
 
 ### Sửa khối sang cấp khác
 

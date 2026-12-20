@@ -1,14 +1,19 @@
 import { focusFirstInvalid, splitApiError } from '@dsvhvn/dung-chung';
 import { ApiError, ERROR_CODES, type ClassRoom } from '@dsvhvn/dung-chung/api';
 import { Button, ConfirmDialog, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { classesApi } from '../../lib/api/classroomEndpoints';
+import { queryKeys } from '../../lib/api/queryKeys';
+import { teacherSchoolYearsApi } from '../../lib/api/schoolYearEndpoints';
 import { ClassFields } from './ClassFields';
 import {
+  CLASS_FIELDS,
   LEVEL_RULE_NOTE,
   classBody,
   classValuesOf,
   levelNameOfGrade,
+  schoolYearOptions,
   validateClass,
   type ClassField,
   type ClassValues,
@@ -16,7 +21,8 @@ import {
 
 // Sửa lớp (hộp thoại): tên lớp, khối, năm học. Sửa khối sang cấp khác thì cảnh báo ngay trong biểu mẫu; khi lớp đã có bài
 // học, máy chủ đòi xác nhận (422) và hộp xác nhận chung nhắc lại điều sẽ đổi — giáo viên đồng ý thì lưu lại kèm xác nhận.
-// Tên lớp trùng trong cùng năm học báo dưới ô tên lớp. Màn hình cha chỉ dựng hộp thoại khi đang sửa một lớp, nên ô nhập
+// Tên lớp trùng trong cùng năm học báo dưới ô tên lớp. Năm học chọn trong các năm học đang mở của trường, cộng năm học hiện tại
+// của lớp dù đã đóng; chuyển lớp sang năm học đã đóng thì máy chủ chặn (422) và câu đó hiện trong hộp thoại. Màn hình cha chỉ dựng hộp thoại khi đang sửa một lớp, nên ô nhập
 // luôn khởi tạo từ lớp đó.
 
 interface ClassFormDialogProps {
@@ -32,6 +38,10 @@ export function ClassFormDialog({ classRoom, onSaved, onClose }: ClassFormDialog
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [needsConfirm, setNeedsConfirm] = useState<string | null>(null);
+  const years = useQuery({
+    queryKey: queryKeys.teacherSchoolYears,
+    queryFn: () => teacherSchoolYearsApi.list().then((r) => r.data.items),
+  });
 
   const levelChanged = values.grade !== '' && levelNameOfGrade(values.grade) !== levelNameOfGrade(classRoom.grade);
 
@@ -46,7 +56,7 @@ export function ClassFormDialog({ classRoom, onSaved, onClose }: ClassFormDialog
         setNeedsConfirm(err.message);
       } else {
         setNeedsConfirm(null);
-        const failure = splitApiError<ClassField>(err, ['name', 'grade', 'schoolYear']);
+        const failure = splitApiError<ClassField>(err, CLASS_FIELDS);
         setErrors(failure.fields);
         setFormError(failure.form);
         focusFirstInvalid(formRef.current);
@@ -70,7 +80,12 @@ export function ClassFormDialog({ classRoom, onSaved, onClose }: ClassFormDialog
       <Modal open title="Sửa lớp" description={`Lớp ${classRoom.name} · ${LEVEL_RULE_NOTE}`} size="panel" busy={saving} onClose={onClose}>
         <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
           {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
-          <ClassFields values={values} errors={errors} onChange={(field, value) => setValues((v) => ({ ...v, [field]: value }))} />
+          <ClassFields
+            values={values}
+            errors={errors}
+            onChange={(field, value) => setValues((v) => ({ ...v, [field]: value }))}
+            yearOptions={schoolYearOptions(years.data, classRoom)}
+          />
           {levelChanged && (
             <InlineMessage tone="warning">
               Bố cục, luồng học, dạng câu hỏi và cách hiện kết quả của cả lớp sẽ đổi theo cấp mới.

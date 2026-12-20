@@ -1,4 +1,6 @@
+import { toStudentResource } from '@dsvhvn/dung-chung';
 import type { QuestionDetail } from '@dsvhvn/dung-chung/api';
+import { QuestionMediaBlock } from '@dsvhvn/dung-chung/lesson';
 import { Badge, Icon } from '@dsvhvn/dung-chung/ui';
 import type { ReactNode } from 'react';
 
@@ -38,6 +40,7 @@ export function QuestionReadOnlyView({ detail }: { detail: QuestionDetail }) {
           {detail.passageSource && <footer className="mt-1 type-body-s text-on-surface-variant">Nguồn: {detail.passageSource}</footer>}
         </blockquote>
       )}
+      <QuestionMediaBlock resources={detail.resources?.map(toStudentResource).filter((r) => r !== null)} variant="compact" />
       <p className="type-h4 text-on-surface">{detail.content}</p>
       <Picture url={detail.imageUrl} />
 

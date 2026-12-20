@@ -1,12 +1,12 @@
 import type {
   QuestionDetail,
   QuestionDifficulty,
-  QuestionModel3D,
   QuestionReviewStatus,
   QuestionType,
   QuestionTypeInfo,
   SaveQuestionBody,
 } from './api/questions';
+import type { LearningResource } from './api/resources';
 
 // Logic thuần của Ngân hàng câu hỏi: nhãn, bảng dạng câu theo cấp, trạng thái biểu mẫu soạn câu và đổi qua lại với nội dung
 // gửi lên máy chủ. Quy tắc cấu trúc do máy chủ kiểm (xem `validate`); ở đây chỉ dựng khung và đếm để biểu mẫu gọn gàng.
@@ -119,9 +119,6 @@ export interface QuestionDraft {
   levelMin: number;
   levelMax: number;
   imageUrl: string;
-  audioUrl: string;
-  videoUrl: string;
-  model3d: QuestionModel3D | null;
   passage: string;
   passageSource: string;
   answerIsTrue: boolean;
@@ -132,6 +129,10 @@ export interface QuestionDraft {
   /** Từ gây nhiễu, cách nhau bằng dấu chấm phẩy. */
   distractors: string;
   statements: StatementDraft[];
+  /**
+   * Học liệu của câu theo thứ tự (tối đa 3). Null khi câu mở từ máy chủ cũ không trả học liệu: khi đó không gửi `resourceIds` để máy chủ giữ nguyên.
+   */
+  resources: LearningResource[] | null;
 }
 
 export const SEPARATOR = ';';
@@ -181,13 +182,11 @@ export function emptyDraft(type: QuestionType = 'SINGLE_CHOICE'): QuestionDraft 
     levelMin: levels.min,
     levelMax: levels.max,
     imageUrl: '',
-    audioUrl: '',
-    videoUrl: '',
-    model3d: null,
     passage: '',
     passageSource: '',
     answerIsTrue: true,
     distractors: '',
+    resources: [],
     ...structureOf(type),
   };
 }
@@ -202,6 +201,7 @@ export function changeDraftType(draft: QuestionDraft, type: QuestionType): Quest
     heritageName: draft.heritageName,
     explanation: draft.explanation,
     difficultyLevel: draft.difficultyLevel,
+    resources: draft.resources,
     content: type === 'FILL_BLANK' || draft.questionType === 'FILL_BLANK' ? '' : draft.content,
   };
 }
@@ -237,9 +237,6 @@ export function draftFromDetail(detail: QuestionDetail): QuestionDraft {
     levelMin: detail.levelMin,
     levelMax: detail.levelMax,
     imageUrl: str(detail.imageUrl),
-    audioUrl: str(detail.audioUrl),
-    videoUrl: str(detail.videoUrl),
-    model3d: detail.model3d ?? null,
     passage: str(detail.passage),
     passageSource: str(detail.passageSource),
     answerIsTrue: detail.answerIsTrue ?? true,
@@ -249,6 +246,7 @@ export function draftFromDetail(detail: QuestionDetail): QuestionDraft {
     blanks: detail.blanks.length ? detail.blanks.map((b) => ({ accepted: b.accepted.join(`${SEPARATOR} `) })) : fresh.blanks,
     distractors: detail.distractors.join(`${SEPARATOR} `),
     statements: detail.statements.length ? detail.statements.map((s) => ({ text: str(s.text), isTrue: s.isTrue })) : fresh.statements,
+    resources: detail.resources ? [...detail.resources] : null,
   };
 }
 
@@ -264,11 +262,8 @@ export function draftToBody(draft: QuestionDraft): SaveQuestionBody {
     difficultyLevel: draft.difficultyLevel,
     levelMin: draft.levelMin,
     levelMax: draft.levelMax,
-    imageUrl: blankToNull(draft.imageUrl),
-    audioUrl: blankToNull(draft.audioUrl),
-    videoUrl: blankToNull(draft.videoUrl),
-    model3dId: draft.model3d?.id ?? null,
   };
+  if (draft.resources) body.resourceIds = draft.resources.map((r) => r.id);
   switch (draft.questionType) {
     case 'SINGLE_CHOICE':
       body.options = draft.options.map((o) => ({ content: blankToNull(o.content), imageUrl: null, isCorrect: o.isCorrect }));
@@ -280,6 +275,7 @@ export function draftToBody(draft: QuestionDraft): SaveQuestionBody {
       break;
     case 'TRUE_FALSE':
       body.answerIsTrue = draft.answerIsTrue;
+      body.imageUrl = blankToNull(draft.imageUrl);
       break;
     case 'IMAGE_CHOICE':
       body.options = draft.options.map((o) => ({ content: blankToNull(o.content), imageUrl: blankToNull(o.imageUrl), isCorrect: o.isCorrect }));

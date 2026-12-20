@@ -6,6 +6,7 @@ import { useLessonLinks } from './lessonLinks';
 import { LessonFigure, QuizList } from './LessonParts';
 import { ReadAloud } from './ReadAloud';
 import { usePrefetchMainContent } from './readAloudPrefetch';
+import { ResourceList } from '../resource/ResourceView';
 
 // Bài học — bố cục cấp 3 (khối 10-12): trang tài liệu. Mục lục cố định ở bên trái, một cột nội dung rộng, đề mục và đường kẻ phân
 // cách, đoạn trích tư liệu gốc có khung và nguồn, câu hỏi gợi suy nghĩ (không chấm điểm, không lưu câu trả lời), liên kết di sản,
@@ -108,6 +109,9 @@ export function LevelThreeLesson({ lesson }: { lesson: StudentLesson }) {
             {images.map((image, index) => (
               <LessonFigure key={index} url={image.imageUrl} caption={image.body} image={image.image} className="mt-4 max-w-md" />
             ))}
+            {sectionsOf(lesson, 'IMAGE').map((image, index) => (
+              <ResourceList key={index} resources={image.resources} label="Học liệu kèm hình" className="mt-4 max-w-2xl" />
+            ))}
           </section>
 
           {readings.map((reading, index) => (
@@ -119,6 +123,7 @@ export function LevelThreeLesson({ lesson }: { lesson: StudentLesson }) {
               <div className="mt-3">
                 <ReadAloud text={reading.body} label="Nghe phần này" className="flex flex-col gap-3 type-body-m text-on-surface" />
               </div>
+              <ResourceList resources={reading.resources} label={`Học liệu của phần ${reading.title ?? index + 1}`} className="mt-4 max-w-2xl" />
             </section>
           ))}
 
@@ -132,7 +137,10 @@ export function LevelThreeLesson({ lesson }: { lesson: StudentLesson }) {
                 {milestones.map((m, index) => (
                   <div key={index} className="grid grid-cols-[110px_1fr] gap-4 px-4 py-3">
                     <dt className="font-medium text-on-surface">{m.milestoneLabel ?? m.milestoneYear}</dt>
-                    <dd className="text-on-surface-variant">{m.body}</dd>
+                    <dd className="text-on-surface-variant">
+                      {m.body}
+                      <ResourceList resources={m.resources} label="Học liệu của mốc" className="mt-3" />
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -155,6 +163,7 @@ export function LevelThreeLesson({ lesson }: { lesson: StudentLesson }) {
                     </p>
                     <p className="mt-2 type-body-m text-on-surface italic">“{excerpt.body}”</p>
                     <p className="mt-2 type-body-s text-on-surface-variant">Nguồn: {excerpt.sourceCitation}</p>
+                    <ResourceList resources={excerpt.resources} label="Học liệu của tư liệu" className="mt-3 not-italic" />
                   </blockquote>
                 ))}
               </div>
@@ -173,7 +182,10 @@ export function LevelThreeLesson({ lesson }: { lesson: StudentLesson }) {
               </p>
               <ol className="mt-3 flex list-decimal flex-col gap-3 pl-6 type-body-m text-on-surface">
                 {reflections.map((q, index) => (
-                  <li key={index}>{q.body}</li>
+                  <li key={index}>
+                    {q.body}
+                    <ResourceList resources={q.resources} label="Học liệu của câu hỏi" className="mt-3" />
+                  </li>
                 ))}
               </ol>
             </section>

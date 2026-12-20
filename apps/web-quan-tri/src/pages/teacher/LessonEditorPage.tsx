@@ -15,11 +15,14 @@ import {
   useToast,
 } from '@dsvhvn/dung-chung/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { PATHS, pathOf } from '../../access/screens';
-import { AiPanel, KeyPointsEditor } from '../../components/lesson/ContentParts';
+import { AssignLessonDialog } from '../../components/lesson/AssignLessonDialog';
+import { AiPanel, KeyPointsEditor, ManualGuide } from '../../components/lesson/ContentParts';
 import { DuplicateLessonDialog } from '../../components/lesson/DuplicateLessonDialog';
+import { GradeSubjectSelect } from '../../components/lesson/GradeSubjectSelect';
+import { gradeSubjectLabel } from '../../components/lesson/gradeSubjects';
 import { ImagePickerDialog } from '../../components/lesson/ImagePickerDialog';
 import { CodeDisplay, LessonStatusBadge, PlanNotice } from '../../components/lesson/LessonBits';
 import { LessonCodeDialog, type CodeTarget } from '../../components/lesson/LessonCodeDialog';
@@ -33,25 +36,33 @@ import {
   formOf,
   isDirty,
   mainWordCount,
+  manualTemplateFor,
   moveItem,
   newSection,
-  sectionErrors,
+  publishFieldErrors,
+  sectionFieldErrors,
   type LessonFormState,
+  type SectionFieldErrors,
   type SectionState,
 } from '../../components/lesson/lessonForm';
 import { SampleLibraryBlock } from '../../components/lesson/SampleLibraryBlock';
 import { SectionCard } from '../../components/lesson/SectionCard';
 import { TopicLabels } from '../../components/lesson/TopicLabels';
+import { TopicPicker } from '../../components/lesson/TopicPicker';
+import { useGradeSubjectTopics } from '../../components/lesson/topics';
 import { StudentPreviewDialog } from '../../components/lesson/StudentPreviewDialog';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
 import { lessonsApi } from '../../lib/api/lessonEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { quizzesApi } from '../../lib/api/quizEndpoints';
+import { assignmentsApi } from '../../lib/api/teachingPlanEndpoints';
 
-// Soạn bài học — giáo viên. Cấp của bài là cấp của lớp (không đổi sau khi tạo), khung nội dung đổi theo cấp: cấp 1 các bước câu
+// Soạn bài học — giáo viên. Bài soạn cho một môn học của khối; cấp của bài là cấp của khối, khung nội dung đổi theo cấp: cấp 1 các bước câu
 // chuyện mỗi bước một hình; cấp 2 bài đọc, hình có chú thích, mốc thời gian lấy từ dòng thời gian của di sản; cấp 3 bài phân tích, trích
 // tư liệu gốc (bắt buộc nguồn), câu hỏi gợi suy nghĩ. AI soạn bản nháp đúng cấp (không tự lưu hay xuất bản); thầy cô sửa, đọc lại
-// rồi mới Lưu và Xuất bản. Lần xuất bản đầu sinh mã bài học. Bài Lưu trữ chỉ xem; phải xuất bản lại mới sửa tiếp.
+// rồi mới Lưu và Xuất bản. Môn học của khối đổi được khi bài chưa giao lớp nào; chủ đề chương trình chính đổi được lúc nào cũng được.
+// Xuất bản không sinh mã: bấm "Giao cho lớp" để giao bài cho các lớp cùng khối, mỗi lớp một mã bài học (xuất bản bài chưa giao lớp nào thì
+// hộp "Giao cho lớp" tự mở). Khối bên phải liệt kê các lớp đã giao kèm mã. Bài Lưu trữ chỉ xem; phải xuất bản lại mới sửa tiếp.
 
 function ProblemMessage({ text }: { text: string }) {
   return <InlineMessage tone="danger">{text}</InlineMessage>;
@@ -125,15 +136,28 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const [composing, setComposing] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [errorsBySection, setErrorsBySection] = useState<Map<number, string>>(new Map());
+  const [errorsBySection, setErrorsBySection] = useState<Map<number, SectionFieldErrors>>(new Map());
+  const [publishAttempted, setPublishAttempted] = useState(false);
+  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<'title' | 'summary' | 'keyPoints', string>>>({});
+  const formRef = useRef<HTMLDivElement>(null);
   const [aiWarnings, setAiWarnings] = useState<string[]>([]);
   const [pickingKey, setPickingKey] = useState<string | null>(null);
   const [codeTarget, setCodeTarget] = useState<CodeTarget | null>(null);
+  // Môn học của khối và chủ đề chính: sửa riêng với nội dung, gửi kèm khi lưu nếu đã đổi.
+  const metaOf = (l: LessonDetail) => ({ gradeSubjectId: l.gradeSubjectId ?? 0, topicId: l.curriculumTopicId ?? null });
+  const [meta, setMeta] = useState(() => metaOf(initial));
+  const [savedMeta, setSavedMeta] = useState(() => metaOf(initial));
+  const [subjectInfo, setSubjectInfo] = useState<{ grade: number; subjectName: string | null }>({
+    grade: initial.grade,
+    subjectName: initial.subjectName ?? null,
+  });
+  const [assigning, setAssigning] = useState<{ notice: string | null } | null>(null);
   const [copying, setCopying] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [creatingQuiz, setCreatingQuiz] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmCompose, setConfirmCompose] = useState(false);
+  const [confirmTemplate, setConfirmTemplate] = useState(false);
   const [instructions, setInstructions] = useState('');
   // Bài đang ở thư viện bài mẫu: lưu thay đổi sẽ đưa bài về chờ duyệt lại nên hỏi trước.
   const [confirmSave, setConfirmSave] = useState<'save' | 'publish' | null>(null);
@@ -148,13 +172,19 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
     setLesson(next);
     setForm(state);
     setSaved(state);
+    setMeta(metaOf(next));
+    setSavedMeta(metaOf(next));
+    setSubjectInfo({ grade: next.grade, subjectName: next.subjectName ?? null });
     setErrorsBySection(new Map());
+    setPublishAttempted(false);
+    setServerFieldErrors({});
     queryClient.setQueryData(queryKeys.lessonDetail(next.id), next);
     void queryClient.invalidateQueries({ queryKey: ['teacher', 'lessons', 'list'] });
     void queryClient.invalidateQueries({ queryKey: queryKeys.classes });
   };
 
-  const dirty = isDirty(form, saved);
+  const metaDirty = meta.gradeSubjectId !== savedMeta.gradeSubjectId || meta.topicId !== savedMeta.topicId;
+  const dirty = isDirty(form, saved) || metaDirty;
   const blocker = useBlocker(dirty);
   useEffect(() => {
     if (!dirty) return;
@@ -170,12 +200,52 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const busy = saving || publishing || composing || archiveBusy;
   const hasContent = form.summary.trim() !== '' || form.sections.length > 0;
   const publishedHeritages = lesson.heritages.filter((h) => h.status === 'PUBLISHED').length;
+  const resourceHeritages = lesson.heritages.filter((h) => h.status === 'PUBLISHED').map((h) => ({ id: h.id, name: h.name }));
   const words = mainWordCount(form, frame);
   const wordsOutside = words > 0 && (words < frame.minWords || words > frame.maxWords);
   const planOk = lesson.aiQuota.hasEffectivePlan;
   const images = materials.data?.images ?? [];
   const events = materials.data?.events ?? [];
   const title = form.title.trim() || lesson.title || 'Bài học chưa có tiêu đề';
+
+  const clientFieldErrors = useMemo(
+    () =>
+      publishAttempted
+        ? publishFieldErrors(form, frame)
+        : {
+            keyPointIndexes: new Map<number, string>(),
+            sectionSourceCitations: new Map<number, string>(),
+            sectionImages: new Map<number, string>(),
+          },
+    [publishAttempted, form, frame],
+  );
+  const titleError = serverFieldErrors.title ?? clientFieldErrors.title;
+  const summaryError = serverFieldErrors.summary ?? clientFieldErrors.summary;
+  const keyPointsError = serverFieldErrors.keyPoints ?? clientFieldErrors.keyPoints;
+  const sectionsError = clientFieldErrors.sections;
+
+  const applyManualTemplate = () => {
+    setConfirmTemplate(false);
+    setProblem(null);
+    setPublishAttempted(false);
+    setServerFieldErrors({});
+    setErrorsBySection(new Map());
+    setForm(manualTemplateFor(form, frame, lesson.heritages));
+  };
+
+  const focusFirstIssue = () => {
+    requestAnimationFrame(() => {
+      const container = formRef.current;
+      if (!container) return;
+      const invalid = container.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (invalid) {
+        invalid.focus();
+        invalid.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      container.querySelector<HTMLElement>('[role="alert"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+  };
 
   const setSection = (key: string, patch: Partial<SectionState>) =>
     setForm({ ...form, sections: form.sections.map((s) => (s.key === key ? { ...s, ...patch } : s)) });
@@ -184,17 +254,38 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
     setSaving(true);
     setProblem(null);
     setErrorsBySection(new Map());
+    setServerFieldErrors({});
     try {
-      const { data, message } = await lessonsApi.update(lessonId, bodyOf(form));
+      const body = {
+        ...bodyOf(form),
+        ...(meta.gradeSubjectId !== savedMeta.gradeSubjectId && meta.gradeSubjectId > 0 ? { gradeSubjectId: meta.gradeSubjectId } : {}),
+        ...(meta.topicId !== savedMeta.topicId ? { curriculumTopicId: meta.topicId ?? 0 } : {}),
+      };
+      const { data, message } = await lessonsApi.update(lessonId, body);
       adopt(data);
       if (!silent) toast.success(message ?? MESSAGES.success('Lưu bài học'));
       return true;
     } catch (err) {
-      const failure = splitApiError<'title' | 'summary' | 'keyPoints'>(err, ['title', 'summary', 'keyPoints']);
-      const sectionIssues = err instanceof ApiError ? sectionErrors(err.fieldErrors) : new Map<number, string>();
+      const failure = splitApiError<'title' | 'summary' | 'keyPoints' | 'gradeSubjectId' | 'curriculumTopicId'>(err, [
+        'title',
+        'summary',
+        'keyPoints',
+        'gradeSubjectId',
+        'curriculumTopicId',
+      ]);
+      const sectionIssues = err instanceof ApiError ? sectionFieldErrors(err.fieldErrors) : new Map<number, SectionFieldErrors>();
       setErrorsBySection(sectionIssues);
-      const first = Object.values(failure.fields)[0] ?? failure.form ?? (sectionIssues.size > 0 ? [...sectionIssues.values()][0] : null);
+      setServerFieldErrors({
+        title: failure.fields.title,
+        summary: failure.fields.summary,
+        keyPoints: failure.fields.keyPoints,
+      });
+      const firstSectionErr = [...sectionIssues.values()]
+        .map((e) => e.body ?? e.imageUrl ?? e.milestoneYear ?? e.sourceCitation ?? e.title ?? e.resourceIds ?? e.general)
+        .find((m): m is string => Boolean(m));
+      const first = Object.values(failure.fields)[0] ?? failure.form ?? firstSectionErr ?? null;
       setProblem(first ?? errorMessage(err));
+      focusFirstIssue();
       return false;
     } finally {
       setSaving(false);
@@ -205,7 +296,9 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
     setProblem(null);
     const missing = [...check.missing, ...(publishedHeritages === 0 ? ['ít nhất một di sản đã xuất bản'] : [])];
     if (!readOnly && missing.length > 0) {
+      setPublishAttempted(true);
       setProblem(`Chưa thể xuất bản. Bài học còn thiếu: ${missing.join('; ')}.`);
+      focusFirstIssue();
       return;
     }
     setPublishing(true);
@@ -213,8 +306,11 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
       if (dirty && !readOnly && !(await save(true))) return;
       const { data: result } = await lessonsApi.publish(lessonId);
       adopt(result.lesson);
-      toast.success(result.message);
-      if (result.codeCreated) setCodeTarget({ notify: (message) => lessonsApi.notifyClass(result.lesson.id, message), title: result.lesson.title, className: result.lesson.className, accessCode: result.accessCode });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lessonAssignments(lessonId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.teachingPlans });
+      // Bài chưa giao lớp nào: mở ngay hộp "Giao cho lớp" kèm câu báo của máy chủ thay cho thông báo nổi.
+      if ((result.lesson.assignments ?? []).length === 0) setAssigning({ notice: result.message });
+      else toast.success(result.message);
     } catch (err) {
       setProblem(errorMessage(err));
     } finally {
@@ -283,6 +379,13 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
   const saveLabel = lesson.status === 'PUBLISHED' ? 'Lưu thay đổi' : 'Lưu nháp';
   const publishLabel = lesson.status === 'PUBLISHED' ? 'Xuất bản các thay đổi' : lesson.status === 'ARCHIVED' ? 'Xuất bản lại' : 'Xuất bản';
   const pageTitle = form.title.trim() || 'Soạn bài học';
+  const assignments = lesson.assignments ?? [];
+  const canChangeSubject = !readOnly && assignments.length === 0;
+  const subject = gradeSubjectLabel(subjectInfo.grade, subjectInfo.subjectName);
+  const subjectTopics = useGradeSubjectTopics(meta.gradeSubjectId > 0 ? meta.gradeSubjectId : null);
+  const topicChoices = subjectTopics.data ?? [];
+  const classNames = assignments.map((a) => a.className).filter(Boolean).join(', ');
+  const assignedText = assignments.length === 0 ? 'chưa giao lớp nào' : `giao cho lớp ${classNames}`;
 
   return (
     <AreaPage>
@@ -298,7 +401,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <LessonStatusBadge status={lesson.status} />
             <span>
-              Lớp {lesson.className} · sửa {formatDateTime(lesson.updatedAt)}
+              {gradeSubjectLabel(lesson.grade, lesson.subjectName)} · {assignedText} · sửa {formatDateTime(lesson.updatedAt)}
             </span>
             {dirty && <span className="text-on-warning-container">Có thay đổi chưa lưu</span>}
           </span>
@@ -323,8 +426,14 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
               onClick={() => (dirty ? toast.error('Hãy lưu bài học trước khi nhân bản.') : setCopying(true))}
             >
               <Icon name={planOk ? 'copy' : 'lock'} size={16} />
-              Nhân bản sang lớp khác
+              Nhân bản
             </Button>
+            {lesson.status === 'PUBLISHED' && (
+              <Button variant="secondary" disabled={busy} onClick={() => setAssigning({ notice: null })}>
+                <Icon name="users" size={16} />
+                Giao cho lớp
+              </Button>
+            )}
             {lesson.status === 'PUBLISHED' && (
               <Button variant="secondary" disabled={busy} onClick={() => setConfirmArchive(true)}>
                 <Icon name="archive" size={16} />
@@ -358,29 +467,58 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
       )}
       {readOnly && (
         <InlineMessage tone="info">
-          Bài học đã lưu trữ nên học sinh không mở được bằng mã nữa và thầy cô chưa sửa được. Bấm "Xuất bản lại" để mở lại cho lớp và sửa tiếp; mã
-          bài học vẫn giữ nguyên.
+          Bài học đã lưu trữ nên học sinh không mở được bằng mã nữa và thầy cô chưa sửa được. Bấm "Xuất bản lại" để mở lại cho các lớp đã giao và sửa
+          tiếp; mã bài học của từng lớp vẫn giữ nguyên.
         </InlineMessage>
       )}
 
       <div className="grid gap-6 dsvlg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div ref={formRef} className="flex min-w-0 flex-col gap-6">
           <section aria-labelledby="thong-tin" className="rounded-md border border-border bg-surface p-5">
             <h2 id="thong-tin" className="type-h3 text-on-surface">
               Thông tin bài học
             </h2>
             <div className="mt-4 flex flex-col gap-4">
-              <TextField
-                label="Lớp"
-                readOnly
-                value={`${lesson.className} · Khối ${lesson.grade} · ${lesson.schoolLevelName}`}
-                hint="Lớp của bài học không đổi sau khi tạo."
-              />
+              {canChangeSubject ? (
+                <GradeSubjectSelect
+                  value={meta.gradeSubjectId > 0 ? meta.gradeSubjectId : null}
+                  keep={lesson.gradeSubjectId ? { id: lesson.gradeSubjectId, grade: lesson.grade, subjectName: lesson.subjectName ?? null } : null}
+                  disabled={busy}
+                  hint={`Bài chưa giao lớp nào nên còn đổi được môn học của khối. Đổi sang khối khác cấp thì khung nội dung theo cấp mới sau khi lưu. Hiện ${lesson.schoolLevelName.toLocaleLowerCase('vi-VN')}.`}
+                  onChange={(id, info) => {
+                    if (id === null) return;
+                    setMeta({ gradeSubjectId: id, topicId: null });
+                    if (info) setSubjectInfo({ grade: info.grade, subjectName: info.subjectName });
+                  }}
+                />
+              ) : (
+                <TextField
+                  label="Môn học của khối"
+                  readOnly
+                  value={`${subject} · ${lesson.schoolLevelName}`}
+                  hint={
+                    readOnly
+                      ? 'Bài đã lưu trữ.'
+                      : 'Bài đã giao cho lớp nên không đổi được môn học của khối. Cần bài cho môn hoặc khối khác thì hãy nhân bản.'
+                  }
+                />
+              )}
+              {topicChoices.length > 0 && (
+                <TopicPicker
+                  label={subject}
+                  topics={topicChoices}
+                  value={meta.topicId}
+                  disabled={readOnly || busy}
+                  hint="Chủ đề chính của bài theo Chương trình giáo dục phổ thông 2018, không bắt buộc."
+                  onChange={(t) => setMeta({ ...meta, topicId: t?.id ?? null })}
+                />
+              )}
               <TopicLabels topics={lesson.curriculumTopics} />
               <TextField
                 label="Tiêu đề"
                 name="title"
                 value={form.title}
+                error={titleError}
                 maxLength={LESSON_LIMITS.titleMaxLength}
                 readOnly={readOnly}
                 autoComplete="off"
@@ -424,11 +562,11 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                 Nội dung bài theo cấp — Cấp {frame.level}
               </h2>
               <span className="rounded-xs bg-surface px-2 py-0.5 type-label text-on-surface-variant">
-                Theo khối {lesson.grade} của lớp {lesson.className}
+                Theo khối {lesson.grade} · {lesson.subjectName ?? 'môn học của bài'}
               </span>
             </div>
             <p className="mt-3 type-body-s">
-              Cấp của bài theo cấp của lớp, không chọn tay; AI soạn dựa trên nội dung di sản của Cục Di sản văn hóa. Khung cấp {frame.level}:{' '}
+              Cấp của bài theo cấp của khối, không chọn tay; AI soạn dựa trên nội dung di sản của Cục Di sản văn hóa. Khung cấp {frame.level}:{' '}
               {frame.level === 1
                 ? `câu chuyện ${frame.minWords}-${frame.maxWords} từ chia ${LESSON_LIMITS.level1MinSteps}-${LESSON_LIMITS.level1MaxSteps} bước; mỗi bước một đoạn truyện, một hình của di sản và một câu ngắn để đọc to.`
                 : frame.level === 2
@@ -449,6 +587,13 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                 instructions={instructions}
                 onInstructions={setInstructions}
               />
+              {!readOnly && (
+                <ManualGuide
+                  frame={frame}
+                  disabled={busy}
+                  onApplyTemplate={() => (hasContent ? setConfirmTemplate(true) : applyManualTemplate())}
+                />
+              )}
             </div>
 
             {aiWarnings.length > 0 && (
@@ -469,6 +614,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                   name="summary"
                   rows={frame.level === 3 ? 8 : 6}
                   value={form.summary}
+                  error={summaryError}
                   readOnly={readOnly || composing}
                   maxLength={LESSON_LIMITS.summaryMaxLength}
                   onChange={(e) => setForm({ ...form, summary: e.target.value })}
@@ -487,8 +633,17 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                     {frame.level === 1 && ` · cấp 1 thường ${LESSON_LIMITS.level1MinSteps}-${LESSON_LIMITS.level1MaxSteps} bước`}
                   </span>
                 </div>
+                {sectionsError && (
+                  <p role="alert" className="mt-2 type-body-s text-danger">
+                    {sectionsError}
+                  </p>
+                )}
                 {form.sections.length === 0 ? (
-                  <p className="mt-3 rounded-md border border-dashed border-border-strong p-4 type-body-s text-on-surface-variant">
+                  <p
+                    className={`mt-3 rounded-md border border-dashed p-4 type-body-s ${
+                      sectionsError ? 'border-danger text-danger' : 'border-border-strong text-on-surface-variant'
+                    }`}
+                  >
                     Chưa có phần nào. Nhờ AI soạn hoặc thêm phần bằng các nút bên dưới.
                   </p>
                 ) : (
@@ -502,9 +657,16 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                         total={form.sections.length}
                         frame={frame}
                         readOnly={readOnly || composing}
-                        error={errorsBySection.get(index)}
+                        fieldErrors={{
+                          ...errorsBySection.get(index),
+                          ...(clientFieldErrors.sectionImages.get(index) ? { imageUrl: clientFieldErrors.sectionImages.get(index) } : {}),
+                          ...(clientFieldErrors.sectionSourceCitations.get(index)
+                            ? { sourceCitation: clientFieldErrors.sectionSourceCitations.get(index) }
+                            : {}),
+                        }}
                         events={events}
                         images={images}
+                        heritages={resourceHeritages}
                         onChange={(patch) => setSection(section.key, patch)}
                         onMove={(delta) => setForm({ ...form, sections: moveItem(form.sections, index, delta) })}
                         onRemove={() => setForm({ ...form, sections: form.sections.filter((s) => s.key !== section.key) })}
@@ -543,38 +705,67 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                 )}
               </div>
 
-              <KeyPointsEditor points={form.keyPoints} readOnly={readOnly || composing} onChange={(keyPoints) => setForm({ ...form, keyPoints })} />
+              <KeyPointsEditor
+                points={form.keyPoints}
+                readOnly={readOnly || composing}
+                error={keyPointsError}
+                itemErrors={clientFieldErrors.keyPointIndexes}
+                onChange={(keyPoints) => setForm({ ...form, keyPoints })}
+              />
             </div>
           </section>
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-6" aria-label="Mã bài học và bài kiểm tra">
-          <section aria-labelledby="ma-bai-hoc" className="rounded-md border border-border bg-surface p-5">
-            <h2 id="ma-bai-hoc" className="type-h3 text-on-surface">
-              Mã bài học
+        <aside className="flex min-w-0 flex-col gap-6" aria-label="Lớp đã giao và bài kiểm tra">
+          <section aria-labelledby="lop-da-giao" className="rounded-md border border-border bg-surface p-5">
+            <h2 id="lop-da-giao" className="type-h3 text-on-surface">
+              Lớp đã giao
             </h2>
-            {lesson.accessCode ? (
-              <>
-                <p className="mt-3 rounded-md bg-surface-container-low px-3 py-5 text-center type-display-l text-on-surface">
-                  <CodeDisplay code={lesson.accessCode} />
-                </p>
-                <p className="mt-3 type-body-s text-on-surface-variant">
-                  Học sinh lớp {lesson.className} gõ mã này trên web học tập hoặc ứng dụng để mở bài học và các bài kiểm tra của bài.
-                </p>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  className="mt-3"
-                  onClick={() => setCodeTarget({ notify: lesson.status === 'PUBLISHED' ? (message) => lessonsApi.notifyClass(lesson.id, message) : undefined, title: lesson.title, className: lesson.className, accessCode: lesson.accessCode! })}
-                >
-                  <Icon name="eye" size={16} />
-                  Hiện mã
-                </Button>
-              </>
+            {assignments.length > 0 ? (
+              <ul className="mt-3 flex flex-col gap-2" aria-label="Các lớp đã giao bài">
+                {assignments.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 rounded-sm bg-surface-container-low px-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block type-label text-on-surface">Lớp {a.className}</span>
+                      <span className="block type-body-s text-on-surface-variant">
+                        {a.openAt ? `Mở lúc ${formatDateTime(a.openAt)}` : 'Mở ngay'}
+                        {a.dueAt ? ` · hạn ${formatDateTime(a.dueAt)}` : ''}
+                      </span>
+                    </span>
+                    {a.accessCode ? (
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-xs px-1 hover:bg-surface-container-high"
+                        aria-label={`Mã bài học của lớp ${a.className}`}
+                        onClick={() =>
+                          setCodeTarget({
+                            title: lesson.title,
+                            className: a.className,
+                            accessCode: a.accessCode!,
+                            notify: lesson.status === 'PUBLISHED' && a.canManage ? (message) => assignmentsApi.notify(a.id, message) : undefined,
+                          })
+                        }
+                      >
+                        <CodeDisplay code={a.accessCode} className="type-mono-label text-on-surface" />
+                      </button>
+                    ) : (
+                      <span className="shrink-0 type-body-s text-on-surface-variant">Chưa có mã</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="mt-3 type-body-s text-on-surface-variant">
-                Mã bài học được tạo khi thầy cô xuất bản bài lần đầu, rồi giữ nguyên dù sửa bài hay lưu trữ rồi xuất bản lại.
+                {lesson.status === 'PUBLISHED'
+                  ? 'Bài đã xuất bản nhưng chưa giao lớp nào nên học sinh chưa mở được. Bấm "Giao cho lớp" để giao cho các lớp cùng khối; mỗi lớp có mã bài học riêng.'
+                  : 'Sau khi xuất bản, thầy cô giao bài cho các lớp cùng khối; mỗi lớp có mã bài học riêng, giữ nguyên dù sửa bài hay lưu trữ rồi xuất bản lại.'}
               </p>
+            )}
+            {lesson.status === 'PUBLISHED' && (
+              <Button variant="secondary" fullWidth className="mt-3" disabled={busy} onClick={() => setAssigning({ notice: null })}>
+                <Icon name="users" size={16} />
+                {assignments.length > 0 ? 'Quản lý lớp đã giao' : 'Giao cho lớp'}
+              </Button>
             )}
           </section>
 
@@ -663,6 +854,27 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
         />
       )}
       {codeTarget && <LessonCodeDialog target={codeTarget} onClose={() => setCodeTarget(null)} />}
+      {assigning && (
+        <AssignLessonDialog
+          lesson={{
+            id: lesson.id,
+            title: lesson.title,
+            grade: lesson.grade,
+            subjectName: lesson.subjectName,
+            gradeSubjectId: lesson.gradeSubjectId,
+            status: lesson.status,
+          }}
+          notice={assigning.notice}
+          onClose={() => {
+            setAssigning(null);
+            // Lấy lại chi tiết để khối "Lớp đã giao" và mô tả đầu trang theo các lớp mới.
+            void lessonsApi.get(lessonId).then((r) => {
+              if (!isDirty(form, saved) && !metaDirty) adopt(r.data);
+              else setLesson((current) => ({ ...current, assignments: r.data.assignments, classId: r.data.classId, className: r.data.className }));
+            });
+          }}
+        />
+      )}
       <StudentPreviewDialog lessonId={lesson.id} open={previewing} onClose={() => setPreviewing(false)} />
       {creatingQuiz && (
         <CreateQuizDialog
@@ -681,8 +893,9 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
           source={{
             id: lesson.id,
             title: lesson.title,
-            classId: lesson.classId,
-            className: lesson.className,
+            gradeSubjectId: lesson.gradeSubjectId ?? 0,
+            grade: lesson.grade,
+            subjectName: lesson.subjectName ?? null,
             schoolLevel: lesson.schoolLevel,
             heritageCount: lesson.heritages.length,
             quizCount: lesson.quizCount,
@@ -705,7 +918,8 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
         onConfirm={() => void archive()}
         onClose={() => setConfirmArchive(false)}
       >
-        Bạn có chắc muốn lưu trữ bài học này? Học sinh lớp {lesson.className} không mở được bài học bằng mã nữa; kết quả các bài đã làm vẫn được giữ.
+        Bạn có chắc muốn lưu trữ bài học này? Học sinh {assignments.length > 0 ? `các lớp ${classNames}` : 'các lớp đã giao'} không mở được bài học bằng mã nữa;
+        kết quả các bài đã làm vẫn được giữ.
       </ConfirmDialog>
       <ConfirmDialog
         open={confirmSave !== null}
@@ -731,6 +945,16 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
       >
         AI sẽ thay tóm tắt, ý chính và các phần đang có bằng một bản nháp mới; bản nháp chỉ được lưu khi thầy cô bấm "{saveLabel}". Mỗi lần soạn tính
         một lượt AI của trường.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmTemplate}
+        title="Điền khung mẫu soạn tay"
+        confirmLabel="Điền khung mẫu"
+        onConfirm={applyManualTemplate}
+        onClose={() => setConfirmTemplate(false)}
+      >
+        Khung mẫu sẽ thay tóm tắt, ý chính và các phần đang có bằng bộ khung chuẩn theo cấp (không tốn lượt AI). Thầy cô sửa tiếp nội dung rồi bấm
+        "{saveLabel}".
       </ConfirmDialog>
       <ConfirmDialog
         open={blocker.state === 'blocked'}

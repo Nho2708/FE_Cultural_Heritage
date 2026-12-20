@@ -291,6 +291,8 @@ export const en: Strings = {
     viewEvents: (n) => `View ${n} events`,
     noEvents: 'This period has no events yet.',
     latest: (date, name) => `Latest milestone: ${date} — ${name}`,
+    verified: 'Verified',
+    verifiedSources: 'Sources checked:',
     perHeritage: 'Each heritage site has its own timeline; there is no single timeline for all sites.',
     loading: 'Loading timeline…',
     pickerKicker: 'TIMELINE',

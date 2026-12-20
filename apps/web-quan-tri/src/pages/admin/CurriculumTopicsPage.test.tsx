@@ -3,11 +3,14 @@ import { ERROR_CODES, type AdminCurriculumTopic } from '@dsvhvn/dung-chung/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { adminTopicOf } from '../../test/curriculumFixtures';
+import { adminTopicOf, gradeCatalogOf, gradeSubjectItemOf } from '../../test/curriculumFixtures';
 import { envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
 
-// Chủ đề chương trình của quản trị hệ thống: bảng, lọc khối và trạng thái trên URL, thêm, sửa, ngừng dùng, dùng lại.
+// Chủ đề chương trình của quản trị hệ thống: bảng, lọc khối, môn học của khối và trạng thái trên URL, thêm, sửa, ngừng dùng, dùng lại.
+// Môn và khối của chủ đề chọn chung ở ô "Môn học của khối" (danh mục khối và môn), không gõ tay.
+
+const CATALOG = gradeCatalogOf({ 10: [gradeSubjectItemOf(44, { subjectId: 9, subjectName: 'Giáo dục địa phương', isActive: false })] });
 
 const TOPICS: AdminCurriculumTopic[] = [
   adminTopicOf(1, { grade: 8, groupTitle: 'Địa phương em (tỉnh, thành phố)', title: 'Thiên nhiên và con người địa phương', localProvince: true, heritageCount: 0, sortOrder: 1 }),
@@ -24,6 +27,7 @@ function api(extra?: (call: FetchCall) => Response | undefined) {
     (call) => extra?.(call),
     (call) => {
       if (call.path === '/me') return envelope(200, { data: userOf('ADMIN') });
+      if (call.path.startsWith('/grades')) return envelope(200, { data: { items: CATALOG } });
       if (LIST.test(call.path)) {
         const params = new URL(`http://x${call.path}`).searchParams;
         const grade = params.get('grade');
@@ -82,6 +86,30 @@ describe('Chủ đề chương trình của quản trị hệ thống', () => {
     expect(screen.queryByRole('row', { name: /Thăng Long/ })).not.toBeInTheDocument();
   });
 
+  it('lọc Môn học của khối gửi gradeSubjectId và nằm trên URL; đổi khối thì bỏ môn đang lọc; môn đã bỏ khỏi khối vẫn lọc được', async () => {
+    signInAs('ADMIN');
+    const calls = api();
+    const user = userEvent.setup();
+    const { router } = renderApp('/quan-tri/chu-de-chuong-trinh?khoi=10');
+
+    await screen.findByRole('table', { name: 'Chủ đề chương trình' });
+    const filter = screen.getByLabelText('Môn học của khối');
+    await waitFor(() =>
+      expect(within(filter).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Tất cả môn học',
+        'Khối 10 · Lịch sử',
+        'Khối 10 · Giáo dục địa phương (đang ngừng)',
+      ]),
+    );
+    await user.selectOptions(filter, '10');
+    await waitFor(() => expect(lastList(calls)).toContain('gradeSubjectId=10'));
+    expect(router.state.location.search).toContain('mon=10');
+
+    await user.selectOptions(screen.getByLabelText('Khối'), '8');
+    await waitFor(() => expect(router.state.location.search).not.toContain('mon='));
+    expect(lastList(calls)).not.toContain('gradeSubjectId');
+  });
+
   it('lọc không có kết quả: báo và có nút Bỏ bộ lọc', async () => {
     signInAs('ADMIN');
     api();
@@ -106,14 +134,17 @@ describe('Chủ đề chương trình của quản trị hệ thống', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Thêm chủ đề chương trình' });
     expect(within(dialog).getByLabelText('Thứ tự')).toHaveValue('31');
     await user.click(within(dialog).getByRole('button', { name: 'Thêm chủ đề' }));
-    expect(await within(dialog).findByText('Vui lòng nhập môn học.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Vui lòng nhập khối.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Vui lòng nhập môn học của khối.')).toBeInTheDocument();
     expect(within(dialog).getByText('Vui lòng nhập chủ đề lớn.')).toBeInTheDocument();
     expect(within(dialog).getByText('Vui lòng nhập nội dung chủ đề.')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
 
-    await user.type(within(dialog).getByLabelText('Môn học'), '  Lịch sử và Địa lí ');
-    await user.selectOptions(within(dialog).getByLabelText('Khối'), 'Khối 7');
+    // Chỉ môn học của khối 6-12 đang dùng; liên kết đã bỏ (Giáo dục địa phương khối 10) không hiện.
+    const choices = within(within(dialog).getByLabelText('Môn học của khối')).getAllByRole('option').map((o) => o.textContent);
+    expect(choices).toContain('Khối 7 · Lịch sử và Địa lí');
+    expect(choices).toContain('Khối 10 · Lịch sử');
+    expect(choices.some((c) => c?.includes('Giáo dục địa phương') || c?.startsWith('Khối 5'))).toBe(false);
+    await user.selectOptions(within(dialog).getByLabelText('Môn học của khối'), 'Khối 7 · Lịch sử và Địa lí');
     await user.type(within(dialog).getByLabelText('Chủ đề lớn'), 'Xây dựng và bảo vệ đất nước Việt Nam');
     await user.type(within(dialog).getByLabelText('Nội dung chủ đề'), 'Triều Nguyễn');
     await user.type(within(dialog).getByLabelText('Đường dẫn nguồn (không bắt buộc)'), 'nguon-khong-hop-le');
@@ -124,8 +155,7 @@ describe('Chủ đề chương trình của quản trị hệ thống', () => {
 
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-        subject: 'Lịch sử và Địa lí',
-        grade: 7,
+        gradeSubjectId: 7,
         groupTitle: 'Xây dựng và bảo vệ đất nước Việt Nam',
         title: 'Triều Nguyễn',
         description: null,
@@ -149,8 +179,7 @@ describe('Chủ đề chương trình của quản trị hệ thống', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Thêm chủ đề' }));
     const dialog = await screen.findByRole('dialog', { name: 'Thêm chủ đề chương trình' });
-    expect(within(dialog).getByLabelText('Môn học')).toHaveValue('Lịch sử và Địa lí');
-    expect(within(dialog).getByLabelText('Khối')).toHaveValue('8');
+    expect(within(dialog).getByLabelText('Môn học của khối')).toHaveValue('8');
     await user.type(within(dialog).getByLabelText('Chủ đề lớn'), 'Đồng bằng Bắc Bộ');
     await user.type(within(dialog).getByLabelText('Nội dung chủ đề'), 'Thăng Long - Hà Nội');
     await user.click(within(dialog).getByRole('button', { name: 'Thêm chủ đề' }));
@@ -171,12 +200,12 @@ describe('Chủ đề chương trình của quản trị hệ thống', () => {
     await user.click(await screen.findByRole('button', { name: 'Sửa "Thăng Long - Hà Nội"' }));
     const dialog = await screen.findByRole('dialog', { name: 'Sửa chủ đề chương trình' });
     expect(within(dialog).getByLabelText('Nội dung chủ đề')).toHaveValue('Thăng Long - Hà Nội');
-    expect(within(dialog).getByLabelText('Khối')).toHaveValue('8');
+    expect(within(dialog).getByLabelText('Môn học của khối')).toHaveValue('8');
     await user.type(within(dialog).getByLabelText('Nội dung chủ đề'), ' xưa và nay');
     await user.click(within(dialog).getByRole('button', { name: 'Lưu chủ đề' }));
 
     await waitFor(() =>
-      expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ title: 'Thăng Long - Hà Nội xưa và nay', grade: 8, sortOrder: 9, localProvince: false }),
+      expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ title: 'Thăng Long - Hà Nội xưa và nay', gradeSubjectId: 8, sortOrder: 9, localProvince: false }),
     );
   });
 

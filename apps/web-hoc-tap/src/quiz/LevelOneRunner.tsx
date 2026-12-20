@@ -1,6 +1,6 @@
 import { checksOnTap, cn, levelOneInstruction, practiceFeedback, readyToCheck, retryAnswer, TAP_LOCK_MS, type PracticeFeedback } from '@dsvhvn/dung-chung';
 import type { AnswerCheck, AttemptQuestion, QuestionSubmission, StudentAttempt } from '@dsvhvn/dung-chung/api';
-import { AutoReadSwitch, Illustration, LevelOneButton, LevelOneIconLink, LevelOneSpeak, speakVietnamese, useAutoRead, usePrefetchSpeech } from '@dsvhvn/dung-chung/lesson';
+import { AutoReadSwitch, Illustration, LevelOneButton, LevelOneIconLink, LevelOneSpeak, QuestionMediaBlock, speakVietnamese, useAutoRead, usePrefetchSpeech } from '@dsvhvn/dung-chung/lesson';
 import type { IllustrationState } from '@dsvhvn/dung-chung/theme';
 import { useEffect, useRef, useState } from 'react';
 import { pathOf } from '../access/screens';
@@ -199,6 +199,7 @@ export function RunnerLevelOne({ attempt, session }: { attempt: StudentAttempt; 
             <p className="text-[19px] leading-snug font-medium text-on-surface-variant">{levelOneInstruction(question.questionType).replace(/\.$/u, '')}</p>
           </div>
           {question.imageUrl && <img src={question.imageUrl} alt="" className="max-h-72 w-full rounded-[20px] object-cover" loading="lazy" />}
+          <QuestionMediaBlock resources={question.resources} label={`Học liệu của câu ${index + 1}`} />
           <QuestionInput
             key={question.questionId}
             question={question}

@@ -12,6 +12,7 @@ import {
   emptyDraft,
   fieldError,
   syncBlanks,
+  toStudentResource,
   type QuestionDraft,
 } from '@dsvhvn/dung-chung';
 import { ApiError, errorMessage, type QuestionDetail, type QuestionDifficulty, type QuestionType, type ValidateQuestionResult } from '@dsvhvn/dung-chung/api';
@@ -51,9 +52,6 @@ const SHOWN_KEYS = [
   'levelMin',
   'levelMax',
   'imageUrl',
-  'audioUrl',
-  'videoUrl',
-  'model3dId',
   'passage',
   'passageSource',
   'distractors',
@@ -62,6 +60,7 @@ const SHOWN_KEYS = [
   'steps',
   'statements',
   'blanks',
+  'resourceIds',
 ];
 
 function isShown(key: string) {
@@ -115,13 +114,12 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
     setFormError(null);
   };
 
+  // Bản xem trước của máy chủ kèm ảnh và học liệu đang soạn (chưa lưu) để thấy ngay như học sinh.
   const previewWithMedia = checked?.preview
     ? {
         ...checked.preview,
         imageUrl: checked.preview.imageUrl ?? (draft.imageUrl.trim() || null),
-        audioUrl: checked.preview.audioUrl ?? (draft.audioUrl.trim() || null),
-        videoUrl: checked.preview.videoUrl ?? (draft.videoUrl.trim() || null),
-        model3d: checked.preview.model3d ?? draft.model3d,
+        resources: draft.resources?.map(toStudentResource).filter((r) => r !== null) ?? checked.preview.resources,
       }
     : null;
 
@@ -286,7 +284,10 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 heritageName={draft.heritageName}
                 error={fieldError(errors, 'heritageId')}
                 disabled={readOnly}
-                onChange={(id, name) => edit({ ...draft, heritageId: id, heritageName: name, model3d: id === draft.heritageId ? draft.model3d : null })}
+                onChange={(id, name) =>
+                  // Đổi di sản thì gỡ học liệu lấy từ di sản cũ (máy chủ chỉ nhận học liệu của di sản của câu hoặc tệp tải lên).
+                  edit({ ...draft, heritageId: id, heritageName: name, resources: draft.resources?.filter((r) => r.heritageId === null || r.heritageId === id) ?? null })
+                }
               />
 
               <TextAreaField
@@ -301,9 +302,9 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 }}
               />
 
-              <AnswerFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
+              <QuestionMultimediaFields draft={draft} disabled={readOnly} error={fieldError(errors, 'resourceIds')} onChange={edit} />
 
-              <QuestionMultimediaFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
+              <AnswerFields draft={draft} errors={errors} disabled={readOnly || busy !== null} onChange={edit} />
 
               <TextAreaField
                 label="Giải thích đáp án"

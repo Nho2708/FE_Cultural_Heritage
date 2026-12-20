@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { StudentLessonPreviewView } from './StudentPreviewDialog';
 
 // Xem trước một bài mẫu của thư viện (giáo viên và quản trị hệ thống): bài đúng bố cục, khung và bộ giao diện của cấp như học sinh thấy
-// (cùng thành phần xem bài của "Xem như học sinh"), chỉ đọc, kèm người soạn, trường và các bài kiểm tra đi kèm. Nút hành động (Dùng cho lớp,
+// (cùng thành phần xem bài của "Xem như học sinh"), chỉ đọc, kèm người soạn, trường và các bài kiểm tra đi kèm. Nút hành động (Dùng bài mẫu,
 // Duyệt, Từ chối...) do trang gọi đặt ở chân hộp thoại.
 
 export interface LibraryPreviewData {

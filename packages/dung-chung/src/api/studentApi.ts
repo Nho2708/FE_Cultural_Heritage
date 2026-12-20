@@ -1,6 +1,6 @@
 import { createAttemptsApi, type StudentAlbumCard } from './attempts';
 import { createStudentRecommendationsApi } from './recommendations';
-import type { ApiClient, ApiResult } from './client';
+import { ApiError, type ApiClient, type ApiResult } from './client';
 import type { StudentLesson } from './lessons';
 import type { StudentNotificationPage } from './notifications';
 import type { QuestionPreviewOption } from './questions';
@@ -23,6 +23,21 @@ export const STUDENT_ENDPOINTS = {
   notificationRead: (id: number) => `/student/notifications/${id}/read`,
   notificationsReadAll: '/student/notifications/read-all',
 } as const;
+
+/**
+ * Mã lỗi 422 khi mã bài học đúng nhưng bài chưa mở cho em: bài cần học xong bài liền trước, hoặc chưa tới giờ thầy cô hẹn mở.
+ * Hai lỗi này không phải nhập sai mã (máy chủ không tính vào giới hạn nhập sai); câu của máy chủ đã nêu tên bài trước hoặc giờ mở.
+ */
+export const LESSON_GATE_CODES = { locked: 'LESSON_LOCKED', notOpenYet: 'LESSON_NOT_OPEN_YET' } as const;
+
+/** Lỗi "bài chưa mở cho em" (khóa vì chưa học xong bài trước, hoặc chưa tới giờ mở) khi mở bài học hoặc bắt đầu bài kiểm tra. */
+export function isLessonGateError(error: unknown): error is ApiError {
+  return (
+    error instanceof ApiError &&
+    error.status === 422 &&
+    (error.code === LESSON_GATE_CODES.locked || error.code === LESSON_GATE_CODES.notOpenYet)
+  );
+}
 
 /** Cấp 1: em tới bước Nhận thẻ của bài. Gọi lại nhiều lần vẫn chỉ ghi một lần (`firstTime` chỉ bật ở lần đầu). */
 export interface LessonCompletion {
@@ -79,6 +94,7 @@ interface StudentClassWire {
   schoolLevel: SchoolLevel;
   schoolLevelName: string;
   schoolYear: string | null;
+  schoolYearId?: number | null;
   teacherName: string | null;
   organization: OrganizationRef | null;
 }
@@ -124,6 +140,7 @@ export function toStudentProfile(wire: StudentProfileWire): StudentProfile {
       name: wire.class.name ?? '',
       grade: wire.class.grade,
       schoolYear: wire.class.schoolYear,
+      ...(wire.class.schoolYearId != null ? { schoolYearId: wire.class.schoolYearId } : {}),
     },
     teacherName: wire.class.teacherName,
   };
@@ -168,7 +185,8 @@ export function createStudentApi(client: ApiClient) {
 
     /**
      * Mở bài học bằng mã bài học hoặc mã bài kiểm tra (đã chuẩn hóa). Mã bài kiểm tra trả bài học chứa bài đó kèm `focusQuizId`. Mã sai, bài chưa xuất bản
-     * hoặc không thuộc lớp của em đều trả cùng một câu 404 và tính vào giới hạn nhập sai (429 khi vượt).
+     * hoặc không thuộc lớp của em đều trả cùng một câu 404 và tính vào giới hạn nhập sai (429 khi vượt). Bài khóa vì chưa học xong bài trước
+     * hoặc chưa tới giờ mở trả 422 (`isLessonGateError`), không tính là nhập sai.
      */
     lessonByCode: (code: string) => client.request<StudentLesson>(STUDENT_ENDPOINTS.lesson(code)),
 

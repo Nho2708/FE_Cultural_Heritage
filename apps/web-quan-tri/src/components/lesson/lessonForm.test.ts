@@ -1,4 +1,4 @@
-import type { LessonFrame, LessonDetail } from '@dsvhvn/dung-chung/api';
+import type { LearningResource, LessonFrame, LessonDetail } from '@dsvhvn/dung-chung/api';
 import { describe, expect, it } from 'vitest';
 import { applyDraft, bodyOf, checkForm, creditLine, formOf, isDirty, mainWordCount, moveItem, newSection, sectionErrors } from './lessonForm';
 import { draftOf, frameOf, lessonOf, sectionOf } from '../../test/lessonFixtures';
@@ -24,6 +24,20 @@ describe('đổi qua lại với dữ liệu máy chủ', () => {
     expect(body.keyPoints).toEqual(['Ý một']);
     expect(body.sections?.map((s) => s.type)).toEqual(['READING', 'MILESTONE']);
     expect(body.sections?.[1]).toMatchObject({ body: 'Khởi công', milestoneYear: 1805, title: null, imageUrl: null, eventId: null });
+  });
+
+  it('học liệu của phần: đọc từ máy chủ (vắng là không có), gửi lại resourceIds theo thứ tự mỗi lần lưu, đổi thứ tự là có thay đổi', () => {
+    const resource = (id: number) => ({ id, type: 'IMAGE', title: `Học liệu ${id}` }) as LearningResource;
+    const lesson = lessonOf({
+      sections: [sectionOf({ type: 'READING', body: 'Đoạn văn', sortOrder: 1, resources: [resource(4), resource(9)] }), sectionOf({ type: 'READING', body: 'Đoạn hai', sortOrder: 2 })],
+    });
+    const saved = stateOf(lesson);
+    const body = bodyOf(saved);
+    expect(body.sections?.map((s) => s.resourceIds)).toEqual([[4, 9], []]);
+    const swapped = { ...saved, sections: [{ ...saved.sections[0]!, resources: [...saved.sections[0]!.resources].reverse() }, saved.sections[1]!] };
+    expect(isDirty(swapped, saved)).toBe(true);
+    expect(bodyOf(swapped).sections?.[0]?.resourceIds).toEqual([9, 4]);
+    expect(newSection('MILESTONE').resources).toEqual([]);
   });
 
   it('chỉ phần mốc mới gửi năm và sự kiện', () => {

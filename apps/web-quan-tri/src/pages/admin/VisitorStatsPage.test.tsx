@@ -116,14 +116,15 @@ describe('Thống kê khách tham quan', () => {
     expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 
-  it('thanh bên có mục "Khách tham quan" đứng ngay trước "Nhật ký"', async () => {
+  it('thanh bên có mục "Khách tham quan" trong nhóm Di sản, ngay sau "Bản dịch"', async () => {
     signInAs('ADMIN');
     api();
     renderApp('/quan-tri/khach-tham-quan');
     const nav = await screen.findByRole('navigation', { name: 'Quản trị hệ thống' });
     const labels = within(nav).getAllByRole('link').map((link) => link.textContent);
     expect(labels.indexOf('Khách tham quan')).toBeGreaterThan(-1);
-    expect(labels.indexOf('Khách tham quan')).toBe(labels.indexOf('Nhật ký') - 1);
+    expect(labels.indexOf('Khách tham quan')).toBe(labels.indexOf('Bản dịch') + 1);
+    expect(within(nav).getByText('Di sản', { selector: 'p' })).toBeInTheDocument();
     expect(labels.some((label) => /quảng cáo/i.test(label ?? ''))).toBe(false);
   });
 

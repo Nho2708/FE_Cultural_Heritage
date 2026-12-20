@@ -49,7 +49,18 @@ export type AuditAction =
   | 'SUBSCRIPTION_CHANGED'
   | 'BILLING_STATUS_CHANGED'
   | 'IPN_REJECTED'
-  | 'AD_REWARD_REJECTED';
+  | 'AD_REWARD_REJECTED'
+  | 'SUBJECT_CREATED'
+  | 'SUBJECT_UPDATED'
+  | 'SUBJECT_DEACTIVATED'
+  | 'SUBJECT_ACTIVATED'
+  | 'GRADE_SUBJECT_ADDED'
+  | 'GRADE_SUBJECT_DEACTIVATED'
+  | 'GRADE_SUBJECT_ACTIVATED'
+  | 'SCHOOL_YEAR_CREATED'
+  | 'SCHOOL_YEAR_UPDATED'
+  | 'SCHOOL_YEAR_CLOSED'
+  | 'SCHOOL_YEAR_REOPENED';
 
 export interface OrganizationRef {
   id: number;
@@ -232,6 +243,8 @@ export interface StudentClass {
   grade: number;
   /** Năm học dạng 2026-2027. */
   schoolYear?: string | null;
+  /** Mã năm học của lớp (máy chủ mới trả thêm; bản cũ không có). */
+  schoolYearId?: number | null;
 }
 
 /**
@@ -256,6 +269,8 @@ export interface StudentClassDetail {
   schoolLevel: SchoolLevel;
   schoolLevelName: string;
   schoolYear: string | null;
+  /** Mã năm học của lớp (máy chủ mới trả thêm; bản cũ không có). */
+  schoolYearId?: number | null;
   teacherName: string | null;
   organization: OrganizationRef | null;
 }

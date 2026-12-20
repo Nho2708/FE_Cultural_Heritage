@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { classOf, envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { renderApp, signInAs } from '../../test/renderApp';
+import { gradesRoute } from '../../test/curriculumFixtures';
 import { classRecommendationsOf, masteryOf, progressOf } from '../../test/statisticsFixtures';
 
 // Ba tab thống kê của Chi tiết lớp: Tiến độ, Thành thạo (bảng nhiệt, bộ lọc), Gợi ý ôn tập.
@@ -17,7 +18,7 @@ function api(extra?: (call: FetchCall) => Response | undefined) {
       if (call.path.startsWith('/teacher/classes/1/mastery')) return envelope(200, { data: masteryOf() });
       if (call.path.startsWith('/teacher/classes/1/recommendations')) return envelope(200, { data: classRecommendationsOf() });
       if (call.path === '/public/filters') return envelope(200, { data: { provinces: [{ id: 1, name: 'Thành phố Hà Nội', slug: 'ha-noi' }], regions: [], types: [] } });
-      return undefined;
+      return gradesRoute(call);
     },
   );
 }
@@ -120,7 +121,7 @@ describe('Chi tiết lớp — tab Thành thạo', () => {
 });
 
 describe('Chi tiết lớp — tab Gợi ý ôn tập', () => {
-  it('chọn bài kiểm tra thu hẹp phạm vi; Tạo bài ôn tập (cả lớp) mở hộp thoại với lớp khóa và di sản chọn sẵn', async () => {
+  it('chọn bài kiểm tra thu hẹp phạm vi; Tạo bài ôn tập (cả lớp) mở hộp thoại với môn học của khối của lớp và di sản chọn sẵn', async () => {
     signInAs('TEACHER');
     const calls = api();
     const user = userEvent.setup();
@@ -132,7 +133,9 @@ describe('Chi tiết lớp — tab Gợi ý ôn tập', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tạo bài ôn tập' }));
     const dialog = await screen.findByRole('dialog', { name: 'Tạo bài học' }, { timeout: 5000 });
-    expect(within(dialog).getByText(/Mở từ Chi tiết lớp nên lớp được chọn sẵn và khóa/)).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Tiêu đề bài học')).toHaveValue('Ôn tập: Văn Miếu – Quốc Tử Giám');
+    expect(within(dialog).getByText(/Mở từ lớp 7A1: sau khi xuất bản, bấm "Giao cho lớp"/)).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByLabelText('Môn học của khối')).toHaveValue('7'));
+    await user.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }));
+    expect(await within(dialog).findByLabelText('Tiêu đề bài học')).toHaveValue('Ôn tập: Văn Miếu – Quốc Tử Giám');
   }, 20_000);
 });

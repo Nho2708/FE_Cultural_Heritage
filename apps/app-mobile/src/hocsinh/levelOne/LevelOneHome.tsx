@@ -1,4 +1,4 @@
-import { daysLearnedText, LEVEL_ONE_FIXED_PHRASES, levelOneGreetingSpeech, levelOneResume, nextLevelOneLesson } from '@dsvhvn/dung-chung';
+import { daysLearnedText, LEVEL_ONE_FIXED_PHRASES, levelOneGreetingSpeech, levelOneResume, lockedLessonText, nextLevelOneLesson, notOpenYetText } from '@dsvhvn/dung-chung';
 import type { StudentHome } from '@dsvhvn/dung-chung/api';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import { BIG, GUTTER, Mascot, SpeakButton, StatPill } from './parts';
 
 // Trang học cấp 1 (một bố cục cho cả khối 1-5): lời chào của linh vật kèm lời cổ vũ của máy chủ và nút nghe, hai ô số (sao, ngày đã học),
 // thẻ bài thầy cô giao (hoặc "Em đang chơi dở"), con đường các bài của lớp kết thúc ở trạm Album di sản, lối phụ nhập mã và thẻ "Lớp của em".
-// Bài thầy cô đã xuất bản tự hiện trên con đường nên em không phải gõ mã. Vào trang thì tự cuộn tới trạm em nên học bây giờ.
+// Bài thầy cô đã giao tự hiện trên con đường theo thứ tự kế hoạch nên em không phải gõ mã; bài khóa chưa bấm được. Vào trang thì tự cuộn tới trạm em nên học bây giờ.
 
 export interface LevelOneHomeProps {
   home: StudentHome;
@@ -74,6 +74,24 @@ function TodayCard({ home, onOpenLesson, onPlayOn, onAlbum }: Pick<LevelOneHomeP
     );
   }
   if (home.classLessons.length === 0) return null;
+  const waiting = home.classLessons.find((lesson) => !lesson.completed);
+  if (waiting) {
+    // Các bài còn lại đều khóa hoặc chưa tới giờ mở: báo em chờ, không chúc mừng học hết.
+    return (
+      <View style={box} accessible accessibilityLabel={`${t('hs.one.waitingTitle')}. ${waiting.title ?? ''}`}>
+        <View style={local.todayRow}>
+          <Mascot size={72} mood="chao" />
+          <View style={local.grow}>
+            {label(t('hs.one.waitingTitle'))}
+            <Txt variant="heading" style={local.todayTitle} numberOfLines={2}>
+              {waiting.title ?? t('hs.one.untitled')}
+            </Txt>
+            <Txt muted>{waiting.locked ? lockedLessonText(waiting.previousLessonTitle) : notOpenYetText(null)}</Txt>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={box}>
       <View style={local.todayRow}>

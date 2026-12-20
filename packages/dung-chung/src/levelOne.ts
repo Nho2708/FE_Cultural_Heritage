@@ -229,27 +229,35 @@ export function retryAnswer(question: AttemptQuestion, answer: QuestionSubmissio
 
 // ---- Con đường các bài học ----
 
-/** `done`: em đã học xong. `current`: bài nên học bây giờ (bài đầu tiên chưa xong). `open`: bài khác, vẫn mở được, chỉ nhạt hơn. */
-export type StationState = 'done' | 'current' | 'open';
+/**
+ * `done`: em đã học xong. `current`: bài nên học bây giờ (bài đầu tiên chưa xong và mở được). `open`: bài khác, vẫn mở được, chỉ nhạt hơn.
+ * `locked`: bài cần học xong bài trước hoặc chưa tới giờ thầy cô hẹn mở (máy chủ báo), chưa vào được.
+ */
+export type StationState = 'done' | 'current' | 'open' | 'locked';
 
 export interface LevelOneStation {
   lesson: StudentClassLesson;
   state: StationState;
 }
 
-/** Trạm trên con đường theo đúng thứ tự học máy chủ trả; không khóa bài nào. */
+/** Bài chưa vào được: khóa vì chưa học xong bài trước, hoặc chưa tới giờ mở. Máy chủ cũ không có hai cờ này nên bài nào cũng mở. */
+export function isLevelOneLessonClosed(lesson: Pick<StudentClassLesson, 'locked' | 'notOpenYet'>): boolean {
+  return Boolean(lesson.locked || lesson.notOpenYet);
+}
+
+/** Trạm trên con đường theo đúng thứ tự học máy chủ trả (thứ tự kế hoạch dạy học); bài máy chủ báo khóa hoặc chưa mở thì là trạm khóa. */
 export function levelOneStations(home: Pick<StudentHome, 'classLessons'>): LevelOneStation[] {
   const classLessons = home.classLessons ?? [];
-  const current = classLessons.find((lesson) => !lesson.completed);
+  const current = nextLevelOneLesson(home);
   return classLessons.map((lesson) => ({
     lesson,
-    state: lesson.completed ? 'done' : lesson === current ? 'current' : 'open',
+    state: lesson.completed ? 'done' : isLevelOneLessonClosed(lesson) ? 'locked' : lesson === current ? 'current' : 'open',
   }));
 }
 
-/** Bài nên học bây giờ: bài đầu tiên em chưa học xong; null khi đã xong hết hoặc lớp chưa có bài. */
+/** Bài nên học bây giờ: bài đầu tiên em chưa học xong và đang mở được; null khi đã xong hết, lớp chưa có bài hoặc các bài còn lại đều khóa. */
 export function nextLevelOneLesson(home: Pick<StudentHome, 'classLessons'>): StudentClassLesson | null {
-  return home.classLessons?.find((lesson) => !lesson.completed) ?? null;
+  return home.classLessons?.find((lesson) => !lesson.completed && !isLevelOneLessonClosed(lesson)) ?? null;
 }
 
 /** Lượt em đang chơi dở (ưu tiên hiện "Chơi tiếp" trước bài mới). */

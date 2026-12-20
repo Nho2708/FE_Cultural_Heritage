@@ -1,10 +1,12 @@
 import { LESSON_LIMITS, LESSON_SECTION_LABEL, cn, countLessonWords } from '@dsvhvn/dung-chung';
 import type { AiQuota, LessonEventOption, LessonFrame, LessonImageOption } from '@dsvhvn/dung-chung/api';
 import { Button, Icon, SelectField, TextAreaField, TextField } from '@dsvhvn/dung-chung/ui';
-import { creditLine, type SectionState } from './lessonForm';
+import { creditLine, type SectionFieldErrors, type SectionState } from './lessonForm';
 import { isRewritable } from './rewriteSection';
 import { SectionRewrite } from './SectionRewrite';
 import { fileUrl } from '../../lib/fileUrl';
+import { ResourcePicker } from '../resource/ResourcePicker';
+import type { ResourceHeritage } from '../resource/ResourceDialog';
 
 // Một phần nội dung của bài trên màn hình Soạn bài học. Mỗi loại phần có ô nhập riêng theo khung của cấp: bước câu chuyện (cấp 1:
 // đoạn truyện, câu ngắn kèm hình, hình bắt buộc), hình và chú thích, đoạn văn, mốc thời gian (năm, nối với sự kiện của di sản),
@@ -19,8 +21,13 @@ interface SectionCardProps {
   frame: LessonFrame;
   readOnly: boolean;
   error?: string;
+  fieldErrors?: SectionFieldErrors;
   events: LessonEventOption[];
   images: LessonImageOption[];
+  /** Các di sản của bài: nguồn học liệu của phần. */
+  heritages: ResourceHeritage[];
+  /** Lỗi của máy chủ cho học liệu của phần (`sections[i].resourceIds`). */
+  resourceError?: string;
   onChange: (patch: Partial<SectionState>) => void;
   onMove: (delta: -1 | 1) => void;
   onRemove: () => void;
@@ -44,15 +51,18 @@ function canSpeak() {
 function ImageBlock({
   section,
   required,
+  error,
   readOnly,
   onPick,
 }: {
   section: SectionState;
   required: boolean;
+  error?: string;
   readOnly: boolean;
   onPick: () => void;
 }) {
   const credit = section.image ? creditLine(section.image) : '';
+  const hasError = Boolean(error) || required;
   return (
     <div className="flex flex-col gap-2 dsvsm:w-48 dsvsm:shrink-0">
       {section.imageUrl ? (
@@ -61,11 +71,16 @@ function ImageBlock({
         <div
           className={cn(
             'flex h-32 w-full items-center justify-center rounded-sm border border-dashed text-center type-body-s',
-            required ? 'border-danger text-danger' : 'border-border-strong text-on-surface-variant',
+            hasError ? 'border-danger text-danger' : 'border-border-strong text-on-surface-variant',
           )}
         >
           {required ? 'Bắt buộc có hình' : 'Chưa có hình'}
         </div>
+      )}
+      {error && (
+        <p role="alert" className="type-body-s text-danger">
+          {error}
+        </p>
       )}
       {credit && <p className="type-body-s text-on-surface-variant">{credit}</p>}
       {!readOnly && (
@@ -79,7 +94,17 @@ function ImageBlock({
 }
 
 export function SectionCard(props: SectionCardProps) {
-  const { section, ordinal, position, total, frame, readOnly, error, events, onChange, onMove, onRemove, onPickImage, rewrite } = props;
+  const { section, ordinal, position, total, frame, readOnly, error, fieldErrors, events, heritages, resourceError, onChange, onMove, onRemove, onPickImage, rewrite } = props;
+  const cardError = error ?? fieldErrors?.general;
+  const hasAnyError = Boolean(
+    cardError ||
+      fieldErrors?.body ||
+      fieldErrors?.title ||
+      fieldErrors?.imageUrl ||
+      fieldErrors?.milestoneYear ||
+      fieldErrors?.sourceCitation ||
+      fieldErrors?.resourceIds,
+  );
   const outside = !frame.allowedTypes.includes(section.type);
   const words = countLessonWords(section.body);
   const label = LESSON_SECTION_LABEL[section.type];
@@ -106,7 +131,7 @@ export function SectionCard(props: SectionCardProps) {
     <li
       className={cn(
         'rounded-md border bg-surface p-4',
-        outside || error ? 'border-warning' : 'border-border',
+        hasAnyError ? 'border-danger' : outside ? 'border-warning' : 'border-border',
       )}
       aria-label={`${heading}, phần ${position + 1} trên ${total}`}
     >
@@ -136,28 +161,30 @@ export function SectionCard(props: SectionCardProps) {
           Loại phần này thuộc khung của cấp khác; học sinh lớp cấp {frame.level} sẽ không thấy. Hãy xóa phần này trước khi lưu.
         </p>
       )}
-      {error && (
+      {cardError && (
         <p role="alert" className="mt-2 type-body-s text-danger">
-          {error}
+          {cardError}
         </p>
       )}
 
       <div className="mt-3 flex flex-col gap-3">
         {section.type === 'STORY' && (
           <div className="flex flex-col gap-3 dsvsm:flex-row">
-            <ImageBlock section={section} required readOnly={readOnly} onPick={onPickImage} />
+            <ImageBlock section={section} required error={fieldErrors?.imageUrl} readOnly={readOnly} onPick={onPickImage} />
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <TextAreaField
                 label="Đoạn truyện"
                 rows={3}
                 readOnly={readOnly}
                 value={section.body}
+                error={fieldErrors?.body}
                 onChange={(e) => onChange({ body: e.target.value })}
               />
               <TextField
                 label="Câu ngắn kèm hình"
                 readOnly={readOnly}
                 value={section.title}
+                error={fieldErrors?.title}
                 maxLength={LESSON_LIMITS.sectionTitleMaxLength}
                 onChange={(e) => onChange({ title: e.target.value })}
               />
@@ -173,12 +200,13 @@ export function SectionCard(props: SectionCardProps) {
 
         {section.type === 'IMAGE' && (
           <div className="flex flex-col gap-3 dsvsm:flex-row">
-            <ImageBlock section={section} required={false} readOnly={readOnly} onPick={onPickImage} />
+            <ImageBlock section={section} required={false} error={fieldErrors?.imageUrl} readOnly={readOnly} onPick={onPickImage} />
             <TextAreaField
               label="Chú thích"
               rows={2}
               readOnly={readOnly}
               value={section.body}
+              error={fieldErrors?.body}
               containerClassName="min-w-0 flex-1"
               onChange={(e) => onChange({ body: e.target.value })}
             />
@@ -191,6 +219,7 @@ export function SectionCard(props: SectionCardProps) {
               label="Tiêu đề phần"
               readOnly={readOnly}
               value={section.title}
+              error={fieldErrors?.title}
               maxLength={LESSON_LIMITS.sectionTitleMaxLength}
               hint="Không bắt buộc, ví dụ: Bối cảnh, Ý nghĩa."
               onChange={(e) => onChange({ title: e.target.value })}
@@ -200,6 +229,7 @@ export function SectionCard(props: SectionCardProps) {
               rows={frame.level === 3 ? 7 : 5}
               readOnly={readOnly}
               value={section.body}
+              error={fieldErrors?.body}
               onChange={(e) => onChange({ body: e.target.value })}
             />
           </>
@@ -212,6 +242,7 @@ export function SectionCard(props: SectionCardProps) {
               inputMode="numeric"
               readOnly={readOnly}
               value={section.milestoneYear}
+              error={fieldErrors?.milestoneYear}
               hint="Năm âm là trước Công nguyên."
               onChange={(e) => onChange({ milestoneYear: e.target.value.replace(/[^\d-]/g, '') })}
             />
@@ -222,6 +253,10 @@ export function SectionCard(props: SectionCardProps) {
               onChange={(e) => chooseEvent(e.target.value)}
               options={[
                 { value: '', label: 'Nhập tay, không nối' },
+                // Sự kiện đã nối từ trước nhưng nay không chọn mới được (vd thẩm định "Không xác nhận"): vẫn hiện để thầy cô biết mốc còn nối và lưu lại nguyên vẹn.
+                ...(section.eventId !== null && !events.some((e) => e.eventId === section.eventId)
+                  ? [{ value: String(section.eventId), label: 'Sự kiện đã nối, không còn trong danh sách chọn' }]
+                  : []),
                 ...events.map((e) => ({ value: String(e.eventId), label: `${e.dateLabel} · ${e.name ?? ''}` })),
               ]}
             />
@@ -229,6 +264,7 @@ export function SectionCard(props: SectionCardProps) {
               label="Nội dung mốc"
               readOnly={readOnly}
               value={section.body}
+              error={fieldErrors?.body}
               onChange={(e) => onChange({ body: e.target.value })}
             />
           </div>
@@ -241,12 +277,14 @@ export function SectionCard(props: SectionCardProps) {
               rows={3}
               readOnly={readOnly}
               value={section.body}
+              error={fieldErrors?.body}
               onChange={(e) => onChange({ body: e.target.value })}
             />
             <TextField
               label="Nguồn"
               readOnly={readOnly}
               value={section.sourceCitation}
+              error={fieldErrors?.sourceCitation}
               maxLength={LESSON_LIMITS.sourceCitationMaxLength}
               hint="Bắt buộc: ghi tác phẩm, tác giả hoặc tài liệu của đoạn trích."
               onChange={(e) => onChange({ sourceCitation: e.target.value })}
@@ -260,11 +298,27 @@ export function SectionCard(props: SectionCardProps) {
             rows={2}
             readOnly={readOnly}
             value={section.body}
+            error={fieldErrors?.body}
             hint="Câu hỏi chỉ để học sinh suy nghĩ: không chấm điểm."
             onChange={(e) => onChange({ body: e.target.value })}
           />
         )}
       </div>
+
+      {!outside && (!readOnly || section.resources.length > 0) && (
+        <div className="mt-3">
+          <ResourcePicker
+            title={`Học liệu của ${heading.toLowerCase()}`}
+            target="phần bài học"
+            heritages={heritages}
+            value={section.resources}
+            readOnly={readOnly}
+            error={resourceError ?? fieldErrors?.resourceIds}
+            hint="Ảnh, âm thanh, video hoặc mô hình 3D của các di sản trong bài, hoặc tệp thầy cô tải lên. Học sinh thấy học liệu ngay dưới phần này."
+            onChange={(resources) => onChange({ resources })}
+          />
+        </div>
+      )}
 
       {rewrite && !readOnly && !outside && isRewritable(section.type) && (
         <SectionRewrite

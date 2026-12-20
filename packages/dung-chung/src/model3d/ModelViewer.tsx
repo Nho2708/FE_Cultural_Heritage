@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Deta
 import { cn } from '../cn';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { ModelCover } from './ModelCover';
 import { loadModelViewerElement, prefersReducedMotion, supportsWebGL } from './webgl';
 
 // Trình xem 3D dùng chung của web quản trị (xem trước ngay trong tab Mô hình 3D) và web học tập (nút "Xem 3D" ở chi tiết di sản): bọc thành
@@ -41,6 +42,12 @@ export interface ModelViewerProps {
   reveal?: 'auto' | 'interaction';
   /** Nhãn nút kích hoạt khi `reveal="interaction"`. */
   activateLabel?: string;
+  /** Chữ thay thế của ảnh xem trước khi chưa mở; trống thì lấy tên khung xem. */
+  posterAlt?: string;
+  /** Góc nhìn ban đầu theo cú pháp `camera-orbit` (giáo viên chọn cho học liệu); nút đặt lại quay về góc này. Trống là góc mặc định. */
+  cameraOrbit?: string | null;
+  /** Tự xoay chậm sau vài giây (mặc định có, trừ khi người dùng muốn giảm chuyển động). Học liệu tắt để giữ đúng góc giáo viên chọn. */
+  autoRotate?: boolean;
 }
 
 /** Các thành phần của `<model-viewer>` mà trình xem dùng. */
@@ -74,9 +81,17 @@ declare module 'react' {
   }
 }
 
-/** Trình xem 3D. Đổi `src` thì dựng lại từ đầu (tiến trình, trạng thái tải, góc nhìn). */
+/** Lệch góc quay ngang 0,001 độ (góc ghi bằng `auto` hay radian thì giữ nguyên các phần khác). */
+function nudgeOrbit(orbit: string): string {
+  const [theta = 'auto', ...rest] = orbit.split(' ');
+  const match = /^(-?\d+(?:\.\d+)?)deg$/.exec(theta);
+  const nudged = match ? `${Number(match[1]) + 0.001}deg` : theta === 'auto' ? '0.001deg' : theta;
+  return [nudged, ...rest].join(' ');
+}
+
+/** Trình xem 3D. Đổi `src` hay góc nhìn ban đầu thì dựng lại từ đầu (tiến trình, trạng thái tải, góc nhìn). */
 export function ModelViewer(props: ModelViewerProps) {
-  return <Viewer key={props.src} {...props} />;
+  return <Viewer key={`${props.src}|${props.cameraOrbit ?? ''}`} {...props} />;
 }
 
 function Viewer({
@@ -91,9 +106,13 @@ function Viewer({
   rootClassName,
   reveal = 'auto',
   activateLabel = 'Mở & xoay mô hình 3D',
+  posterAlt,
+  cameraOrbit,
+  autoRotate: rotate = true,
 }: ModelViewerProps) {
   const [activated, setActivated] = useState(false);
   const isActivated = reveal !== 'interaction' || activated;
+  const homeOrbit = cameraOrbit?.trim() || HOME_ORBIT;
   const [defined, setDefined] = useState(false);
   const [unsupported] = useState(() => !supportsWebGL());
   const [loadFailed, setLoadFailed] = useState(false);
@@ -168,12 +187,12 @@ function Viewer({
     setElement(node);
   }, []);
 
-  /** Về góc nhìn ban đầu. Đặt cùng một chuỗi hai lần liên tiếp thì thư viện không đổi gì nên xen kẽ hai giá trị lệch nhau 0,001 độ. */
+  /** Về góc nhìn ban đầu. Đặt cùng một chuỗi hai lần liên tiếp thì thư viện không đổi gì nên xen kẽ góc gốc với góc lệch 0,001 độ. */
   const resetView = () => {
     const target = elementRef.current;
     if (!target) return;
     resets.current += 1;
-    target.cameraOrbit = `${(resets.current % 2) * 0.001}deg 75deg 105%`;
+    target.cameraOrbit = resets.current % 2 === 1 ? nudgeOrbit(homeOrbit) : homeOrbit;
     target.cameraTarget = 'auto auto auto';
     target.fieldOfView = 'auto';
   };
@@ -181,33 +200,11 @@ function Viewer({
   if (failure) return <>{fallback}</>;
 
   if (!isActivated) {
-    return (
-      <div className={cn('flex flex-col gap-2', rootClassName)}>
-        <div className={cn('relative overflow-hidden rounded-md bg-surface-container-high', className ?? 'h-64')}>
-          {poster ? (
-            <img src={poster} alt={labels.viewerAria} className="h-full w-full object-cover" loading="lazy" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-surface-container-high">
-              <Icon name="box" size={40} className="text-on-surface-variant" />
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface/90 px-4 py-2.5 backdrop-blur-xs">
-            <span className="inline-flex items-center gap-1.5 type-label text-on-surface">
-              <Icon name="box" size={16} className="text-primary" />
-              Mô hình 3D tương tác (tải khi mở)
-            </span>
-            <Button type="button" size="sm" onClick={() => setActivated(true)}>
-              <Icon name="box" size={16} />
-              {activateLabel}
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
+    return <ModelCover poster={poster} alt={posterAlt ?? labels.viewerAria} openLabel={activateLabel} onOpen={() => setActivated(true)} className={className ?? 'h-64'} />;
   }
 
   const percent = Math.round(progress * 100);
-  const autoRotate = !prefersReducedMotion();
+  const autoRotate = rotate && !prefersReducedMotion();
 
   return (
     <div className={cn('flex flex-col gap-3', rootClassName)}>
@@ -222,7 +219,7 @@ function Viewer({
             touch-action="pan-y"
             interaction-prompt="none"
             shadow-intensity="1"
-            camera-orbit={HOME_ORBIT}
+            camera-orbit={homeOrbit}
             auto-rotate={autoRotate ? true : undefined}
             auto-rotate-delay={autoRotate ? '4000' : undefined}
             style={VIEWER_STYLE}

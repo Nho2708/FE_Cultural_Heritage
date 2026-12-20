@@ -35,7 +35,8 @@ export interface QuizResultsOverview {
   status: QuizStatus | null;
   lessonId: number;
   lessonTitle: string | null;
-  classId: number;
+  /** Lớp đang xem; null khi xem chung mọi lớp đã được giao bài. */
+  classId: number | null;
   className: string | null;
   level: 1 | 2 | 3;
   levelName: string;
@@ -365,11 +366,13 @@ export function createStatisticsApi(client: ApiClient) {
   const { request } = client;
   return {
     /** Tab Tổng quan của Kết quả bài kiểm tra. */
-    quizOverview: (quizId: number) => request<QuizResultsOverview>(STATISTICS_ENDPOINTS.overview(quizId)),
+    quizOverview: (quizId: number, classId?: number | null) =>
+      request<QuizResultsOverview>(STATISTICS_ENDPOINTS.overview(quizId), { query: { classId: classId ?? undefined } }),
     /** Tab Từng câu. */
     quizQuestions: (quizId: number) => request<QuizQuestionStats>(STATISTICS_ENDPOINTS.questions(quizId)),
     /** Tab Từng học sinh: mỗi học sinh đang hoạt động một dòng, kể cả em chưa làm. */
-    quizStudents: (quizId: number) => request<QuizStudents>(STATISTICS_ENDPOINTS.students(quizId)),
+    quizStudents: (quizId: number, classId?: number | null) =>
+      request<QuizStudents>(STATISTICS_ENDPOINTS.students(quizId), { query: { classId: classId ?? undefined } }),
     /** Tỉ lệ đúng theo di sản và dạng câu của riêng bài này. */
     quizTopics: (quizId: number) => request<QuizTopicStats>(STATISTICS_ENDPOINTS.topics(quizId)),
     /** Chi tiết bài làm của một học sinh; giáo viên luôn xem được kể cả khi bài không cho em xem đáp án. */

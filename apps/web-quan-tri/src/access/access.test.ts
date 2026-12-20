@@ -9,33 +9,37 @@ const roleOf = (actor: Actor): StaffRole | null => (actor === 'Guest' ? null : a
 const ALL: readonly Screen[] = SCREENS;
 
 describe('bảng màn hình và ma trận phân quyền của web quản trị', () => {
-  it('có đủ 46 màn hình, khóa không trùng, 12 hộp thoại không có URL', () => {
-    expect(SCREENS).toHaveLength(46);
-    expect(new Set(SCREENS.map((s) => s.key)).size).toBe(46);
+  it('có đủ 56 màn hình, khóa không trùng, 16 hộp thoại không có URL', () => {
+    expect(SCREENS).toHaveLength(56);
+    expect(new Set(SCREENS.map((s) => s.key)).size).toBe(56);
     expect(SCREENS.filter((s) => s.path === null).map((s) => s.name)).toEqual([
       'Thêm học sinh và tạo tài khoản',
       'Phiếu đăng nhập của học sinh',
-      'Tạo bài học: chọn lớp và di sản',
+      'Chuyển lớp học sinh',
+      'Lên lớp',
+      'Tạo bài học: chọn môn học của khối và di sản',
       'Mã bài học',
-      'Nhân bản bài học sang lớp khác',
-      'Dùng bài mẫu cho lớp',
+      'Nhân bản bài học',
+      'Giao bài cho lớp',
+      'Dùng bài mẫu',
       'Biểu mẫu câu hỏi',
       'Chọn câu từ ngân hàng',
       'Chi tiết bài làm',
+      'Phân công giáo viên dạy môn',
       'Biểu mẫu tài khoản',
       'Biểu mẫu giai đoạn và sự kiện',
       'Biểu mẫu chủ đề chương trình',
     ]);
   });
 
-  it('số màn hình theo khu: xác thực và tài khoản 3, giáo viên 20, quản trị trường 8, quản trị hệ thống 15', () => {
+  it('số màn hình theo khu: xác thực và tài khoản 3, giáo viên 24, quản trị trường 11, quản trị hệ thống 18', () => {
     const count = (area: Screen['area']) => ALL.filter((s) => s.area === area).length;
-    expect([count('account'), count('teacher'), count('school'), count('admin')]).toEqual([3, 20, 8, 15]);
+    expect([count('account'), count('teacher'), count('school'), count('admin')]).toEqual([3, 24, 11, 18]);
   });
 
-  it('số màn hình mở được theo vai trò khớp dòng tổng của ma trận: khách 2, giáo viên 21, quản trị trường 9, quản trị hệ thống 18', () => {
+  it('số màn hình mở được theo vai trò khớp dòng tổng của ma trận: khách 2, giáo viên 25, quản trị trường 14, quản trị hệ thống 21', () => {
     const counts = Object.fromEntries(ACTORS.map((actor) => [actor, ALL.filter((s) => s.actors.includes(actor)).length]));
-    expect(counts).toEqual({ Guest: 2, TEACHER: 21, ORG_ADMIN: 9, ADMIN: 18 });
+    expect(counts).toEqual({ Guest: 2, TEACHER: 25, ORG_ADMIN: 14, ADMIN: 21 });
   });
 
   it('mỗi khu dùng đúng tiền tố route; route chỉ có chữ thường không dấu', () => {

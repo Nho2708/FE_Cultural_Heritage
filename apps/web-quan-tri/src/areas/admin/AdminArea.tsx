@@ -8,7 +8,7 @@ import { useAuth } from '../../lib/auth/context';
 export default function AdminArea({ children }: { children?: ReactNode }) {
   const { user } = useAuth();
   return (
-    <AreaLayout title="Quản trị hệ thống" root={AREA_ROOT.admin} items={adminNav(user?.role)}>
+    <AreaLayout title="Quản trị hệ thống" root={AREA_ROOT.admin} groups={adminNav(user?.role)}>
       {children}
     </AreaLayout>
   );

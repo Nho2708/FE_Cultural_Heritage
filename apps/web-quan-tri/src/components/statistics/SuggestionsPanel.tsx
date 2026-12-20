@@ -40,7 +40,7 @@ function ReviewLessonDialog({ classId, heritages, onClose }: { classId: number; 
   const room: ClassRoom = classRoom.data;
   return (
     <CreateLessonDialog
-      fixedClass={room}
+      forClass={room}
       initialHeritages={heritages}
       initialTitle={heritages[0] ? `Ôn tập: ${heritages[0].name}` : undefined}
       onCreated={(lesson, message) => {
@@ -161,14 +161,21 @@ function Panel({ data, classId, filters }: { data: ClassRecommendations; classId
   );
 }
 
-/** Tab Gợi ý của Kết quả bài kiểm tra: gợi ý riêng cho bài này. */
-export function QuizSuggestions({ quizId, classId, className }: { quizId: number; classId: number; className: string | null }) {
+/**
+ * Tab Gợi ý của Kết quả bài kiểm tra: gợi ý riêng cho bài này, cho một lớp. Bài học giao từ hai lớp trở lên thì phải chọn lớp ở ô Lớp đầu
+ * trang (`classId` null thì chỉ nhắc chọn lớp, không gọi máy chủ).
+ */
+export function QuizSuggestions({ quizId, classId, className }: { quizId: number; classId: number | null; className: string | null }) {
   const [range, setRange] = useState<SuggestionRangeId>('30');
   const query = useQuery({
-    queryKey: queryKeys.quizSuggestions(quizId, range),
-    queryFn: () => classRecommendationsApi.forQuiz(quizId, { from: rangeFrom(range) }).then((r) => r.data),
+    queryKey: queryKeys.quizSuggestions(quizId, range, classId),
+    queryFn: () => classRecommendationsApi.forQuiz(quizId, { from: rangeFrom(range), classId }).then((r) => r.data),
     placeholderData: keepPreviousData,
+    enabled: classId !== null,
   });
+  if (classId === null) {
+    return <InlineMessage tone="info">Bài học của bài kiểm tra này đã giao cho nhiều lớp. Hãy chọn một lớp ở ô Lớp phía trên để xem gợi ý ôn tập cho lớp đó.</InlineMessage>;
+  }
   const filters = <Filters range={range} onRange={setRange} scopeLabel={`Phạm vi: bài kiểm tra này, lớp ${className ?? ''}`} />;
   if (query.isPending) return <LoadingState rows={3} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;

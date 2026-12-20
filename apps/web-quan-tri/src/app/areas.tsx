@@ -17,12 +17,16 @@ export const SchoolsPage = lazy(() => import('../pages/admin/SchoolsPage'));
 export const SchoolDetailPage = lazy(() => import('../pages/admin/SchoolDetailPage'));
 export const HeritagesPage = lazy(() => import('../pages/admin/HeritagesPage'));
 export const HeritageEditorPage = lazy(() => import('../pages/admin/HeritageEditorPage'));
+export const GradeSubjectsPage = lazy(() => import('../pages/admin/GradeSubjectsPage'));
+export const SchoolYearsPage = lazy(() => import('../pages/school/SchoolYearsPage'));
+export const SchoolClassesPage = lazy(() => import('../pages/school/SchoolClassesPage'));
 export const CurriculumTopicsPage = lazy(() => import('../pages/admin/CurriculumTopicsPage'));
 export const CurriculumTopicHeritagesPage = lazy(() => import('../pages/admin/CurriculumTopicHeritagesPage'));
 export const ClassesPage = lazy(() => import('../pages/teacher/ClassesPage'));
 export const ClassDetailPage = lazy(() => import('../pages/teacher/ClassDetailPage'));
 export const LessonsPage = lazy(() => import('../pages/teacher/LessonsPage'));
 export const LessonLibraryPage = lazy(() => import('../pages/teacher/LessonLibraryPage'));
+export const TeachingPlanPage = lazy(() => import('../pages/teacher/TeachingPlanPage'));
 export const LessonLibraryReviewPage = lazy(() => import('../pages/admin/LessonLibraryReviewPage'));
 export const QuestionBankPage = lazy(() => import('../pages/teacher/QuestionBankPage'));
 export const QuizzesPage = lazy(() => import('../pages/teacher/QuizzesPage'));
@@ -40,6 +44,8 @@ export const QuestionModerationPage = lazy(() => import('../pages/admin/Question
 export const VisitorStatsPage = lazy(() => import('../pages/admin/VisitorStatsPage'));
 export const AuditLogPage = lazy(() => import('../pages/admin/AuditLogPage'));
 export const TranslationReviewPage = lazy(() => import('../pages/admin/TranslationReviewPage'));
+export const ReconstructionsPage = lazy(() => import('../pages/admin/ReconstructionsPage'));
+export const ReconstructionDetailPage = lazy(() => import('../pages/admin/ReconstructionDetailPage'));
 
 function AreaFallback() {
   return (

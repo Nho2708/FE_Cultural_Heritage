@@ -44,6 +44,12 @@ describe('hồ sơ học sinh của máy chủ', () => {
       teacherName: 'Trần Văn Bình',
       organization: { id: 10, name: 'Trường THCS Nguyễn Du' },
     });
+    expect(toStudentProfile(WIRE).class).not.toHaveProperty('schoolYearId');
+  });
+
+  it('máy chủ mới trả thêm mã năm học của lớp: hồ sơ giữ tên năm học và có thêm mã', () => {
+    const profile = toStudentProfile({ ...WIRE, class: { ...WIRE.class, schoolYearId: 31 } });
+    expect(profile.class).toEqual({ id: 5, name: '7A1', grade: 7, schoolYear: '2026-2027', schoolYearId: 31 });
   });
 
   it('đăng nhập: đúng đường dẫn, không gắn token, kết quả đổi student thành user', async () => {

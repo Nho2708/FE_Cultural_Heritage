@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Badge, Card, EmptyState, ErrorState, Loading, Notice, Screen, Txt, styles as ui } from '../../../src/components/ui';
 import { Photo } from '../../../src/components/Heritage';
+import { EventVerification } from '../../../src/guest/EventVerification';
 import { useTimeline } from '../../../src/guest/queries';
 import { localizeDateText } from '../../../src/i18n/dates';
 import { useApp } from '../../../src/state/AppProvider';
 import { DefaultThemeScope, useTheme } from '../../../src/theme/ThemeProvider';
 
-// Dòng thời gian của một di sản: các giai đoạn, mỗi giai đoạn có các sự kiện kèm ngày tháng (chữ "TCN" và "nay" đổi theo ngôn ngữ đang chọn).
+// Dòng thời gian của một di sản: các giai đoạn, mỗi giai đoạn có các sự kiện kèm ngày tháng (chữ "TCN" và "nay" đổi theo ngôn ngữ đang chọn),
+// sự kiện đã được thẩm định xác nhận có nhãn kèm nguồn đối chiếu.
 
 export default function TimelinePage() {
   return (
@@ -58,6 +60,7 @@ function TimelineScreen() {
                   </Txt>
                   <Txt variant="title">{event.name}</Txt>
                   {event.description ? <Txt>{event.description}</Txt> : null}
+                  <EventVerification verification={event.verification} />
                   {event.media[0]?.url ? <Photo url={event.media[0].previewUrl ?? event.media[0].url} width={500} height={140} style={{ borderRadius: theme.radius.card }} /> : null}
                 </View>
               </View>

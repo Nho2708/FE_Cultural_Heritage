@@ -1,5 +1,5 @@
 import { MESSAGES, focusFirstInvalid, splitApiError } from '@dsvhvn/dung-chung';
-import { errorMessage, type ClassRoom } from '@dsvhvn/dung-chung/api';
+import { errorMessage, type ClassRoom, type SchoolYear } from '@dsvhvn/dung-chung/api';
 import {
   Badge,
   Blank,
@@ -24,12 +24,17 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useRef, useState, type FormEvent } from 'react';
 import { PATHS } from '../../access/screens';
 import { ClassFields, LevelBadge } from '../../components/classroom/ClassFields';
+import { ClassRole } from '../../components/classroom/ClassRole';
 import { ClassFormDialog } from '../../components/classroom/ClassFormDialog';
 import {
+  CLASS_FIELDS,
   GRADE_FILTER_OPTIONS,
   LEVEL_RULE_NOTE,
+  NO_OPEN_SCHOOL_YEAR,
   classBody,
+  defaultSchoolYearId,
   emptyClassValues,
+  schoolYearOptions,
   validateClass,
   type ClassField,
   type ClassValues,
@@ -37,17 +42,29 @@ import {
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
 import { classesApi, type ClassListQuery } from '../../lib/api/classroomEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
+import { teacherSchoolYearsApi } from '../../lib/api/schoolYearEndpoints';
 import { PAGE_SIZE, useListParams } from '../../lib/listParams';
 
-// Lớp học — giáo viên. Danh sách lớp của giáo viên (tên lớp, khối kèm cấp học, năm học, sĩ số, số bài học, số em chưa
-// đăng nhập lần nào); khối "Tạo lớp" ngay trên trang (tên lớp, khối 1-12, năm học); sửa và xóa mềm ở từng dòng. Bấm tên lớp
+// Lớp học — giáo viên. Danh sách lớp giáo viên chủ nhiệm hoặc được phân công dạy (tên lớp, khối kèm cấp học, năm học, vai trò của thầy cô
+// ở lớp: chủ nhiệm hay dạy môn nào, sĩ số, số bài học, số em chưa đăng nhập lần nào); khối "Tạo lớp" ngay trên trang (tên lớp, khối, năm học
+// chọn trong các năm học đang mở của trường; người tạo là giáo viên chủ nhiệm); sửa và xóa mềm ở từng dòng chỉ với lớp chủ nhiệm; lọc theo khối và năm học. Trường chưa mở năm học nào thì khối "Tạo lớp" nhắc nhờ quản trị trường. Bấm tên lớp
 // mở Chi tiết lớp. Xóa lớp vô hiệu mọi học sinh đang hoạt động của lớp; lớp còn bài kiểm tra đang mở thì máy chủ không cho xóa.
 
 const GRADE_FILTER = new Map(GRADE_FILTER_OPTIONS.map((o) => [o.value, o.label]));
 
-function CreateClassCard({ onCreated }: { onCreated: (message: string | null) => void }) {
+interface CreateClassCardProps {
+  years: readonly SchoolYear[] | undefined;
+  yearsLoading: boolean;
+  onCreated: (message: string | null) => void;
+}
+
+function CreateClassCard({ years, yearsLoading, onCreated }: CreateClassCardProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [values, setValues] = useState<ClassValues>(emptyClassValues);
+  const [draft, setValues] = useState<ClassValues>(emptyClassValues);
+  const yearOptions = schoolYearOptions(years);
+  // Chưa chọn năm học thì dùng năm học chọn sẵn (năm học hiện hành nếu đang mở).
+  const values: ClassValues = { ...draft, schoolYearId: draft.schoolYearId || defaultSchoolYearId(years) };
+  const noOpenYear = !yearsLoading && yearOptions.length === 0;
   const [errors, setErrors] = useState<Partial<Record<ClassField, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -65,7 +82,7 @@ function CreateClassCard({ onCreated }: { onCreated: (message: string | null) =>
       setValues((v) => ({ ...v, name: '' }));
       onCreated(message);
     } catch (err) {
-      const failure = splitApiError<ClassField>(err, ['name', 'grade', 'schoolYear']);
+      const failure = splitApiError<ClassField>(err, CLASS_FIELDS);
       setErrors(failure.fields);
       setFormError(failure.form);
       focusFirstInvalid(formRef.current);
@@ -80,11 +97,18 @@ function CreateClassCard({ onCreated }: { onCreated: (message: string | null) =>
         Tạo lớp
       </h2>
       <form ref={formRef} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
+        {noOpenYear && <InlineMessage tone="warning">{NO_OPEN_SCHOOL_YEAR}</InlineMessage>}
         {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
         <div className="grid gap-4 dsvmd:grid-cols-[1fr_1.4fr_1fr_auto] dsvmd:items-start">
-          <ClassFields values={values} errors={errors} onChange={(field, value) => setValues((v) => ({ ...v, [field]: value }))} />
+          <ClassFields
+            values={values}
+            errors={errors}
+            onChange={(field, value) => setValues((v) => ({ ...v, [field]: value }))}
+            yearOptions={yearOptions}
+            yearsLoading={yearsLoading}
+          />
           <div className="dsvmd:pt-7">
-            <Button type="submit" loading={saving} className="h-11 w-full dsvmd:w-auto">
+            <Button type="submit" loading={saving} disabled={noOpenYear} className="h-11 w-full dsvmd:w-auto">
               <Icon name="plus" size={16} />
               Tạo lớp
             </Button>
@@ -103,7 +127,23 @@ export default function ClassesPage() {
   const keyword = params.get('tu-khoa') ?? '';
   const gradeParam = params.get('khoi') ?? '';
   const grade = GRADE_FILTER.has(gradeParam) ? gradeParam : '';
-  const query: ClassListQuery = { keyword, grade: grade === '' ? '' : Number(grade), page, pageSize: PAGE_SIZE };
+  const years = useQuery({
+    queryKey: queryKeys.teacherSchoolYears,
+    queryFn: () => teacherSchoolYearsApi.list().then((r) => r.data.items),
+  });
+  const yearParam = params.get('nam-hoc') ?? '';
+  const yearId = /^\d+$/.test(yearParam) ? yearParam : '';
+  const yearFilterOptions = [
+    { value: '', label: 'Tất cả năm học' },
+    ...(years.data ?? []).map((y) => ({ value: String(y.id), label: y.status === 'CLOSED' ? `${y.name} (đã đóng)` : y.name })),
+  ];
+  const query: ClassListQuery = {
+    keyword,
+    grade: grade === '' ? '' : Number(grade),
+    schoolYearId: yearId === '' ? '' : Number(yearId),
+    page,
+    pageSize: PAGE_SIZE,
+  };
 
   const list = useQuery({
     queryKey: queryKeys.classList(query),
@@ -143,6 +183,8 @@ export default function ClassesPage() {
       <PageHeader title="Lớp học" description={summary} />
 
       <CreateClassCard
+        years={years.data}
+        yearsLoading={years.isPending}
         onCreated={(message) => {
           toast.success(message ?? MESSAGES.success('Tạo lớp'));
           void refresh();
@@ -165,6 +207,14 @@ export default function ClassesPage() {
           onChange={(e) => update({ khoi: e.target.value })}
           containerClassName="dsvmd:w-72"
         />
+        <SelectField
+          label="Lọc theo năm học"
+          name="nam-hoc"
+          value={yearId}
+          options={yearFilterOptions}
+          onChange={(e) => update({ 'nam-hoc': e.target.value })}
+          containerClassName="dsvmd:w-60"
+        />
       </div>
 
       {list.isPending ? (
@@ -172,12 +222,12 @@ export default function ClassesPage() {
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : items.length === 0 ? (
-        keyword || grade ? (
+        keyword || grade || yearId ? (
           <EmptyState
             icon="search"
             title={MESSAGES.noResults}
             action={
-              <Button variant="secondary" onClick={() => update({ 'tu-khoa': null, khoi: null })}>
+              <Button variant="secondary" onClick={() => update({ 'tu-khoa': null, khoi: null, 'nam-hoc': null })}>
                 Bỏ bộ lọc
               </Button>
             }
@@ -195,6 +245,7 @@ export default function ClassesPage() {
                 <Th>Tên lớp</Th>
                 <Th>Khối</Th>
                 <Th>Năm học</Th>
+                <Th>Thầy cô ở lớp</Th>
                 <Th>Sĩ số</Th>
                 <Th>Số bài học</Th>
                 <Th>Chưa đăng nhập lần nào</Th>
@@ -213,7 +264,15 @@ export default function ClassesPage() {
                       <LevelBadge level={classRoom.schoolLevel} />
                     </span>
                   </Td>
-                  <Td className="type-mono-label whitespace-nowrap">{classRoom.schoolYear}</Td>
+                  <Td className="whitespace-nowrap">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="type-mono-label">{classRoom.schoolYear}</span>
+                      {classRoom.schoolYearStatus === 'CLOSED' && <Badge tone="neutral">Đã đóng</Badge>}
+                    </span>
+                  </Td>
+                  <Td>
+                    <ClassRole classRoom={classRoom} />
+                  </Td>
                   <Td className="type-mono-label">{classRoom.activeStudentCount}</Td>
                   <Td className="type-mono-label">{classRoom.lessonCount}</Td>
                   <Td>
@@ -226,24 +285,26 @@ export default function ClassesPage() {
                     )}
                   </Td>
                   <Td>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Sửa lớp ${classRoom.name}`}
-                        onClick={() => setEditing(classRoom)}
-                      >
-                        <Icon name="pencil" size={18} />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Xóa lớp ${classRoom.name}`}
-                        onClick={() => setDeleting(classRoom)}
-                      >
-                        <Icon name="trash" size={18} />
-                      </Button>
-                    </div>
+                    {classRoom.isHomeroom && (
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Sửa lớp ${classRoom.name}`}
+                          onClick={() => setEditing(classRoom)}
+                        >
+                          <Icon name="pencil" size={18} />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Xóa lớp ${classRoom.name}`}
+                          onClick={() => setDeleting(classRoom)}
+                        >
+                          <Icon name="trash" size={18} />
+                        </Button>
+                      </div>
+                    )}
                   </Td>
                 </Tr>
               ))}
@@ -260,7 +321,8 @@ export default function ClassesPage() {
         </div>
       )}
       <p className="type-body-s text-on-surface-variant">
-        Bấm tên lớp để mở Chi tiết lớp. Xóa lớp là xóa mềm; lớp còn bài kiểm tra đang mở thì không xóa được.
+        Bấm tên lớp để mở Chi tiết lớp. Chỉ giáo viên chủ nhiệm sửa, xóa lớp và quản lý học sinh; lớp được phân công dạy môn thì thầy cô giao bài
+        của môn đó và xem kết quả. Xóa lớp là xóa mềm; lớp còn bài kiểm tra đang mở thì không xóa được.
       </p>
 
       {editing && (

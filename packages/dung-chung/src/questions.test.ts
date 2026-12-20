@@ -92,30 +92,6 @@ describe('đổi qua lại với nội dung gửi lên', () => {
 
     const reading = { ...emptyDraft('SOURCE_READING'), passage: ' Đoạn tư liệu ', passageSource: '' };
     expect(draftToBody(reading)).toMatchObject({ passage: 'Đoạn tư liệu', passageSource: null });
-
-    const multimedia = {
-      ...emptyDraft('SINGLE_CHOICE'),
-      heritageId: 3,
-      content: 'Câu hỏi có đầy đủ tư liệu đa phương tiện.',
-      imageUrl: ' https://cdn.example.com/anh.jpg ',
-      audioUrl: ' /files/audio/nha-nhac.mp3 ',
-      videoUrl: ' https://cdn.example.com/video.mp4 ',
-      model3d: {
-        id: 19,
-        title: 'Khuê Văn Các',
-        fileUrl: 'threejs://stele-pavilion',
-        fileFormat: 'THREEJS' as const,
-        sceneConfigJson: '{}',
-        posterUrl: null,
-        credit: null,
-      },
-    };
-    expect(draftToBody(multimedia)).toMatchObject({
-      imageUrl: 'https://cdn.example.com/anh.jpg',
-      audioUrl: '/files/audio/nha-nhac.mp3',
-      videoUrl: 'https://cdn.example.com/video.mp4',
-      model3dId: 19,
-    });
   });
 
   it('mở chi tiết thành biểu mẫu rồi gửi lại giữ nguyên nội dung', () => {

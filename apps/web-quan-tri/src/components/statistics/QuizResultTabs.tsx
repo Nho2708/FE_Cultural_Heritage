@@ -21,8 +21,11 @@ import { Block, MasteryBadge, NoResultsNote, RateBar, StarCount, StatCard, Stude
 
 // ---- Tổng quan ----
 
-export function OverviewTab({ quizId }: { quizId: number }) {
-  const query = useQuery({ queryKey: queryKeys.quizOverview(quizId), queryFn: () => statisticsApi.quizOverview(quizId).then((r) => r.data) });
+export function OverviewTab({ quizId, classId = null }: { quizId: number; classId?: number | null }) {
+  const query = useQuery({
+    queryKey: queryKeys.quizOverview(quizId, classId),
+    queryFn: () => statisticsApi.quizOverview(quizId, classId).then((r) => r.data),
+  });
   if (query.isPending) return <LoadingState rows={3} />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <Overview data={query.data} />;
@@ -226,8 +229,19 @@ function sortRows(rows: QuizStudentRow[]) {
   );
 }
 
-export function StudentsTab({ quizId, onOpenAttempt }: { quizId: number; onOpenAttempt: (attemptId: number) => void }) {
-  const query = useQuery({ queryKey: queryKeys.quizStudentRows(quizId), queryFn: () => statisticsApi.quizStudents(quizId).then((r) => r.data) });
+export function StudentsTab({
+  quizId,
+  classId = null,
+  onOpenAttempt,
+}: {
+  quizId: number;
+  classId?: number | null;
+  onOpenAttempt: (attemptId: number) => void;
+}) {
+  const query = useQuery({
+    queryKey: queryKeys.quizStudentRows(quizId, classId),
+    queryFn: () => statisticsApi.quizStudents(quizId, classId).then((r) => r.data),
+  });
   const [status, setStatus] = useState<'' | QuizStudentStatus>('');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);

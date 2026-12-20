@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, Section, Txt, styles as ui } from '../../src/components/ui';
 import { remainingText, starsText } from '../../src/hocsinh/format';
+import { PlanLessons } from '../../src/hocsinh/PlanLessons';
 import { Recommendations } from '../../src/hocsinh/Recommendations';
 import { LevelOneHome } from '../../src/hocsinh/levelOne/LevelOneHome';
 import { useStudentHome, useStudentRecommendations } from '../../src/hocsinh/queries';
@@ -12,7 +13,8 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 
 // Trang học của em. Bố cục khác nhau theo cấp: cấp 1 là con đường các bài thầy cô giao (bài tự hiện, không phải gõ mã) kết thúc ở album di sản;
 // cấp 2 cân bằng chữ và hình, có gợi ý; cấp 3 gọn như danh sách tài liệu.
-// Nội dung lấy từ cùng API với web học tập: lượt đang làm dở, bài kiểm tra đang mở, bài học của em, huy hiệu gần đây, các bài của lớp (cấp 1).
+// Nội dung lấy từ cùng API với web học tập: lượt đang làm dở, bài kiểm tra đang mở, bài học theo kế hoạch của lớp (có bài khóa), bài học của em,
+// huy hiệu gần đây, các bài của lớp (cấp 1).
 
 function Mascot({ level }: { level: 1 | 2 | 3 }) {
   const theme = useTheme();
@@ -162,6 +164,8 @@ export default function StudentHomeScreen() {
           ))}
         </Section>
       ) : null}
+
+      <PlanLessons lessons={data.planLessons} level={level} onOpen={openLesson} />
 
       <Section title={t('hs.home.myLessons')}>
         {data.myLessons.length === 0 ? (

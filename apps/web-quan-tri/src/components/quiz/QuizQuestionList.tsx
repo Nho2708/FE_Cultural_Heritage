@@ -21,6 +21,7 @@ interface QuizQuestionListProps {
 
 export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, onPreview }: QuizQuestionListProps) {
   const questions = quiz.questions;
+  const distinctHeritages = [...new Set(questions.map((q) => q.heritageName).filter((n): n is string => Boolean(n)))];
   const ids = questions.map((q) => q.questionId);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [invalid, setInvalid] = useState<Record<number, boolean>>({});
@@ -56,6 +57,11 @@ export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, o
             Tổng điểm tự tính: {formatPoints(quiz.totalPoint)}
             {editable && ` · chỉ thêm được câu đã duyệt có dạng dùng được ở lớp cấp ${quiz.schoolLevel}`}
           </p>
+          {distinctHeritages.length > 1 && (
+            <p className="mt-1 type-body-s text-primary" data-testid="quiz-tong-hop-di-san">
+              Bài kiểm tra tổng hợp {distinctHeritages.length} di sản: {distinctHeritages.join(', ')}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {questions.length > 0 && (
@@ -121,6 +127,9 @@ export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, o
                     <td className="px-2 py-3 type-mono-label">{index + 1}</td>
                     <td className="max-w-[380px] px-2 py-3">
                       <p className="text-on-surface">{q.content}</p>
+                      {(q.resources?.length ?? 0) > 0 && (
+                        <p className="mt-1 type-body-s text-on-surface-variant">Kèm {q.resources!.map((r) => r.title).join(', ')}</p>
+                      )}
                       {!q.isUsable && (
                         <p role="alert" className="mt-2 flex items-start gap-2 type-body-s text-on-danger-container">
                           <Icon name="alert-triangle" size={16} className="mt-0.5 shrink-0" />

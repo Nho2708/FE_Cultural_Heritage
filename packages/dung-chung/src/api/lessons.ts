@@ -1,6 +1,8 @@
 import type { CurriculumTopicRef } from './curriculum';
 import type { ContentStatus, HeritageType } from './heritage';
 import type { QuestionDifficulty } from './questions';
+import type { LearningResource, StudentResource } from './resources';
+import type { AssignedLesson, LessonAssignmentBrief } from './teachingPlans';
 import type { SchoolLevel } from './types';
 
 // Kiểu dữ liệu của luồng Bài học cho lớp theo cấp: giáo viên soạn (khu giáo viên của web quản trị) và học sinh mở bằng mã
@@ -54,17 +56,25 @@ export interface LessonSampleInfo {
   useCount: number;
 }
 
-/** Dòng của màn hình Bài học của tôi. */
+/**
+ * Dòng của màn hình Bài học của tôi. Khối và cấp theo môn của khối của bài. `classId`, `className`, `accessCode` chỉ có giá trị khi bài
+ * đã giao đúng một lớp (giữ cho giao diện cũ); mọi lớp đã giao ở `assignments`.
+ */
 export interface LessonRow {
   id: number;
   title: string | null;
-  classId: number;
+  classId: number | null;
   className: string | null;
   grade: number;
   schoolLevel: SchoolLevel;
   status: ContentStatus | null;
-  /** Chỉ có sau lần xuất bản đầu. */
   accessCode: string | null;
+  /** Môn học của khối của bài; 0 hoặc vắng khi máy chủ cũ. */
+  gradeSubjectId?: number;
+  subjectName?: string | null;
+  curriculumTopicId?: number | null;
+  /** Các lớp đã được giao bài, mỗi lớp một mã; vắng khi máy chủ cũ. */
+  assignments?: LessonAssignmentBrief[];
   heritages: LessonHeritageRef[];
   quizCount: number;
   /** Độ khó của bài tính từ câu trong các bài kiểm tra chưa xóa (mức nhiều câu nhất, hòa thì mức cao hơn); null khi bài chưa có bài kiểm tra có câu. */
@@ -99,6 +109,8 @@ export interface LessonSection {
   eventId: number | null;
   sourceCitation: string | null;
   sortOrder: number;
+  /** Học liệu của phần theo thứ tự (tối đa 3); vắng ở máy chủ cũ và ở bản nháp AI. */
+  resources?: LearningResource[];
 }
 
 /** Khung nội dung của cấp: khoảng số từ, ba mức độ dài, loại phần dùng được. */
@@ -124,10 +136,14 @@ export interface LessonReadiness {
   warnings: string[];
 }
 
+/**
+ * Chi tiết bài học cho giáo viên. Cấp và khung theo môn của khối của bài. `classId`, `className`, `accessCode`, `accessPath` chỉ có giá trị
+ * khi bài đã giao đúng một lớp; các lớp đã giao (mỗi lớp một mã) ở `assignments`.
+ */
 export interface LessonDetail {
   id: number;
   title: string | null;
-  classId: number;
+  classId: number | null;
   className: string | null;
   grade: number;
   schoolLevel: SchoolLevel;
@@ -148,12 +164,21 @@ export interface LessonDetail {
   sample?: LessonSampleInfo | null;
   /** Chủ đề chương trình đang dùng của khối lớp mà di sản của bài thuộc về (tính khi xem, không lưu); vắng khi máy chủ cũ. */
   curriculumTopics?: CurriculumTopicRef[];
+  /** Môn học của khối của bài; 0 hoặc vắng khi máy chủ cũ. */
+  gradeSubjectId?: number;
+  subjectName?: string | null;
+  /** Chủ đề chương trình chính của bài (chọn khi tạo hoặc sửa); null khi không chọn. */
+  curriculumTopicId?: number | null;
+  assignments?: AssignedLesson[];
   createdAt: string | null;
   updatedAt: string | null;
 }
 
 export interface LessonListFilter {
+  /** Bài đã giao cho lớp này. */
   classId?: number | '';
+  /** Bài của môn học của khối này. */
+  gradeSubjectId?: number | '';
   status?: ContentStatus | '';
   heritageType?: HeritageType | '';
   /** Chỉ bài có độ khó này; bài chưa có bài kiểm tra không khớp mức nào. */
@@ -163,10 +188,12 @@ export interface LessonListFilter {
   pageSize?: number;
 }
 
+/** Tạo bài nháp cho một môn của một khối; chủ đề chương trình (cùng môn của khối) không bắt buộc. Bài mới chưa giao lớp nào. */
 export interface CreateLessonBody {
-  classId: number;
+  gradeSubjectId: number;
   title: string;
   heritageIds: number[];
+  curriculumTopicId?: number | null;
 }
 
 /** Một phần gửi lên khi lưu: toàn bộ các phần theo thứ tự hiển thị. */
@@ -178,6 +205,8 @@ export interface LessonSectionInput {
   milestoneYear: number | null;
   eventId: number | null;
   sourceCitation: string | null;
+  /** Học liệu của phần theo thứ tự (tối đa 3); phần dựng lại mỗi lần lưu nên phải gửi lại mỗi lần, trống là không có. */
+  resourceIds?: number[];
 }
 
 /** Lưu bài: trường null thì máy chủ giữ nguyên, có giá trị thì thay toàn bộ. */
@@ -187,6 +216,10 @@ export interface UpdateLessonBody {
   keyPoints?: string[] | null;
   sections?: LessonSectionInput[] | null;
   heritageIds?: number[] | null;
+  /** Đổi môn của khối: chỉ được khi bài chưa giao cho lớp nào. */
+  gradeSubjectId?: number | null;
+  /** null giữ nguyên, 0 bỏ chủ đề, số dương là chủ đề cùng môn của khối với bài. */
+  curriculumTopicId?: number | null;
 }
 
 /** "Xem như học sinh": bài đúng như học sinh của lớp thấy, chỉ đọc (không tạo lượt làm, không ghi tiến độ). */
@@ -197,11 +230,21 @@ export interface LessonPreview {
   quizzesViewOnly: boolean;
 }
 
+/**
+ * Kết quả xuất bản. Xuất bản không tự sinh mã: bài chưa giao lớp nào thì `accessCode` null và câu báo nhắc bấm "Giao cho lớp";
+ * `codeCreated` chỉ bật khi lớp đã giao mà chưa có mã (dữ liệu cũ) vừa được sinh mã.
+ */
 export interface PublishLessonResult {
   lesson: LessonDetail;
   codeCreated: boolean;
-  accessCode: string;
+  accessCode: string | null;
   message: string;
+}
+
+/** Nhân bản bài thành bài Nháp mới chưa giao lớp nào; `gradeSubjectId` để trống là cùng môn của khối với bài gốc. */
+export interface DuplicateLessonBody {
+  gradeSubjectId?: number | null;
+  includeQuizzes?: boolean;
 }
 
 export interface DuplicateLessonResult {
@@ -210,7 +253,7 @@ export interface DuplicateLessonResult {
   levelNotice: string | null;
   /** Số bài kiểm tra đã chép thành bản nháp (khi chọn chép kèm bài kiểm tra). */
   copiedQuizzes: number;
-  /** Số câu hỏi bị bỏ khi chép bài kiểm tra: câu đã ẩn hoặc không dùng được ở cấp của lớp đích. */
+  /** Số câu hỏi bị bỏ khi chép bài kiểm tra: câu đã ẩn hoặc không dùng được ở cấp của khối đích. */
   skippedQuestions: number;
   message: string;
 }
@@ -256,6 +299,8 @@ export type LessonLibrarySort = 'newest' | 'popular';
 export interface LessonLibraryFilter {
   level?: number | '';
   grade?: number | '';
+  /** Môn học của khối của bài mẫu. */
+  gradeSubjectId?: number | '';
   heritageId?: number | '';
   /** Chủ đề chương trình (theo khối đang lọc). */
   topicId?: number | '';
@@ -297,8 +342,9 @@ export interface LessonLibraryDetail {
   quizzes: LessonLibraryQuiz[];
 }
 
+/** Dùng bài mẫu: tạo bài Nháp cho một môn của khối của giáo viên (để trống là môn của khối của bài mẫu). */
 export interface UseLibraryLessonBody {
-  targetClassId: number;
+  gradeSubjectId?: number | null;
   includeQuizzes?: boolean;
 }
 
@@ -406,6 +452,8 @@ export interface StudentSection {
   eventId: number | null;
   sourceCitation: string | null;
   sortOrder: number;
+  /** Học liệu của phần theo thứ tự; vắng ở máy chủ cũ. */
+  resources?: StudentResource[];
 }
 
 export type StudentQuizState = 'NOT_OPEN' | 'OPEN' | 'IN_PROGRESS' | 'SUBMITTED' | 'CLOSED';
@@ -420,6 +468,10 @@ export interface StudentQuiz {
   questionCount: number;
   state: StudentQuizState;
   stateLabel: string;
+  /** Đợt kiểm tra của lớp em (giờ mở, giờ đóng ở trên là của đợt này); vắng khi máy chủ cũ hoặc giáo viên xem trước. */
+  quizSessionId?: number | null;
+  /** Mã bài kiểm tra của lớp em. */
+  accessCode?: string | null;
 }
 
 /** Bài học như học sinh nhận: nội dung đã lọc theo khung của cấp lớp em. */
@@ -439,4 +491,8 @@ export interface StudentLesson {
   quizzes: StudentQuiz[];
   /** Có giá trị khi em gõ mã bài kiểm tra: giao diện vào thẳng bài đó. */
   focusQuizId?: number | null;
+  /** Lần giao bài cho lớp em; vắng khi máy chủ cũ. */
+  assignedLessonId?: number | null;
+  /** Hạn học xong thầy cô đặt cho lớp em (chỉ để nhắc). */
+  dueAt?: string | null;
 }

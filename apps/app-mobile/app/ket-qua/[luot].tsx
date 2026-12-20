@@ -9,6 +9,7 @@ import { Badge, Button, Card, ErrorState, Loading, Screen, Section, Txt, styles 
 import { LevelOneResult } from '../../src/hocsinh/levelOne/LevelOneResult';
 import { answerLines, type ReviewWords } from '../../src/hocsinh/reviewText';
 import { Recommendations } from '../../src/hocsinh/Recommendations';
+import { ResourceList } from '../../src/hocsinh/Resources';
 import { useAuth, useServices } from '../../src/state/AppProvider';
 import { useTheme } from '../../src/theme/ThemeProvider';
 
@@ -56,6 +57,7 @@ function Review({ result }: { result: StudentAttemptResult }) {
                   {t('hs.quiz.questionOf', { n: item.question.position, total: questions.length })}: {item.question.content}
                 </Txt>
               </View>
+              <ResourceList resources={item.question.resources} />
               {item.partsTotal !== null && item.partsTotal > 1 ? (
                 <Txt variant="caption">{t('hs.result.parts', { correct: item.partsCorrect ?? 0, total: item.partsTotal })}</Txt>
               ) : null}

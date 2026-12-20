@@ -73,6 +73,17 @@ const ACTION_SLUG = slugMap<FilterAction>({
   SUBSCRIPTION_CHANGED: 'doi-goi',
   BILLING_STATUS_CHANGED: 'doi-trang-thai-thanh-toan',
   IPN_REJECTED: 'tu-choi-ipn',
+  SUBJECT_CREATED: 'them-mon-hoc',
+  SUBJECT_UPDATED: 'sua-mon-hoc',
+  SUBJECT_DEACTIVATED: 'ngung-dung-mon-hoc',
+  SUBJECT_ACTIVATED: 'dung-lai-mon-hoc',
+  GRADE_SUBJECT_ADDED: 'gan-mon-cho-khoi',
+  GRADE_SUBJECT_DEACTIVATED: 'bo-mon-khoi-khoi',
+  GRADE_SUBJECT_ACTIVATED: 'gan-lai-mon-cho-khoi',
+  SCHOOL_YEAR_CREATED: 'them-nam-hoc',
+  SCHOOL_YEAR_UPDATED: 'sua-nam-hoc',
+  SCHOOL_YEAR_CLOSED: 'dong-nam-hoc',
+  SCHOOL_YEAR_REOPENED: 'mo-lai-nam-hoc',
 });
 
 const TARGET_SLUG: Record<string, string> = {
@@ -90,6 +101,9 @@ const TARGET_SLUG: Record<string, string> = {
   plans: 'goi-dich-vu',
   invoices: 'hoa-don',
   payments: 'giao-dich',
+  subjects: 'mon-hoc',
+  grade_subjects: 'mon-hoc-cua-khoi',
+  school_years: 'nam-hoc',
 };
 const TARGET_BY_SLUG = new Map(Object.entries(TARGET_SLUG).map(([target, slug]) => [slug, target]));
 

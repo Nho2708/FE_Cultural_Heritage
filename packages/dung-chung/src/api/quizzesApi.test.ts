@@ -71,4 +71,17 @@ describe('lớp gọi API bài kiểm tra', () => {
     ]);
     expect(calls[2]!.body).toEqual({ name: 'Bản mới' });
   });
+
+  it('đợt kiểm tra của từng lớp: xem, đặt giờ, đóng một lớp', async () => {
+    const calls = mockApi(() => envelope(200, { data: null }));
+    await api().sessions(9);
+    await api().updateSession(41, { openAt: '2026-10-06T07:00:00+07:00', closeAt: null });
+    await api().closeSession(41);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'GET /teacher/quizzes/9/sessions',
+      'PUT /teacher/quiz-sessions/41',
+      'POST /teacher/quiz-sessions/41/close',
+    ]);
+    expect(calls[1]!.body).toEqual({ openAt: '2026-10-06T07:00:00+07:00', closeAt: null });
+  });
 });

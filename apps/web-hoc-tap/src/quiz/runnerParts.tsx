@@ -3,7 +3,6 @@ import type { AttemptQuestion, QuestionSubmission, StudentAttempt } from '@dsvhv
 import { Button, Icon, InlineMessage, Modal } from '@dsvhvn/dung-chung/ui';
 import { AutoReadSwitch, QuestionMediaBlock, SpeakButton, useAutoRead, useAutoSpeak, useSpeech } from '@dsvhvn/dung-chung/lesson';
 import type { ReactNode } from 'react';
-import { API_BASE_URL } from '../config/env';
 import { speechOf } from './speech';
 import { QuestionInput, type QuizLevel } from './QuestionInput';
 import type { QuizAttemptSession, SaveStatus } from './useQuizAttempt';
@@ -75,20 +74,13 @@ export function QuestionCard({ question, index, total, level, answer, onChange, 
           <PassageBox question={question} />
         </div>
       )}
+      <QuestionMediaBlock resources={question.resources} label={`Học liệu của câu ${index + 1}`} className="mt-4" />
       {sentence ? (
         <h2 className="mt-4 type-label text-on-surface-variant">Điền từ vào chỗ trống</h2>
       ) : (
         <h2 className={cn('mt-4 text-on-surface', level === 1 ? 'type-h2' : 'type-question')}>{question.content}</h2>
       )}
-      <QuestionMediaBlock
-        imageUrl={question.imageUrl}
-        audioUrl={question.audioUrl}
-        videoUrl={question.videoUrl}
-        model3d={question.model3d}
-        apiBaseUrl={API_BASE_URL}
-        variant="default"
-        className="mt-4"
-      />
+      <QuestionMediaBlock imageUrl={question.imageUrl} imageAlt={`Hình ảnh của câu ${index + 1}`} className="mt-4" />
       <div className="mt-5">
         <QuestionInput question={question} answer={answer} onChange={onChange} level={level} disabled={disabled} />
       </div>

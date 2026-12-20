@@ -4,27 +4,29 @@ import type { ClassRoom, CurriculumTopic, HeritageCard, HeritageType, LessonDeta
 import { Button, EmptyState, ErrorState, Icon, InlineMessage, LoadingState, Modal, Pagination, SelectField, TextField } from '@dsvhvn/dung-chung/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { classesApi } from '../../lib/api/classroomEndpoints';
 import { teacherCurriculumApi } from '../../lib/api/curriculumEndpoints';
 import { lessonsApi, publishedHeritagesApi } from '../../lib/api/lessonEndpoints';
 import { queryKeys } from '../../lib/api/queryKeys';
 import { LevelBadge } from '../classroom/ClassFields';
 import { fileUrl } from '../../lib/fileUrl';
+import { GradeSubjectSelect } from './GradeSubjectSelect';
+import { defaultGradeSubject, findGradeSubject, useGradeCatalog } from './gradeSubjects';
 import { TopicPicker } from './TopicPicker';
-import { useGradeTopics } from './topics';
+import { useGradeSubjectTopics } from './topics';
 
-// Tạo bài học (hộp thoại hai bước): chọn lớp, rồi chọn 1-10 di sản đã xuất bản và đặt tiêu đề. Bài học dành riêng cho một
-// lớp; cấp của bài là cấp của lớp nên không có ô chọn cấp. Mở từ Chi tiết lớp thì lớp được chọn sẵn và khóa (bỏ bước 1).
-// Bước chọn di sản có ô "Chủ đề chương trình" theo khối của lớp: chọn chủ đề thì danh sách di sản là di sản của chủ đề; chủ đề "Địa phương em"
-// nhắc chọn tỉnh và giữ danh sách thường; khối không có chủ đề thì ẩn ô.
+// Tạo bài học (hộp thoại hai bước): chọn môn học của khối, rồi chọn 1-10 di sản đã xuất bản và đặt tiêu đề. Bài soạn một lần cho một môn
+// của một khối rồi giao cho nhiều lớp sau khi xuất bản (mỗi lớp một mã); cấp của bài là cấp của khối nên không có ô chọn cấp.
+// Mở từ Chi tiết lớp hoặc gợi ý ôn tập của lớp thì môn của khối của lớp được chọn sẵn (vẫn đổi được).
+// Bước chọn di sản có ô "Chủ đề chương trình" của môn học của khối đã chọn: chọn chủ đề thì danh sách di sản là di sản của chủ đề và chủ đề
+// được lưu làm chủ đề chính của bài; chủ đề "Địa phương em" nhắc chọn tỉnh và giữ danh sách thường; môn không có chủ đề thì ẩn ô.
 // Tạo xong chuyển sang màn hình Soạn bài học. Trường hết gói thì máy chủ từ chối (422) và câu đó hiện ngay trong hộp thoại.
 
 const MAX_HERITAGES = 10;
 const PAGE_SIZE = 12;
 
 interface CreateLessonDialogProps {
-  /** Lớp chọn sẵn và khóa (mở từ Chi tiết lớp). */
-  fixedClass?: ClassRoom;
+  /** Lớp đang xem (Chi tiết lớp, gợi ý ôn tập): chọn sẵn môn của khối của lớp và nhắc giao bài cho lớp sau khi xuất bản. */
+  forClass?: ClassRoom;
   /** Di sản chọn sẵn (tạo bài ôn tập từ gợi ý cho lớp); giáo viên vẫn bỏ hoặc thêm được. */
   initialHeritages?: HeritageCard[];
   /** Tiêu đề điền sẵn (ví dụ "Ôn tập: …"). */
@@ -33,17 +35,17 @@ interface CreateLessonDialogProps {
   onClose: () => void;
 }
 
-type Step = 'class' | 'heritage';
+type Step = 'subject' | 'heritage';
 
-function Steps({ step, fixed }: { step: Step; fixed: boolean }) {
+function Steps({ step }: { step: Step }) {
   const items: Array<{ id: Step; label: string }> = [
-    { id: 'class', label: 'Chọn lớp' },
+    { id: 'subject', label: 'Chọn môn học của khối' },
     { id: 'heritage', label: 'Chọn di sản' },
   ];
   return (
     <ol className="mb-5 flex items-center gap-3 type-body-s" aria-label="Các bước">
       {items.map((item, index) => {
-        const done = item.id === 'class' && (step === 'heritage' || fixed);
+        const done = item.id === 'subject' && step === 'heritage';
         const current = item.id === step;
         return (
           <li key={item.id} className="flex items-center gap-3" aria-current={current ? 'step' : undefined}>
@@ -61,44 +63,6 @@ function Steps({ step, fixed }: { step: Step; fixed: boolean }) {
         );
       })}
     </ol>
-  );
-}
-
-function ClassStep({ classes, value, onChange }: { classes: ClassRoom[]; value: number | null; onChange: (id: number) => void }) {
-  return (
-    <fieldset>
-      <legend className="type-h4 text-on-surface">Bước 1 · Chọn lớp</legend>
-      <ul className="mt-3 grid gap-3 dsvsm:grid-cols-2 dsvmd:grid-cols-3">
-        {classes.map((classRoom) => (
-          <li key={classRoom.id}>
-            <label
-              htmlFor={`lop-${classRoom.id}`}
-              className={cn(
-                'flex h-full cursor-pointer items-start gap-3 rounded-md border p-4',
-                value === classRoom.id ? 'border-primary bg-primary-container/40' : 'border-border bg-surface hover:bg-surface-container-low',
-              )}
-            >
-              <input
-                id={`lop-${classRoom.id}`}
-                type="radio"
-                name="lop"
-                className="mt-1"
-                checked={value === classRoom.id}
-                onChange={() => onChange(classRoom.id)}
-                aria-label={`Lớp ${classRoom.name}`}
-              />
-              <span className="min-w-0">
-                <span className="block type-label text-on-surface">Lớp {classRoom.name}</span>
-                <span className="mt-1 block type-body-s text-on-surface-variant">
-                  Khối {classRoom.grade} · Cấp {classRoom.schoolLevel} · {classRoom.activeStudentCount} học sinh
-                </span>
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 type-body-s text-on-surface-variant">Giao diện bài học của học sinh sẽ theo cấp của lớp đã chọn.</p>
-    </fieldset>
   );
 }
 
@@ -279,30 +243,30 @@ function HeritageGrid({
   );
 }
 
-export function CreateLessonDialog({ fixedClass, initialHeritages, initialTitle, onCreated, onClose }: CreateLessonDialogProps) {
+export function CreateLessonDialog({ forClass, initialHeritages, initialTitle, onCreated, onClose }: CreateLessonDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [step, setStep] = useState<Step>(fixedClass ? 'heritage' : 'class');
-  const [classId, setClassId] = useState<number | null>(fixedClass?.id ?? null);
+  const [step, setStep] = useState<Step>('subject');
+  /** `undefined`: thầy cô chưa chọn, dùng môn chọn sẵn theo lớp đang xem. */
+  const [picked, setPicked] = useState<number | null | undefined>(undefined);
   const [selected, setSelected] = useState<Map<number, HeritageCard>>(
     () => new Map((initialHeritages ?? []).slice(0, MAX_HERITAGES).map((card) => [card.id, card])),
   );
   const [topicId, setTopicId] = useState<number | null>(null);
   const [title, setTitle] = useState(initialTitle ?? '');
   const [titleTouched, setTitleTouched] = useState(initialTitle !== undefined);
-  const [errors, setErrors] = useState<{ title?: string; heritageIds?: string; classId?: string }>({});
+  const [errors, setErrors] = useState<{ title?: string; heritageIds?: string; gradeSubjectId?: string; curriculumTopicId?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const classes = useQuery({
-    queryKey: queryKeys.classList({ page: 1, pageSize: 100 }),
-    queryFn: () => classesApi.list({ page: 1, pageSize: 100 }).then((r) => r.data),
-    enabled: !fixedClass,
-  });
+  // Mở từ một lớp: chọn sẵn môn đầu tiên của khối của lớp khi danh mục đã tải.
+  const catalog = useGradeCatalog();
+  const preset = forClass ? defaultGradeSubject(catalog.data, [forClass.grade]) : null;
+  const gradeSubjectId = picked === undefined ? preset : picked;
+  const chosen = findGradeSubject(catalog.data, gradeSubjectId);
 
-  const chosenClass = fixedClass ?? classes.data?.items.find((c) => c.id === classId) ?? null;
-  // Chủ đề theo khối của lớp; lỗi hoặc khối không có chủ đề thì danh sách rỗng và ô chọn ẩn.
-  const gradeTopics = useGradeTopics(step === 'heritage' && chosenClass ? chosenClass.grade : null);
-  const topics = gradeTopics.data ?? [];
+  // Chủ đề của môn học của khối đã chọn; lỗi hoặc môn không có chủ đề thì danh sách rỗng và ô chọn ẩn.
+  const subjectTopics = useGradeSubjectTopics(step === 'heritage' ? gradeSubjectId : null);
+  const topics = subjectTopics.data ?? [];
   const topic = topics.find((t) => t.id === topicId) ?? null;
 
   const toggle = (card: HeritageCard) =>
@@ -315,6 +279,15 @@ export function CreateLessonDialog({ fixedClass, initialHeritages, initialTitle,
       return next;
     });
 
+  const goNext = () => {
+    if (gradeSubjectId === null) {
+      setErrors({ gradeSubjectId: 'Vui lòng chọn môn học của khối.' });
+      return;
+    }
+    setErrors({});
+    setStep('heritage');
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
@@ -323,80 +296,86 @@ export function CreateLessonDialog({ fixedClass, initialHeritages, initialTitle,
     else if (title.trim().length > 255) found.title = 'Tiêu đề bài học không hợp lệ: tối đa 255 ký tự.';
     if (selected.size === 0) found.heritageIds = 'Vui lòng chọn ít nhất một di sản.';
     setErrors(found);
-    if (Object.keys(found).length > 0 || classId === null) return focusFirstInvalid(formRef.current);
+    if (Object.keys(found).length > 0 || gradeSubjectId === null) return focusFirstInvalid(formRef.current);
 
     setSaving(true);
     try {
-      const { data, message } = await lessonsApi.create({ classId, title: title.trim(), heritageIds: [...selected.keys()] });
+      const { data, message } = await lessonsApi.create({
+        gradeSubjectId,
+        title: title.trim(),
+        heritageIds: [...selected.keys()],
+        ...(topicId !== null ? { curriculumTopicId: topicId } : {}),
+      });
       onCreated(data, message);
     } catch (err) {
-      const failure = splitApiError<'title' | 'heritageIds' | 'classId'>(err, ['title', 'heritageIds', 'classId']);
+      const failure = splitApiError<'title' | 'heritageIds' | 'gradeSubjectId' | 'curriculumTopicId'>(err, [
+        'title',
+        'heritageIds',
+        'gradeSubjectId',
+        'curriculumTopicId',
+      ]);
+      // Lỗi ở môn học của khối nằm ở bước 1: hiện ở đầu hộp thoại để thầy cô quay lại chọn.
       setErrors(failure.fields);
-      setFormError(failure.form);
+      setFormError(failure.form ?? failure.fields.gradeSubjectId ?? failure.fields.curriculumTopicId ?? null);
       focusFirstInvalid(formRef.current);
     } finally {
       setSaving(false);
     }
   };
 
-  const noClasses = !fixedClass && classes.isSuccess && classes.data.items.length === 0;
+  const subjectLabel = chosen ? `Khối ${chosen.grade} · ${chosen.subjectName}` : '';
 
   return (
     <Modal
       open
       title="Tạo bài học"
-      description="Bài học dành riêng cho một lớp; học sinh lớp đó mở bài bằng mã bài học sau khi xuất bản."
+      description="Bài học soạn một lần cho một môn học của một khối. Sau khi xuất bản, thầy cô giao bài cho các lớp; mỗi lớp có mã bài học riêng."
       size="wide"
       busy={saving}
       onClose={onClose}
     >
-      <Steps step={step} fixed={Boolean(fixedClass)} />
+      <Steps step={step} />
       <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
         {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
 
-        {step === 'class' && (
+        {step === 'subject' && (
           <>
-            {classes.isPending ? (
-              <LoadingState rows={2} />
-            ) : classes.isError ? (
-              <ErrorState error={classes.error} onRetry={() => void classes.refetch()} />
-            ) : noClasses ? (
-              <EmptyState icon="users" title="Thầy cô chưa có lớp nào.">
-                Hãy tạo lớp ở màn hình Lớp học trước, rồi quay lại tạo bài học.
-              </EmptyState>
-            ) : (
-              <ClassStep
-                classes={classes.data.items}
-                value={classId}
+            <fieldset className="flex flex-col gap-3">
+              <legend className="type-h4 text-on-surface">Bước 1 · Chọn môn học của khối</legend>
+              <GradeSubjectSelect
+                value={gradeSubjectId}
+                error={errors.gradeSubjectId}
+                hint="Các khối có lớp thầy cô đang dạy đứng đầu danh sách. Giao diện bài học của học sinh theo cấp của khối đã chọn."
                 onChange={(id) => {
-                  setClassId(id);
+                  setPicked(id);
                   setTopicId(null);
+                  setErrors({});
                 }}
               />
-            )}
+              {forClass && (
+                <p className="type-body-s text-on-surface-variant">
+                  Mở từ lớp {forClass.name}: sau khi xuất bản, bấm "Giao cho lớp" để giao bài cho lớp {forClass.name} và các lớp khác cùng khối.
+                </p>
+              )}
+            </fieldset>
             <div className="flex justify-end gap-3">
               <Button variant="secondary" onClick={onClose}>
                 Hủy
               </Button>
-              <Button disabled={classId === null} onClick={() => setStep('heritage')}>
-                Tiếp tục
-              </Button>
+              <Button onClick={goNext}>Tiếp tục</Button>
             </div>
           </>
         )}
 
         {step === 'heritage' && (
           <>
-            {chosenClass && (
+            {chosen && (
               <div className="flex items-center gap-3 rounded-md bg-surface-container-low px-4 py-3">
-                {fixedClass && <Icon name="lock" size={18} className="text-on-surface-variant" />}
                 <div className="min-w-0 flex-1">
-                  <p className="type-label text-on-surface">
-                    Lớp {chosenClass.name} · Khối {chosenClass.grade}
-                  </p>
-                  {fixedClass && <p className="type-body-s text-on-surface-variant">Mở từ Chi tiết lớp nên lớp được chọn sẵn và khóa.</p>}
+                  <p className="type-label text-on-surface">{subjectLabel}</p>
+                  <p className="type-body-s text-on-surface-variant">Bài chưa giao lớp nào; giao cho lớp sau khi xuất bản.</p>
                 </div>
-                <LevelBadge level={chosenClass.schoolLevel} />
+                <LevelBadge level={chosen.schoolLevel as ClassRoom['schoolLevel']} />
               </div>
             )}
             <TextField
@@ -412,8 +391,8 @@ export function CreateLessonDialog({ fixedClass, initialHeritages, initialTitle,
               error={errors.title}
               hint="Tối đa 255 ký tự."
             />
-            {chosenClass && topics.length > 0 && (
-              <TopicPicker grade={chosenClass.grade} topics={topics} value={topicId} onChange={(t) => setTopicId(t?.id ?? null)} />
+            {chosen && topics.length > 0 && (
+              <TopicPicker label={subjectLabel} topics={topics} value={topicId} onChange={(t) => setTopicId(t?.id ?? null)} />
             )}
             {topic && !topic.localProvince ? (
               <TopicHeritageList key={topic.id} topic={topic} selected={selected} onToggle={toggle} />
@@ -431,16 +410,9 @@ export function CreateLessonDialog({ fixedClass, initialHeritages, initialTitle,
                 {selected.size > 0 && ` · ${[...selected.values()].map((c) => c.name).join(', ')}`}
                 {selected.size >= MAX_HERITAGES && ' · đã đủ 10 di sản'}
               </p>
-              {!fixedClass && (
-                <Button variant="secondary" onClick={() => setStep('class')} disabled={saving}>
-                  Quay lại
-                </Button>
-              )}
-              {fixedClass && (
-                <Button variant="secondary" onClick={onClose} disabled={saving}>
-                  Hủy
-                </Button>
-              )}
+              <Button variant="secondary" onClick={() => setStep('subject')} disabled={saving}>
+                Quay lại
+              </Button>
               <Button type="submit" loading={saving}>
                 Tạo bài học
               </Button>

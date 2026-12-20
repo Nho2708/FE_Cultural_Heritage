@@ -2,6 +2,7 @@ import { ERROR_CODES, type QuizRow } from '@dsvhvn/dung-chung/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { gradesRoute } from '../../test/curriculumFixtures';
 import { classOf, envelope, mockApi, userOf, type FetchCall } from '../../test/fixtures';
 import { lessonRowOf, quotaOf } from '../../test/lessonFixtures';
 import { pageOf } from '../../test/questionFixtures';
@@ -26,7 +27,7 @@ function api(rows: QuizRow[], extra?: (call: FetchCall) => Response | undefined,
       if (call.path.startsWith('/teacher/lessons?')) return envelope(200, { data: lessonPage });
       if (call.path === '/teacher/lessons/ai-quota') return envelope(200, { data: quota });
       if (call.path.startsWith('/teacher/classes?')) return envelope(200, { data: classPage });
-      return undefined;
+      return gradesRoute(call);
     },
   );
 }
@@ -95,7 +96,7 @@ describe('Bài kiểm tra của tôi', () => {
     expect(screen.getByText('Đã hết hạn nhận bài')).toBeInTheDocument();
   });
 
-  it('lọc theo trạng thái, bài học, lớp gửi đúng tham số', async () => {
+  it('lọc theo trạng thái, bài học, lớp đã giao gửi đúng tham số', async () => {
     signInAs('TEACHER');
     const calls = api([PUBLISHED]);
     const user = userEvent.setup();
@@ -104,7 +105,7 @@ describe('Bài kiểm tra của tôi', () => {
     await screen.findByRole('table', { name: 'Bài kiểm tra của tôi' });
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'dang-phat-hanh');
     await user.selectOptions(await screen.findByRole('option', { name: /Ngọ Môn và Kinh thành Huế/ }).then(() => screen.getByLabelText('Bài học')), '5');
-    await user.selectOptions(screen.getByLabelText('Lớp'), '1');
+    await user.selectOptions(screen.getByLabelText('Lớp đã giao'), '1');
 
     await waitFor(() => {
       const last = calls.filter((c) => c.path.startsWith('/teacher/quizzes?')).at(-1)?.path ?? '';
@@ -112,6 +113,19 @@ describe('Bài kiểm tra của tôi', () => {
       expect(last).toContain('lessonId=5');
       expect(last).toContain('classId=1');
     });
+  });
+
+  it('lọc theo môn học của khối gửi gradeSubjectId và ghi lên URL', async () => {
+    signInAs('TEACHER');
+    const calls = api([PUBLISHED]);
+    const user = userEvent.setup();
+    const { router } = renderApp('/giao-vien/kiem-tra');
+
+    await screen.findByRole('table', { name: 'Bài kiểm tra của tôi' });
+    await screen.findByRole('option', { name: 'Khối 9 · Lịch sử và Địa lí' });
+    await user.selectOptions(screen.getByLabelText('Môn học của khối'), '9');
+    await waitFor(() => expect(calls.filter((c) => c.path.startsWith('/teacher/quizzes?')).at(-1)?.path).toContain('gradeSubjectId=9'));
+    expect(router.state.location.search).toContain('mon=9');
   });
 
   it('đóng: hỏi xác nhận có số đã nộp, rồi gọi máy chủ và hiện lời của máy chủ', async () => {
@@ -201,8 +215,8 @@ describe('Bài kiểm tra của tôi', () => {
 
     await user.click((await screen.findAllByRole('button', { name: 'Tạo bài kiểm tra' }))[0]!);
     const dialog = await screen.findByRole('dialog', { name: 'Tạo bài kiểm tra' });
-    expect(await within(dialog).findByText('Lớp 7A1 · Đã xuất bản · mã BH7F3K2Q')).toBeInTheDocument();
-    expect(within(dialog).getByText('Lớp 9A3 · Nháp — phát hành được sau khi xuất bản bài học')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Khối 7 · Lịch sử và Địa lí · Đã xuất bản · giao cho lớp 7A1')).toBeInTheDocument();
+    expect(within(dialog).getByText('Khối 7 · Lịch sử và Địa lí · Nháp — phát hành được sau khi xuất bản bài học')).toBeInTheDocument();
     expect(within(dialog).queryByText('Bài đã lưu trữ')).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Tạo bài kiểm tra' }));
