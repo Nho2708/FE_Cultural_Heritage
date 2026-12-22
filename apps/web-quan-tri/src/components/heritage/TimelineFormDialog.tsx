@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { errorMessage, type HeritageDetail, type HeritageEvent, type HeritageTimeline } from '@dsvhvn/dung-chung/api';
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react';
+import { errorMessage, type Generate3dSceneResponse, type HeritageDetail, type HeritageEvent, type HeritageTimeline } from '@dsvhvn/dung-chung/api';
+import { parseSceneConfigJson } from '@dsvhvn/dung-chung/procedural3d';
 import {
   currentVietnamYear,
   focusFirstInvalid,
@@ -18,6 +19,7 @@ import {
 import {
   Button,
   ConfirmDialog,
+  Icon,
   InlineMessage,
   Modal,
   SelectField,
@@ -25,7 +27,9 @@ import {
   TextField,
   useToast,
 } from '@dsvhvn/dung-chung/ui';
-import { adminMediaApi, adminTimelinesApi } from '../../lib/api/endpoints';
+import { adminMediaApi, adminModelsApi, adminTimelinesApi } from '../../lib/api/endpoints';
+
+const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/viewer'));
 import { EMPTY_MEDIA, MEDIA_FIELDS, mediaBody } from './mediaForm';
 import { MediaFields } from './MediaFields';
 import { MediaThumb } from './MediaTab';
@@ -212,9 +216,54 @@ function EventForm({
   const [mediaValues, setMediaValues] = useState<MediaValues>(EMPTY_MEDIA);
   const [mediaErrors, setMediaErrors] = useState<Partial<Record<MediaField, string>>>({});
   const [removing, setRemoving] = useState<number | null>(null);
+  const [model3dTitle, setModel3dTitle] = useState<string | null>(event?.model3dTitle ?? null);
+  const [model3dConfigJson, setModel3dConfigJson] = useState<string | null>(
+    event?.model3dFormat === 'THREEJS' ? (event.model3dConfigJson ?? null) : null,
+  );
+  const [clearModel3d, setClearModel3d] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState<Generate3dSceneResponse | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const set = (field: EventField, value: string) => setValues((v) => ({ ...v, [field]: value }));
+
+  const model3dConfig = useMemo(
+    () => (clearModel3d ? null : parseSceneConfigJson(model3dConfigJson, model3dTitle ?? values.name)),
+    [clearModel3d, model3dConfigJson, model3dTitle, values.name],
+  );
+
+  const generateEvent3d = async () => {
+    setFormError(null);
+    const eventHint = [
+      values.name.trim() ? `Sự kiện: ${values.name.trim()}` : '',
+      values.description.trim() ? values.description.trim() : '',
+      values.startYear.trim() ? `Thời điểm: ${values.startYear.trim()}` : '',
+      aiPrompt.trim(),
+    ]
+      .filter(Boolean)
+      .join('. ')
+      .slice(0, 480);
+
+    setAiBusy(true);
+    try {
+      const { data } = await adminModelsApi.generate3d(heritage.id, {
+        prompt: eventHint || null,
+      });
+      if (!parseSceneConfigJson(data.sceneConfigJson, data.suggestedTitle || values.name)) {
+        setFormError('AI trả về cấu hình 3D chưa hợp lệ, vui lòng thử lại.');
+        return;
+      }
+      setModel3dConfigJson(data.sceneConfigJson);
+      setModel3dTitle(values.name.trim() || data.suggestedTitle || heritage.name || 'Mô hình 3D sự kiện');
+      setClearModel3d(false);
+      setAiResult(data);
+    } catch (err) {
+      setFormError(errorMessage(err));
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const current = useMemo(
     () => heritage.timelines.flatMap((t) => t.events).find((e) => e.id === savedId) ?? null,
@@ -236,7 +285,17 @@ function EventForm({
     let id = savedId;
     let message: string | null = null;
     try {
-      const body = eventBody(values);
+      const baseBody = eventBody(values);
+      const body = clearModel3d
+        ? { ...baseBody, clearModel3d: true }
+        : model3dConfigJson
+          ? {
+              ...baseBody,
+              model3dTitle: model3dTitle ?? (values.name.trim() || null),
+              model3dFormat: 'THREEJS',
+              model3dConfigJson,
+            }
+          : baseBody;
       if (id === null) {
         const created = await adminTimelinesApi.createEvent(timelineId, body);
         id = created.data.id;
@@ -375,6 +434,63 @@ function EventForm({
             </div>
           )}
           <p className="type-label text-on-surface-muted">Bắt buộc khi có ảnh: tác giả, giấy phép và nơi lấy ảnh.</p>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
+          <legend className="px-2 type-label text-on-surface-variant">Mô hình 3D (tùy chọn)</legend>
+          <p className="type-body-s text-on-surface-variant">
+            Tạo mô hình 3D minh họa riêng cho sự kiện này bằng AI &amp; Three.js (từ tên, mô tả sự kiện và gợi ý bên dưới).
+          </p>
+          <div className="flex flex-col gap-2 dsvsm:flex-row">
+            <input
+              type="text"
+              aria-label="Gợi ý cho AI dựng 3D sự kiện"
+              placeholder="Gợi ý thêm (tùy chọn, vd: Căn cứ nhà lá giữa rừng cây...)"
+              value={aiPrompt}
+              disabled={saving || aiBusy}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-surface px-3 type-body-s text-on-surface"
+            />
+            <Button type="button" variant="secondary" disabled={saving || aiBusy} onClick={() => void generateEvent3d()}>
+              <Icon name="sparkles" size={16} />
+              {aiBusy ? 'Đang dựng…' : 'AI tự dựng 3D'}
+            </Button>
+          </div>
+          {aiResult && (
+            <p className="type-body-s text-on-surface-variant">
+              {aiResult.note} ({aiResult.promptTokens + aiResult.completionTokens} token · {aiResult.model})
+            </p>
+          )}
+          {model3dConfig && (
+            <div className="flex flex-col gap-2">
+              <Suspense fallback={<div className="h-[280px] animate-pulse rounded-md bg-surface-container-high" />}>
+                <ProceduralHeritage3D
+                  config={model3dConfig}
+                  ariaLabel={`Mô hình 3D sự kiện ${model3dTitle || values.name}`}
+                  resetLabel="Đặt lại góc nhìn"
+                  hint="Kéo để xoay, cuộn chuột để phóng to/thu nhỏ."
+                  className="h-[280px]"
+                  fallback={<InlineMessage tone="warning">Trình duyệt không hỗ trợ WebGL.</InlineMessage>}
+                />
+              </Suspense>
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={saving || aiBusy}
+                  onClick={() => {
+                    setClearModel3d(true);
+                    setModel3dConfigJson(null);
+                    setModel3dTitle(null);
+                    setAiResult(null);
+                  }}
+                >
+                  Gỡ mô hình 3D
+                </Button>
+              </div>
+            </div>
+          )}
         </fieldset>
 
         <Actions saving={saving} onClose={onClose} />

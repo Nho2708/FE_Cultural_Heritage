@@ -39,20 +39,11 @@ interface ModelFormDialogProps {
   onClose: () => void;
 }
 
-function SourceChoice({ value, current, label, disabled, onPick }: { value: Source; current: Source; label: string; disabled: boolean; onPick: (value: Source) => void }) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 type-body-m text-on-surface">
-      <input type="radio" name="cach-khai-bao" className="size-5 accent-primary" checked={current === value} disabled={disabled} onChange={() => onPick(value)} />
-      {label}
-    </label>
-  );
-}
-
 export function ModelFormDialog({ heritageId, heritageName, model, initialSource = 'upload', hasVisible, heritagePublished, onSaved, onClose }: ModelFormDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const licenseListId = useId();
-  const [source, setSource] = useState<Source>(initialSource);
+  const source: Source = initialSource;
   const [file, setFile] = useState<File | null>(null);
   const [values, setValues] = useState<ModelValues>(() => (model ? modelValuesOf(model) : EMPTY_MODEL));
   const [show, setShow] = useState(false);
@@ -140,14 +131,6 @@ export function ModelFormDialog({ heritageId, heritageName, model, initialSource
     >
       <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-5">
         {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
-
-        {!editing && (
-          <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0">
-            <legend className="mb-1 type-label text-on-surface-variant">Cách khai báo</legend>
-            <SourceChoice value="upload" current={source} label="Tải tệp .glb từ máy lên" disabled={saving} onPick={setSource} />
-            <SourceChoice value="path" current={source} label="Dán đường dẫn của tệp .glb đã lưu trong kho tệp" disabled={saving} onPick={setSource} />
-          </fieldset>
-        )}
 
         {!editing && source === 'upload' && <ModelFileField file={file} error={errors.file} disabled={saving} onChange={(picked) => void pickFile(picked)} />}
 
