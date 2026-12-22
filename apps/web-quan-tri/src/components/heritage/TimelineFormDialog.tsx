@@ -228,6 +228,18 @@ function EventForm({
   const [saving, setSaving] = useState(false);
   const set = (field: EventField, value: string) => setValues((v) => ({ ...v, [field]: value }));
 
+  const current = useMemo(
+    () => heritage.timelines.flatMap((t) => t.events).find((e) => e.id === savedId) ?? null,
+    [heritage, savedId],
+  );
+  const media = current?.media ?? [];
+  const editing = savedId !== null;
+  const eventImageUrl = useMemo(() => {
+    const draft = mediaOpen ? mediaValues.url.trim() : '';
+    if (draft) return draft;
+    return current?.media.find((m) => m.url?.trim())?.url?.trim() || null;
+  }, [current, mediaOpen, mediaValues.url]);
+
   const model3dConfig = useMemo(
     () => (clearModel3d ? null : parseSceneConfigJson(model3dConfigJson, model3dTitle ?? values.name)),
     [clearModel3d, model3dConfigJson, model3dTitle, values.name],
@@ -249,6 +261,7 @@ function EventForm({
     try {
       const { data } = await adminModelsApi.generate3d(heritage.id, {
         prompt: eventHint || null,
+        imageUrl: eventImageUrl,
       });
       if (!parseSceneConfigJson(data.sceneConfigJson, data.suggestedTitle || values.name)) {
         setFormError('AI trả về cấu hình 3D chưa hợp lệ, vui lòng thử lại.');
@@ -264,13 +277,6 @@ function EventForm({
       setAiBusy(false);
     }
   };
-
-  const current = useMemo(
-    () => heritage.timelines.flatMap((t) => t.events).find((e) => e.id === savedId) ?? null,
-    [heritage, savedId],
-  );
-  const media = current?.media ?? [];
-  const editing = savedId !== null;
 
   const submit = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
@@ -439,7 +445,9 @@ function EventForm({
         <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
           <legend className="px-2 type-label text-on-surface-variant">Mô hình 3D (tùy chọn)</legend>
           <p className="type-body-s text-on-surface-variant">
-            Tạo mô hình 3D minh họa riêng cho sự kiện này bằng AI &amp; Three.js (từ tên, mô tả sự kiện và gợi ý bên dưới).
+            {eventImageUrl
+              ? 'Tạo mô hình 3D bằng AI & Three.js ưu tiên theo ảnh minh họa của sự kiện (kèm tên, mô tả và gợi ý bên dưới).'
+              : 'Sự kiện chưa có ảnh minh họa riêng; AI sẽ dùng ảnh đại diện của di sản (kèm tên, mô tả sự kiện và gợi ý bên dưới).'}
           </p>
           <div className="flex flex-col gap-2 dsvsm:flex-row">
             <input
