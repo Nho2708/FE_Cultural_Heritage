@@ -1,7 +1,10 @@
 import { cn } from '@dsvhvn/dung-chung';
 import type { PublicEvent, PublicPhase, PublicTimeline } from '@dsvhvn/dung-chung/api';
-import { Badge, ButtonLink, EmptyState, Icon } from '@dsvhvn/dung-chung/ui';
-import { useMemo, useState } from 'react';
+import { parseSceneConfigJson } from '@dsvhvn/dung-chung/procedural3d';
+import { Badge, ButtonLink, EmptyState, Icon, Modal } from '@dsvhvn/dung-chung/ui';
+import { lazy, Suspense, useMemo, useState } from 'react';
+
+const ProceduralHeritage3D = lazy(() => import('@dsvhvn/dung-chung/procedural3d/viewer'));
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { pathOf } from '../access/screens';
 import { LocalizationNotice } from '../components/LocalizationNotice';
@@ -82,6 +85,11 @@ function Verification({ verification }: { verification: PublicEvent['verificatio
 
 function EventRow({ event, first }: { event: PublicEvent; first: boolean }) {
   const { language, t } = useI18n();
+  const [modelOpen, setModelOpen] = useState(false);
+  const modelConfig = useMemo(
+    () => (event.model3dFormat === 'THREEJS' ? parseSceneConfigJson(event.model3dConfigJson, event.model3dTitle ?? event.name) : null),
+    [event.model3dConfigJson, event.model3dFormat, event.model3dTitle, event.name],
+  );
   return (
     <li className={cn('flex flex-col gap-3 py-5 dsvmd:flex-row dsvmd:gap-6', !first && 'border-t border-border')}>
       <p className="type-h3 text-primary dsvmd:w-[132px] dsvmd:shrink-0">{localizeDateText(event.dateLabel, t, language)}</p>
@@ -89,8 +97,42 @@ function EventRow({ event, first }: { event: PublicEvent; first: boolean }) {
         <p className="type-h4 text-on-background">{event.name}</p>
         {event.description && <p className="type-body-m text-on-surface-variant">{event.description}</p>}
         <Verification verification={event.verification} />
+        {modelConfig && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setModelOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-sm border border-border px-3 type-control text-link hover:bg-link-hover-bg"
+            >
+              <Icon name="box" size={16} />
+              {t.detail.view3d}
+            </button>
+          </div>
+        )}
       </div>
       <EventImages event={event} />
+      {modelConfig && (
+        <Modal
+          open={modelOpen}
+          title={event.model3dTitle ?? event.name ?? t.model.kicker}
+          size="full"
+          closeLabel={t.common.close}
+          onClose={() => setModelOpen(false)}
+        >
+          {modelOpen && (
+            <Suspense fallback={<div className="h-[min(62dvh,560px)] animate-pulse rounded-md bg-surface-container-high" />}>
+              <ProceduralHeritage3D
+                config={modelConfig}
+                ariaLabel={t.model.viewerAria(event.model3dTitle ?? event.name ?? '')}
+                resetLabel={t.model.resetView}
+                hint={t.model.hint}
+                className="h-[min(62dvh,560px)]"
+                fallback={<p className="type-body-m text-on-surface-variant">{t.model.unavailable}</p>}
+              />
+            </Suspense>
+          )}
+        </Modal>
+      )}
     </li>
   );
 }

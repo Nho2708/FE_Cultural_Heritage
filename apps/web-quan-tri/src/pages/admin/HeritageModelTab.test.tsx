@@ -66,7 +66,8 @@ describe('Biên tập di sản — tab Mô hình 3D', () => {
     expect(await screen.findByText('Di sản chưa có mô hình 3D.')).toBeInTheDocument();
     expect(screen.getByText(/Di sản chưa xuất bản \(hoặc đang ẩn\)/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tải mô hình lên' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dùng tệp đã lưu' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dựng bằng Three.js' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Dùng tệp đã lưu' })).not.toBeInTheDocument();
   });
 
   it('di sản mới chưa lưu thì tab báo lưu thông tin chung trước', async () => {
@@ -259,45 +260,18 @@ describe('Biên tập di sản — tab Mô hình 3D', () => {
     });
   });
 
-  describe('dùng tệp đã lưu trong kho', () => {
-    it('đường dẫn ngoài kho bị chặn; đường dẫn đúng gửi JSON không kèm dung lượng, lưu nháp mặc định', async () => {
+  describe('ẩn lựa chọn dùng tệp đã lưu trong kho', () => {
+    it('hộp thoại thêm mô hình không hiển thị lựa chọn dán đường dẫn .glb trong kho', async () => {
       signInAs('ADMIN');
-      const calls = api({ models: [] }, (call) =>
-        call.path === '/admin/heritages/1/models' && call.method === 'POST'
-          ? envelope(201, { data: heritageModelOf(3), message: 'Thêm mô hình 3D thành công.' })
-          : undefined,
-      );
+      api({ models: [] });
       const user = userEvent.setup();
       renderApp(PATH);
 
-      await user.click(await screen.findByRole('button', { name: 'Dùng tệp đã lưu' }));
+      await user.click(await screen.findByRole('button', { name: 'Tải mô hình lên' }));
       const dialog = await screen.findByRole('dialog', { name: 'Thêm mô hình 3D' });
-      expect(within(dialog).queryByLabelText('Tệp mô hình 3D')).not.toBeInTheDocument();
-      await user.click(within(dialog).getByRole('button', { name: 'Thêm' }));
-      expect(await within(dialog).findByText('Vui lòng nhập đường dẫn tệp mô hình (.glb đã tải lên kho tệp).')).toBeInTheDocument();
-
-      await user.type(within(dialog).getByLabelText('Đường dẫn tệp mô hình'), 'https://sketchfab.com/models/ngo-mon.glb');
-      await fillCredit(user, dialog);
-      await user.click(within(dialog).getByRole('button', { name: 'Thêm' }));
-      expect(await within(dialog).findByText(/không dùng đường dẫn tới trang ngoài/)).toBeInTheDocument();
-      expect(calls.some((c) => c.method === 'POST' && c.path === '/admin/heritages/1/models')).toBe(false);
-
-      await user.clear(within(dialog).getByLabelText('Đường dẫn tệp mô hình'));
-      await user.type(within(dialog).getByLabelText('Đường dẫn tệp mô hình'), `/files/models/${KEY}.glb`);
-      await user.click(within(dialog).getByRole('button', { name: 'Thêm' }));
-
-      expect(await screen.findByText('Thêm mô hình 3D thành công.')).toBeInTheDocument();
-      expect(calls.find((c) => c.method === 'POST' && c.path === '/admin/heritages/1/models')?.body).toEqual({
-        title: null,
-        posterUrl: null,
-        author: 'Nguyễn Văn An',
-        license: 'CC BY 4.0',
-        licenseUrl: null,
-        sourceUrl: 'https://sketchfab.com/3d-models/ngo-mon',
-        sortOrder: null,
-        fileUrl: `/files/models/${KEY}.glb`,
-        show: false,
-      });
+      expect(within(dialog).getByLabelText('Tệp mô hình 3D')).toBeInTheDocument();
+      expect(within(dialog).queryByText(/Dán đường dẫn của tệp \.glb đã lưu trong kho tệp/)).not.toBeInTheDocument();
+      expect(within(dialog).queryByLabelText('Đường dẫn tệp mô hình')).not.toBeInTheDocument();
     });
   });
 

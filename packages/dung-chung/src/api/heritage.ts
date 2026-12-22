@@ -108,6 +108,10 @@ export interface HeritageEvent {
   endDay: number | null;
   sortOrder: number | null;
   media: HeritageMedia[];
+  model3dTitle?: string | null;
+  model3dFormat?: string | null;
+  model3dUrl?: string | null;
+  model3dConfigJson?: string | null;
 }
 
 export interface HeritageTimeline {
@@ -184,6 +188,11 @@ export interface EventInput {
   endMonth: number | null;
   endDay: number | null;
   sortOrder: number | null;
+  model3dTitle?: string | null;
+  model3dFormat?: string | null;
+  model3dUrl?: string | null;
+  model3dConfigJson?: string | null;
+  clearModel3d?: boolean;
 }
 
 export interface MediaInput {

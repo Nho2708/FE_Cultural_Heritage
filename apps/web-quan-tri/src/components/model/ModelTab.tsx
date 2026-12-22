@@ -122,10 +122,6 @@ export function ModelTab({ heritage }: ModelTabProps) {
             <Icon name="box" size={16} />
             Dựng bằng Three.js
           </Button>
-          <Button variant="secondary" onClick={() => setDialog({ kind: 'form', model: null, source: 'path' })}>
-            <Icon name="plus" size={16} />
-            Dùng tệp đã lưu
-          </Button>
         </div>
       </div>
 
@@ -141,7 +137,7 @@ export function ModelTab({ heritage }: ModelTabProps) {
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : models.length === 0 ? (
         <EmptyState icon="box" title="Di sản chưa có mô hình 3D.">
-          Tải lên tệp .glb giấy phép mở kèm ghi công đầy đủ, hoặc dùng tệp đã lưu trong kho tệp. Mô hình chỉ tới khách khi bạn bật hiển thị và di sản đã xuất bản.
+          Tải lên tệp .glb giấy phép mở kèm ghi công đầy đủ, hoặc bấm Dựng bằng Three.js để AI tự dựng. Mô hình chỉ tới khách khi bạn bật hiển thị và di sản đã xuất bản.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">

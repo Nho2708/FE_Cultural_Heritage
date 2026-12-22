@@ -243,6 +243,11 @@ export interface PublicEvent {
   media: PublicMedia[];
   /** Sự kiện đã được thẩm định xác nhận kèm nguồn đối chiếu; null hoặc vắng (máy chủ cũ) là chưa có xác nhận, không hiện nhãn gì. */
   verification?: PublicEventVerification | null;
+  /** Mô hình 3D gắn trực tiếp cho sự kiện dòng thời gian (tùy chọn). */
+  model3dTitle?: string | null;
+  model3dFormat?: string | null;
+  model3dUrl?: string | null;
+  model3dConfigJson?: string | null;
 }
 
 export interface PublicPhase {
