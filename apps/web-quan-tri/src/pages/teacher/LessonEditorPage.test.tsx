@@ -606,4 +606,15 @@ describe('Soạn bài học — xem như học sinh', () => {
     expect(screen.getByText('Bài cấp 2 bắt buộc có ít nhất một mốc thời gian (bấm "+ Thêm mốc" bên dưới).')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
+
+  it('phần bài học có nút Tải ảnh / âm thanh / video mở thẳng tab Tải tệp lên', async () => {
+    signInAs('TEACHER');
+    api(lessonOf({ level: 2, sections: [milestone()] }));
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5');
+
+    await user.click(await screen.findByRole('button', { name: 'Tải ảnh / âm thanh / video' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm học liệu' });
+    expect(within(dialog).getByRole('tab', { name: 'Tải tệp lên' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

@@ -14,6 +14,7 @@ import {
   sameQuizDraft,
   splitApiError,
   timeLimitHint,
+  typesForLevel,
   validateQuizDraft,
   type QuizDraft,
   type QuizDraftErrors,
@@ -39,6 +40,7 @@ import { useNavigate, useParams } from 'react-router';
 import { PATHS, pathOf } from '../../access/screens';
 import { AreaPage, PageHeader } from '../../components/layout/PageHeader';
 import { LessonCodeDialog, type CodeTarget } from '../../components/lesson/LessonCodeDialog';
+import { QuestionFormDialog } from '../../components/question/QuestionFormDialog';
 import { QuestionPickerDialog } from '../../components/quiz/QuestionPickerDialog';
 import { QuestionPreviewDialog } from '../../components/quiz/QuestionPreviewDialog';
 import { QuizQuestionList } from '../../components/quiz/QuizQuestionList';
@@ -126,6 +128,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   const [saving, setSaving] = useState(false);
   const [working, setWorking] = useState(0);
   const [picking, setPicking] = useState(false);
+  const [creatingQuestion, setCreatingQuestion] = useState(false);
   const [previewAt, setPreviewAt] = useState<number | null>(null);
   const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
@@ -138,6 +141,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   const published = quiz.status === 'PUBLISHED';
   const closed = quiz.status === 'CLOSED';
   const level = quiz.schoolLevel;
+  const quizTypes = typesForLevel(level);
   const canSettings = quiz.access.canEditSettings;
   const canClose = quiz.access.canEditCloseTime;
   const canQuestions = quiz.access.canEditQuestions;
@@ -535,6 +539,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
         onReplace={replaceQuestions}
         onRemove={removeQuestion}
         onAdd={() => setPicking(true)}
+        onCreate={() => setCreatingQuestion(true)}
         onPreview={setPreviewAt}
       />
       {working > 0 && (
@@ -542,6 +547,23 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
       )}
 
       {picking && <QuestionPickerDialog quiz={quiz} onAdd={addQuestions} onClose={() => setPicking(false)} />}
+      {creatingQuestion && (
+        <QuestionFormDialog
+          questionId={null}
+          initialType={quizTypes[0]}
+          allowedTypes={quizTypes}
+          initialLevel={level}
+          initialHeritageId={quiz.questions[0]?.heritageId ?? null}
+          initialHeritageName={quiz.questions[0]?.heritageName ?? undefined}
+          onChanged={() => undefined}
+          onSaved={(saved) => {
+            setCreatingQuestion(false);
+            void addQuestions([saved.id]);
+          }}
+          onOpen={() => undefined}
+          onClose={() => setCreatingQuestion(false)}
+        />
+      )}
       {previewAt !== null && (
         <QuestionPreviewDialog
           heading="Xem trước như học sinh"

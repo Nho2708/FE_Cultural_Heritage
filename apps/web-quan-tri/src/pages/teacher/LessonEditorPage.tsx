@@ -644,7 +644,7 @@ function LessonEditor({ initial }: { initial: LessonDetail }) {
                       sectionsError ? 'border-danger text-danger' : 'border-border-strong text-on-surface-variant'
                     }`}
                   >
-                    Chưa có phần nào. Nhờ AI soạn hoặc thêm phần bằng các nút bên dưới.
+                    Chưa có phần nào. Thêm một phần nội dung (hoặc bấm "Điền khung mẫu soạn tay") để tải ảnh, âm thanh, video và gắn mô hình 3D.
                   </p>
                 ) : (
                   <ol className="mt-3 flex flex-col gap-3">
