@@ -41,7 +41,7 @@ function details(resource: LearningResource): string {
 
 export function ResourcePicker({ title, target, heritages, value, onChange, readOnly = false, error, hint, heritagePicker }: ResourcePickerProps) {
   const headingId = useId();
-  const [dialog, setDialog] = useState<{ editing: LearningResource | null } | null>(null);
+  const [dialog, setDialog] = useState<{ editing: LearningResource | null; initialTab?: 'IMAGE' | 'UPLOAD' } | null>(null);
   const full = !canAddResource(value.length);
 
   const done = (saved: LearningResource) => {
@@ -61,16 +61,29 @@ export function ResourcePicker({ title, target, heritages, value, onChange, read
         </span>
         {!readOnly && (
           <div className="ml-auto flex flex-wrap gap-2">
-            {heritagePicker && (
-              <Button variant="secondary" size="sm" disabled={full || heritagePicker.disabledReason !== null} onClick={heritagePicker.onOpen}>
-                <Icon name="box" size={16} />
-                Chọn từ di sản
-              </Button>
+            {heritagePicker ? (
+              <>
+                <Button variant="secondary" size="sm" disabled={full || heritagePicker.disabledReason !== null} onClick={heritagePicker.onOpen}>
+                  <Icon name="box" size={16} />
+                  Chọn từ di sản
+                </Button>
+                <Button variant="secondary" size="sm" disabled={full} onClick={() => setDialog({ editing: null, initialTab: 'UPLOAD' })}>
+                  <Icon name="upload" size={16} />
+                  Tải tệp lên
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" size="sm" disabled={full} onClick={() => setDialog({ editing: null, initialTab: 'IMAGE' })}>
+                  <Icon name="box" size={16} />
+                  Chọn từ di sản
+                </Button>
+                <Button variant="secondary" size="sm" disabled={full} onClick={() => setDialog({ editing: null, initialTab: 'UPLOAD' })}>
+                  <Icon name="upload" size={16} />
+                  Tải ảnh / âm thanh / video
+                </Button>
+              </>
             )}
-            <Button variant="secondary" size="sm" disabled={full} onClick={() => setDialog({ editing: null })}>
-              <Icon name={heritagePicker ? 'upload' : 'plus'} size={16} />
-              {heritagePicker ? 'Tải tệp lên' : 'Thêm học liệu'}
-            </Button>
           </div>
         )}
       </div>
@@ -130,7 +143,17 @@ export function ResourcePicker({ title, target, heritages, value, onChange, read
           })}
         </ol>
       )}
-      {dialog && <ResourceDialog heritages={heritages} editing={dialog.editing} uploadOnly={heritagePicker !== undefined} target={target} onDone={done} onClose={() => setDialog(null)} />}
+      {dialog && (
+        <ResourceDialog
+          heritages={heritages}
+          editing={dialog.editing}
+          uploadOnly={heritagePicker !== undefined}
+          initialTab={dialog.initialTab}
+          target={target}
+          onDone={done}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </section>
   );
 }

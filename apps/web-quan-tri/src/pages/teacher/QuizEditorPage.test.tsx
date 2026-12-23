@@ -601,4 +601,20 @@ describe('Phát hành và đóng', () => {
     expect(await screen.findByText(/Không tìm thấy bài kiểm tra/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Tên bài kiểm tra *')).not.toBeInTheDocument();
   });
+
+  it('nút Tạo câu hỏi mới mở hộp thoại đúng các dạng câu của cấp 2', async () => {
+    signInAs('TEACHER');
+    api(draft({ level: 2, questions: [] }));
+    const user = userEvent.setup();
+    renderApp('/giao-vien/kiem-tra/9');
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo câu hỏi mới' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tạo câu hỏi' });
+    const typeSelect = within(dialog).getByLabelText('Dạng câu');
+    expect(within(typeSelect).getByRole('option', { name: 'Một đáp án đúng' })).toBeInTheDocument();
+    expect(within(typeSelect).getByRole('option', { name: 'Đúng/Sai' })).toBeInTheDocument();
+    expect(within(typeSelect).getByRole('option', { name: 'Sắp xếp' })).toBeInTheDocument();
+    expect(within(typeSelect).getByRole('option', { name: 'Điền từ' })).toBeInTheDocument();
+    expect(within(typeSelect).queryByRole('option', { name: 'Đọc tư liệu rồi trả lời' })).not.toBeInTheDocument();
+  });
 });
