@@ -34,15 +34,23 @@ interface QuestionFormDialogProps {
   questionId: number | null;
   /** Dạng chọn sẵn khi tạo mới (theo bộ lọc dạng của danh sách). */
   initialType?: QuestionType;
+  /** Giới hạn các dạng câu được chọn (ví dụ khi tạo câu trực tiếp trong bài kiểm tra theo cấp lớp). */
+  allowedTypes?: readonly QuestionType[];
+  /** Cấp lớp mặc định khi tạo câu từ bài kiểm tra. */
+  initialLevel?: number;
+  /** Di sản chọn sẵn khi tạo mới. */
+  initialHeritageId?: number | null;
+  initialHeritageName?: string;
   onClose: () => void;
   /** Có thay đổi trong ngân hàng (lưu, duyệt, loại, xóa, nhân bản): danh sách cần tải lại. */
   onChanged: (message: string | null) => void;
+  /** Gọi sau khi tạo/lưu thành công (ví dụ để tự thêm câu vừa tạo vào bài kiểm tra). */
+  onSaved?: (saved: QuestionDetail) => void;
   /** Chuyển sang xem một câu khác (sau khi nhân bản). */
   onOpen: (id: number) => void;
 }
 
 const DIFFICULTY_OPTIONS = DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABEL[d] }));
-const TYPE_OPTIONS = QUESTION_TYPES.map((t) => ({ value: t, label: QUESTION_TYPE_LABEL[t] }));
 const SHOWN_KEYS = [
   'questionType',
   'heritageId',
@@ -67,7 +75,18 @@ function isShown(key: string) {
   return SHOWN_KEYS.some((k) => key === k || key.startsWith(`${k}[`) || key.startsWith(`${k}.`));
 }
 
-export function QuestionFormDialog({ questionId, initialType, onClose, onChanged, onOpen }: QuestionFormDialogProps) {
+export function QuestionFormDialog({
+  questionId,
+  initialType,
+  allowedTypes,
+  initialLevel,
+  initialHeritageId,
+  initialHeritageName,
+  onClose,
+  onChanged,
+  onSaved,
+  onOpen,
+}: QuestionFormDialogProps) {
   const detail = useQuery({
     queryKey: queryKeys.questionDetail(questionId ?? 0),
     queryFn: () => questionsApi.get(questionId!).then((r) => r.data),
@@ -83,13 +102,52 @@ export function QuestionFormDialog({ questionId, initialType, onClose, onChanged
       </Modal>
     );
   }
-  return <QuestionForm key={detail.data?.id ?? 'moi'} detail={detail.data ?? null} initialType={initialType} onClose={onClose} onChanged={onChanged} onOpen={onOpen} />;
+  return (
+    <QuestionForm
+      key={detail.data?.id ?? 'moi'}
+      detail={detail.data ?? null}
+      initialType={initialType}
+      allowedTypes={allowedTypes}
+      initialLevel={initialLevel}
+      initialHeritageId={initialHeritageId}
+      initialHeritageName={initialHeritageName}
+      onClose={onClose}
+      onChanged={onChanged}
+      onSaved={onSaved}
+      onOpen={onOpen}
+    />
+  );
 }
 
-function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { detail: QuestionDetail | null } & Omit<QuestionFormDialogProps, 'questionId'>) {
+function QuestionForm({
+  detail,
+  initialType,
+  allowedTypes,
+  initialLevel,
+  initialHeritageId,
+  initialHeritageName,
+  onClose,
+  onChanged,
+  onSaved,
+  onOpen,
+}: { detail: QuestionDetail | null } & Omit<QuestionFormDialogProps, 'questionId'>) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<QuestionDraft>(() => (detail ? draftFromDetail(detail) : emptyDraft(initialType ?? 'SINGLE_CHOICE')));
+  const typeOptions = useMemo(
+    () => (allowedTypes && allowedTypes.length > 0 ? allowedTypes : QUESTION_TYPES).map((t) => ({ value: t, label: QUESTION_TYPE_LABEL[t] })),
+    [allowedTypes],
+  );
+  const [draft, setDraft] = useState<QuestionDraft>(() => {
+    if (detail) return draftFromDetail(detail);
+    const type = initialType ?? allowedTypes?.[0] ?? 'SINGLE_CHOICE';
+    const base = emptyDraft(type);
+    const levels = initialLevel !== undefined ? clampLevels(type, initialLevel, initialLevel) : {};
+    return {
+      ...base,
+      ...levels,
+      ...(initialHeritageId ? { heritageId: initialHeritageId, heritageName: initialHeritageName ?? '' } : {}),
+    };
+  });
   const [dirty, setDirty] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [checked, setChecked] = useState<ValidateQuestionResult | null>(null);
@@ -241,7 +299,7 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              if (!readOnly) void save().then((saved) => saved && onClose());
+              if (!readOnly) void save().then((saved) => saved && (onSaved ? onSaved(saved) : onClose()));
             }}
           >
             <fieldset disabled={readOnly || busy !== null} className="flex flex-col gap-5">
@@ -249,11 +307,21 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
                 <SelectField
                   label="Dạng câu"
                   value={draft.questionType}
-                  options={TYPE_OPTIONS}
+                  options={typeOptions}
                   disabled={typeLocked || readOnly}
-                  hint={typeLocked ? 'Câu do AI sinh không đổi dạng được.' : undefined}
+                  hint={
+                    typeLocked
+                      ? 'Câu do AI sinh không đổi dạng được.'
+                      : allowedTypes && allowedTypes.length > 0 && initialLevel !== undefined
+                        ? `Gồm ${typeOptions.length} dạng câu dùng được ở cấp ${initialLevel}.`
+                        : undefined
+                  }
                   error={fieldError(errors, 'questionType')}
-                  onChange={(e) => edit(changeDraftType(draft, e.target.value as QuestionType))}
+                  onChange={(e) => {
+                    const nextType = e.target.value as QuestionType;
+                    const changed = changeDraftType(draft, nextType);
+                    edit(initialLevel !== undefined ? { ...changed, ...clampLevels(nextType, initialLevel, initialLevel) } : changed);
+                  }}
                 />
                 <SelectField
                   label="Độ khó"
@@ -380,8 +448,8 @@ function QuestionForm({ detail, initialType, onClose, onChanged, onOpen }: { det
             </Button>
           )}
           {!readOnly && (
-            <Button variant={canApprove ? 'secondary' : 'primary'} loading={busy === 'save'} onClick={() => void save().then((saved) => saved && onClose())}>
-              {detail ? 'Lưu' : 'Tạo câu hỏi'}
+            <Button variant={canApprove ? 'secondary' : 'primary'} loading={busy === 'save'} onClick={() => void save().then((saved) => saved && (onSaved ? onSaved(saved) : onClose()))}>
+              {detail ? 'Lưu' : onSaved ? 'Tạo và thêm vào bài' : 'Tạo câu hỏi'}
             </Button>
           )}
           {!readOnly && canApprove && (

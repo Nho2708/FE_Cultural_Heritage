@@ -79,6 +79,8 @@ interface ResourceDialogProps {
   source?: HeritageSource | null;
   /** Chỉ tải tệp lên: nơi gọi đã có hộp thoại riêng để chọn tư liệu của di sản. */
   uploadOnly?: boolean;
+  /** Tab mở sẵn khi thêm mới (vd: mở thẳng tab tải tệp ảnh/âm thanh/video). */
+  initialTab?: SourceTab;
   /** Tên nơi gắn, cho chữ trên nút: "câu hỏi", "phần bài học". */
   target: string;
   onDone: (resource: LearningResource) => void;
@@ -136,10 +138,12 @@ function previewOf(picked: Picked | null, editing: LearningResource | null | und
   };
 }
 
-export function ResourceDialog({ heritages, editing, source, uploadOnly = false, target, onDone, onClose }: ResourceDialogProps) {
+export function ResourceDialog({ heritages, editing, source, uploadOnly = false, initialTab, target, onDone, onClose }: ResourceDialogProps) {
   const idPrefix = useId().replace(/:/g, '');
   const [heritageId, setHeritageId] = useState<number | null>(heritages[0]?.id ?? null);
-  const [tab, setTab] = useState<SourceTab>(heritages.length > 0 && !uploadOnly ? 'IMAGE' : 'UPLOAD');
+  const [tab, setTab] = useState<SourceTab>(
+    heritages.length > 0 && !uploadOnly ? (initialTab ?? 'IMAGE') : 'UPLOAD',
+  );
   const [picked, setPicked] = useState<Picked | null>(source ?? null);
   const [values, setValues] = useState<FormValues>(() => ({ ...valuesOf(editing), ...(source ? { title: captionOf(source).slice(0, 255), altText: captionOf(source).slice(0, 500) } : {}) }));
   const [fileError, setFileError] = useState<string | null>(null);

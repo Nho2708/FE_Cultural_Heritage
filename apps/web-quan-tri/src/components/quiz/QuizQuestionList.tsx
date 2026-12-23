@@ -16,10 +16,11 @@ interface QuizQuestionListProps {
   onReplace: (items: QuizQuestionItem[]) => void;
   onRemove: (questionId: number) => void;
   onAdd: () => void;
+  onCreate?: () => void;
   onPreview: (index: number) => void;
 }
 
-export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, onPreview }: QuizQuestionListProps) {
+export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, onCreate, onPreview }: QuizQuestionListProps) {
   const questions = quiz.questions;
   const distinctHeritages = [...new Set(questions.map((q) => q.heritageName).filter((n): n is string => Boolean(n)))];
   const ids = questions.map((q) => q.questionId);
@@ -71,10 +72,18 @@ export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, o
             </Button>
           )}
           {editable && (
-            <Button variant="secondary" onClick={onAdd} disabled={questions.length >= QUIZ_LIMITS.maxQuestions}>
-              <Icon name="plus" size={16} />
-              Thêm câu từ ngân hàng
-            </Button>
+            <>
+              {onCreate && (
+                <Button variant="primary" onClick={onCreate} disabled={questions.length >= QUIZ_LIMITS.maxQuestions}>
+                  <Icon name="plus" size={16} />
+                  Tạo câu hỏi mới
+                </Button>
+              )}
+              <Button variant="secondary" onClick={onAdd} disabled={questions.length >= QUIZ_LIMITS.maxQuestions}>
+                <Icon name="plus" size={16} />
+                Thêm câu từ ngân hàng
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -82,7 +91,9 @@ export function QuizQuestionList({ quiz, editable, onReplace, onRemove, onAdd, o
       {questions.length === 0 ? (
         <div className="mt-4">
           <EmptyState icon="file-text" title="Bài kiểm tra chưa có câu hỏi nào.">
-            {editable ? 'Bấm "Thêm câu từ ngân hàng" để chọn câu đã duyệt, đúng dạng của lớp.' : 'Bài đã phát hành thì danh sách câu không đổi được.'}
+            {editable
+              ? `Bấm "Tạo câu hỏi mới" (chọn nhiều dạng câu của cấp ${quiz.schoolLevel}) hoặc "Thêm câu từ ngân hàng" để chọn câu đã duyệt.`
+              : 'Bài đã phát hành thì danh sách câu không đổi được.'}
           </EmptyState>
         </div>
       ) : (
