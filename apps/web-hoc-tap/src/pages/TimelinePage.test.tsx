@@ -77,11 +77,11 @@ describe('Dòng thời gian di sản — trục các giai đoạn', () => {
     expect(screen.getByText('Mốc gần nhất: 1833 — Xây Ngọ Môn')).toBeInTheDocument();
   });
 
-  it('ảnh của sự kiện kèm ghi công ba phần', async () => {
+  it('ảnh của sự kiện hiển thị gọn, không hiện dòng ghi công bên dưới', async () => {
     timelineApi();
     renderApp(`/dong-thoi-gian/${HUE.slug}`);
-    expect(await screen.findByText('Ảnh: Vyacheslav Argenberg · CC BY 4.0 · Wikimedia Commons')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Ngọ Môn' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Ngọ Môn' })).toBeInTheDocument();
+    expect(screen.queryByText('Ảnh: Vyacheslav Argenberg · CC BY 4.0 · Wikimedia Commons')).not.toBeInTheDocument();
   });
 
   it.each([

@@ -10,7 +10,7 @@ import { pathOf } from '../access/screens';
 import { LocalizationNotice } from '../components/LocalizationNotice';
 import { PublicErrorState } from '../components/PublicErrorState';
 import { FILTER_PARAM, keywordInvalid } from '../discovery/filters';
-import { creditLine, safeUrl } from '../discovery/format';
+import { safeUrl } from '../discovery/format';
 import { HeritageCard } from '../discovery/HeritageCard';
 import { HeritageLoadError } from '../discovery/HeritageNotFound';
 import { KeywordSearch } from '../discovery/KeywordSearch';
@@ -26,7 +26,6 @@ import { provinceName } from '@dsvhvn/dung-chung/i18n';
 // có dòng thời gian riêng, không có trục thời gian chung. Tên, mô tả giai đoạn và sự kiện, chú thích ảnh theo ngôn ngữ đã chọn. Sự kiện đã được thẩm định xác nhận có nhãn kèm nguồn đối chiếu.
 
 function EventImages({ event }: { event: PublicEvent }) {
-  const { t } = useI18n();
   const images = event.media.filter((m) => m.mediaType === 'IMAGE' && safeUrl(m.url));
   if (images.length === 0) return null;
   return (
@@ -36,7 +35,6 @@ function EventImages({ event }: { event: PublicEvent }) {
           <div className="relative h-[128px] overflow-hidden rounded-sm bg-(--dsv-card-placeholder-bg)">
             <Thumbnail url={image.url} alt={image.caption ?? event.name ?? ''} width={330} />
           </div>
-          {creditLine(image, t.common.photoCredit) && <figcaption className="type-label text-on-surface-variant">{creditLine(image, t.common.photoCredit)}</figcaption>}
         </figure>
       ))}
     </div>
