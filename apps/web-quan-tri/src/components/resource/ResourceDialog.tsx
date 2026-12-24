@@ -138,6 +138,15 @@ function previewOf(picked: Picked | null, editing: LearningResource | null | und
   };
 }
 
+function safeObjectUrl(file: File): string {
+  if (typeof URL.createObjectURL !== 'function') return '';
+  try {
+    return URL.createObjectURL(file);
+  } catch {
+    return '';
+  }
+}
+
 export function ResourceDialog({ heritages, editing, source, uploadOnly = false, initialTab, target, onDone, onClose }: ResourceDialogProps) {
   const idPrefix = useId().replace(/:/g, '');
   const [heritageId, setHeritageId] = useState<number | null>(heritages[0]?.id ?? null);
@@ -178,7 +187,7 @@ export function ResourceDialog({ heritages, editing, source, uploadOnly = false,
     setFileError(problem);
     if (problem || !file) return;
     const fileType = resourceTypeOfFile(file)!;
-    const previewUrl = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : '';
+    const previewUrl = safeObjectUrl(file);
     choose({ kind: 'file', type: fileType, file, previewUrl });
   };
 
