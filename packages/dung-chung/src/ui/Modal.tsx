@@ -45,12 +45,15 @@ export function Modal({ open, title, description, size = 'dialog', children, foo
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
+        // Bỏ qua sự kiện `cancel` nổi bọt từ phần tử con (vd: bấm Hủy / X hộp thoại chọn tệp của <input type="file">).
+        if (event.target !== event.currentTarget) return;
         // Esc: trình duyệt tự đóng <dialog>; khi đang lưu thì giữ lại. Chặn nổi bọt trong React để hộp thoại lồng nhau không đóng luôn hộp thoại cha.
         event.preventDefault();
         event.stopPropagation();
         if (!busy) onClose();
       }}
       onClose={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.stopPropagation();
         if (open) onClose();
       }}
