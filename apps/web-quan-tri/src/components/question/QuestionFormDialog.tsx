@@ -51,6 +51,8 @@ interface QuestionFormDialogProps {
 }
 
 const DIFFICULTY_OPTIONS = DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABEL[d] }));
+// Hệ thống chỉ phục vụ cấp 2 và cấp 3 nên không hiện các dạng câu chỉ dành cho cấp 1 khi tạo mới.
+const ACTIVE_QUESTION_TYPES = QUESTION_TYPES.filter((t) => QUESTION_TYPE_LEVELS[t].max >= 2);
 const SHOWN_KEYS = [
   'questionType',
   'heritageId',
@@ -133,15 +135,19 @@ function QuestionForm({
 }: { detail: QuestionDetail | null } & Omit<QuestionFormDialogProps, 'questionId'>) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const typeOptions = useMemo(
-    () => (allowedTypes && allowedTypes.length > 0 ? allowedTypes : QUESTION_TYPES).map((t) => ({ value: t, label: QUESTION_TYPE_LABEL[t] })),
-    [allowedTypes],
-  );
+  const typeOptions = useMemo(() => {
+    const base = allowedTypes && allowedTypes.length > 0 ? allowedTypes : ACTIVE_QUESTION_TYPES;
+    const list = detail && !base.includes(detail.questionType) ? [detail.questionType, ...base] : base;
+    return list.map((t) => ({ value: t, label: QUESTION_TYPE_LABEL[t] }));
+  }, [allowedTypes, detail]);
   const [draft, setDraft] = useState<QuestionDraft>(() => {
     if (detail) return draftFromDetail(detail);
-    const type = initialType ?? allowedTypes?.[0] ?? 'SINGLE_CHOICE';
+    const type = initialType && ACTIVE_QUESTION_TYPES.includes(initialType) ? initialType : (allowedTypes?.[0] ?? 'SINGLE_CHOICE');
     const base = emptyDraft(type);
-    const levels = initialLevel !== undefined ? clampLevels(type, initialLevel, initialLevel) : {};
+    const rangeOfType = QUESTION_TYPE_LEVELS[type];
+    const minLevel = Math.max(2, rangeOfType.min);
+    const maxLevel = Math.max(minLevel, rangeOfType.max);
+    const levels = initialLevel !== undefined ? clampLevels(type, Math.max(2, initialLevel), Math.max(2, initialLevel)) : clampLevels(type, minLevel, maxLevel);
     return {
       ...base,
       ...levels,
@@ -162,6 +168,9 @@ function QuestionForm({
   const readOnly = detail !== null && (access?.isReadOnly === true || !access?.canEdit);
   const typeLocked = detail !== null && detail.source === 'AI';
   const range = QUESTION_TYPE_LEVELS[draft.questionType];
+  // Chỉ cho chọn từ cấp 2 trở lên (giữ nguyên nếu là câu cũ cấp 1 đã lưu).
+  const minAllowedLevel = detail && detail.levelMin < 2 ? range.min : Math.max(2, range.min);
+  const maxAllowedLevel = Math.max(minAllowedLevel, range.max);
   const level = Math.min(Math.max(previewLevel, draft.levelMin), draft.levelMax);
 
   const edit = (next: QuestionDraft) => {
@@ -320,7 +329,14 @@ function QuestionForm({
                   onChange={(e) => {
                     const nextType = e.target.value as QuestionType;
                     const changed = changeDraftType(draft, nextType);
-                    edit(initialLevel !== undefined ? { ...changed, ...clampLevels(nextType, initialLevel, initialLevel) } : changed);
+                    const nextRange = QUESTION_TYPE_LEVELS[nextType];
+                    const nextMin = Math.max(2, nextRange.min);
+                    const nextMax = Math.max(nextMin, nextRange.max);
+                    edit(
+                      initialLevel !== undefined
+                        ? { ...changed, ...clampLevels(nextType, Math.max(2, initialLevel), Math.max(2, initialLevel)) }
+                        : { ...changed, ...clampLevels(nextType, nextMin, nextMax) },
+                    );
                   }}
                 />
                 <SelectField
@@ -333,15 +349,15 @@ function QuestionForm({
                 <SelectField
                   label="Từ cấp"
                   value={String(draft.levelMin)}
-                  options={levelOptions(range.min, range.max)}
-                  hint={`Dạng này dùng được ở cấp ${range.min === range.max ? range.min : `${range.min}-${range.max}`}.`}
+                  options={levelOptions(minAllowedLevel, maxAllowedLevel)}
+                  hint={`Dạng này dùng được ở cấp ${minAllowedLevel === maxAllowedLevel ? minAllowedLevel : `${minAllowedLevel}-${maxAllowedLevel}`}.`}
                   error={fieldError(errors, 'levelMin')}
                   onChange={(e) => edit({ ...draft, ...clampLevels(draft.questionType, Number(e.target.value), Math.max(draft.levelMax, Number(e.target.value))) })}
                 />
                 <SelectField
                   label="Đến cấp"
                   value={String(draft.levelMax)}
-                  options={levelOptions(range.min, range.max)}
+                  options={levelOptions(minAllowedLevel, maxAllowedLevel)}
                   error={fieldError(errors, 'levelMax')}
                   onChange={(e) => edit({ ...draft, ...clampLevels(draft.questionType, Math.min(draft.levelMin, Number(e.target.value)), Number(e.target.value)) })}
                 />
