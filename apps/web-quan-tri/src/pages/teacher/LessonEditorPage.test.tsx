@@ -617,4 +617,22 @@ describe('Soạn bài học — xem như học sinh', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Thêm học liệu' });
     expect(within(dialog).getByRole('tab', { name: 'Tải tệp lên' })).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('tab Âm thanh và Video trống trong hộp thoại Thêm học liệu có nút Tải tệp từ máy lên', async () => {
+    signInAs('TEACHER');
+    api(lessonOf({ level: 2, sections: [milestone()] }), (call) =>
+      call.path.endsWith('/resource-sources')
+        ? envelope(200, { data: { images: [], audios: [], videos: [], model: null } })
+        : undefined,
+    );
+    const user = userEvent.setup();
+    renderApp('/giao-vien/bai-hoc/5');
+
+    await user.click(await screen.findByRole('button', { name: 'Chọn từ di sản' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm học liệu' });
+    await user.click(within(dialog).getByRole('tab', { name: 'Âm thanh' }));
+    expect(await within(dialog).findByText('Di sản này chưa có âm thanh trong thư viện.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Tải tệp từ máy lên' }));
+    expect(within(dialog).getByRole('tab', { name: 'Tải tệp lên' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

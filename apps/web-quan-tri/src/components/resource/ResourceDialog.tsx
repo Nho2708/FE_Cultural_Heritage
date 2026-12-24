@@ -23,7 +23,7 @@ import {
   type ResourceModelSource,
 } from '@dsvhvn/dung-chung/api';
 import { ResourceItem } from '@dsvhvn/dung-chung/resource';
-import { Button, EmptyState, ErrorState, InlineMessage, LoadingState, Modal, SelectField, TabPanel, Tabs, TextAreaField, TextField } from '@dsvhvn/dung-chung/ui';
+import { Button, EmptyState, ErrorState, Icon, InlineMessage, LoadingState, Modal, SelectField, TabPanel, Tabs, TextAreaField, TextField } from '@dsvhvn/dung-chung/ui';
 import { useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { resourcesApi } from '../../lib/api/resourceEndpoints';
@@ -332,6 +332,7 @@ export function ResourceDialog({ heritages, editing, source, uploadOnly = false,
                   items={tab === 'IMAGE' ? sources.data.images : tab === 'AUDIO' ? sources.data.audios : sources.data.videos}
                   selectedId={picked?.kind === 'media' ? picked.media.mediaId : null}
                   onPick={(media) => choose({ kind: 'media', type: tab, media })}
+                  onUploadClick={() => setTab('UPLOAD')}
                 />
               )}
             </TabPanel>
@@ -392,14 +393,29 @@ function MediaChoices({
   items,
   selectedId,
   onPick,
+  onUploadClick,
 }: {
   type: Exclude<LearningResourceType, 'MODEL_3D'>;
   items: ResourceMediaSource[];
   selectedId: number | null;
   onPick: (media: ResourceMediaSource) => void;
+  onUploadClick: () => void;
 }) {
   const usable = items.filter((i) => i.url);
-  if (usable.length === 0) return <EmptyState title={`Di sản này chưa có ${RESOURCE_TYPE_LABEL[type].toLowerCase()} trong thư viện.`} />;
+  if (usable.length === 0)
+    return (
+      <EmptyState
+        title={`Di sản này chưa có ${RESOURCE_TYPE_LABEL[type].toLowerCase()} trong thư viện.`}
+        action={
+          <Button variant="secondary" size="sm" onClick={onUploadClick}>
+            <Icon name="upload" size={16} />
+            Tải tệp từ máy lên
+          </Button>
+        }
+      >
+        Thầy cô vẫn có thể tải trực tiếp {RESOURCE_TYPE_LABEL[type].toLowerCase()} từ máy tính lên.
+      </EmptyState>
+    );
   return (
     <ul className={cn('max-h-80 overflow-y-auto', type === 'IMAGE' ? 'grid grid-cols-2 gap-3 dsvsm:grid-cols-4' : 'flex flex-col gap-2')} aria-label={`${RESOURCE_TYPE_LABEL[type]} của di sản`}>
       {usable.map((item) => {
