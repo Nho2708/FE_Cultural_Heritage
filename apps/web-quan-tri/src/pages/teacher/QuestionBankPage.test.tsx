@@ -48,14 +48,14 @@ describe('Ngân hàng câu hỏi', () => {
 
     await screen.findByRole('table', { name: 'Câu hỏi trong ngân hàng' });
     await user.click(screen.getByRole('tab', { name: /Của tôi/ }));
-    await user.selectOptions(await screen.findByLabelText('Dạng câu'), 'ghep-cap');
+    await user.selectOptions(await screen.findByLabelText('Dạng câu'), 'sap-xep');
     await user.selectOptions(screen.getByLabelText('Cấp phù hợp'), '2');
     await user.selectOptions(screen.getByLabelText('Độ khó'), 'kho');
     await user.selectOptions(screen.getByLabelText('Trạng thái'), 'bi-loai');
 
     await waitFor(() => {
       const path = lastList(calls);
-      for (const part of ['scope=MINE', 'questionType=MATCHING', 'level=2', 'difficultyLevel=HARD', 'status=REJECTED']) expect(path).toContain(part);
+      for (const part of ['scope=MINE', 'questionType=ORDERING', 'level=2', 'difficultyLevel=HARD', 'status=REJECTED']) expect(path).toContain(part);
     });
   });
 
@@ -195,7 +195,8 @@ describe('Biểu mẫu câu hỏi', () => {
     await user.selectOptions(within(dialog).getByLabelText('Dạng câu'), 'ORDERING');
     expect(within(dialog).queryByLabelText('Phương án 1')).not.toBeInTheDocument();
     expect(within(dialog).getByLabelText('Mục 3')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText('Từ cấp')).toHaveValue('1');
+    expect(within(dialog).getByLabelText('Từ cấp')).toHaveValue('2');
+    expect(within(dialog).queryByRole('option', { name: 'Cấp 1' })).not.toBeInTheDocument();
 
     await user.type(within(dialog).getByLabelText('Lời câu'), 'Sắp xếp các sự kiện?');
     await user.type(within(dialog).getByLabelText('Mục 1'), 'A');
@@ -209,7 +210,7 @@ describe('Biểu mẫu câu hỏi', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Tạo câu hỏi' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/teacher/questions')).toBe(true));
     const sent = calls.find((c) => c.method === 'POST' && c.path === '/teacher/questions')?.body as Record<string, unknown>;
-    expect(sent).toMatchObject({ questionType: 'ORDERING', steps: ['A', 'A', 'C'], levelMin: 1, levelMax: 2, content: 'Sắp xếp các sự kiện?' });
+    expect(sent).toMatchObject({ questionType: 'ORDERING', steps: ['A', 'A', 'C'], levelMin: 2, levelMax: 2, content: 'Sắp xếp các sự kiện?' });
     expect(sent.options).toBeUndefined();
   });
 
@@ -274,5 +275,22 @@ describe('Biểu mẫu câu hỏi', () => {
     expect(within(dialog).getByLabelText('Dạng câu')).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Duyệt' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/teacher/questions/5/approve')).toBe(true));
+  });
+
+  it('nút Điền câu hỏi mẫu: điền đúng định dạng dạng Điền từ và hiện lời nhắc sửa trước khi lưu', async () => {
+    signInAs('TEACHER');
+    api([questionRowOf(1)]);
+    const user = userEvent.setup();
+    renderApp('/giao-vien/cau-hoi?tab=cua-toi');
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo câu hỏi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tạo câu hỏi' });
+    await user.selectOptions(within(dialog).getByLabelText('Dạng câu'), 'FILL_BLANK');
+    await user.click(within(dialog).getByRole('button', { name: 'Điền câu hỏi mẫu' }));
+
+    expect(within(dialog).getByLabelText(/Lời câu/)).toHaveValue(
+      '[Mẫu] Văn Miếu - Quốc Tử Giám là di sản nổi bật nằm tại ___ và được xây dựng vào ___.',
+    );
+    expect(within(dialog).getByText(/Đã điền nội dung mẫu theo dạng/)).toBeInTheDocument();
   });
 });

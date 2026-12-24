@@ -24,6 +24,7 @@ import { queryKeys } from '../../lib/api/queryKeys';
 import { AnswerFields } from './QuestionAnswerFields';
 import { HeritageSelect, QuestionMultimediaFields } from './QuestionPickers';
 import { QuestionPreviewCard, ReviewStatusBadge } from './QuestionBits';
+import { applyQuestionSample, hasQuestionDraftContent } from './questionSample';
 
 // Biểu mẫu câu hỏi theo dạng (hộp thoại lớn): dùng chung cho tạo thủ công, sửa, duyệt câu AI và xem chỉ đọc. Cấu trúc đáp án đổi
 // theo dạng; mỗi lần gõ (chờ nửa giây) gọi kiểm hợp lệ của máy chủ để hiện lỗi theo ô và dựng "xem trước như học sinh" theo cấp.
@@ -51,6 +52,8 @@ interface QuestionFormDialogProps {
 }
 
 const DIFFICULTY_OPTIONS = DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABEL[d] }));
+// Hệ thống chỉ phục vụ cấp 2 và cấp 3 nên không hiện các dạng câu chỉ dành cho cấp 1 khi tạo mới.
+const ACTIVE_QUESTION_TYPES = QUESTION_TYPES.filter((t) => QUESTION_TYPE_LEVELS[t].max >= 2);
 const SHOWN_KEYS = [
   'questionType',
   'heritageId',
@@ -133,15 +136,19 @@ function QuestionForm({
 }: { detail: QuestionDetail | null } & Omit<QuestionFormDialogProps, 'questionId'>) {
   const toast = useToast();
   const queryClient = useQueryClient();
-  const typeOptions = useMemo(
-    () => (allowedTypes && allowedTypes.length > 0 ? allowedTypes : QUESTION_TYPES).map((t) => ({ value: t, label: QUESTION_TYPE_LABEL[t] })),
-    [allowedTypes],
-  );
+  const typeOptions = useMemo(() => {
+    const base = allowedTypes && allowedTypes.length > 0 ? allowedTypes : ACTIVE_QUESTION_TYPES;
+    const list = detail && !base.includes(detail.questionType) ? [detail.questionType, ...base] : base;
+    return list.map((t) => ({ value: t, label: QUESTION_TYPE_LABEL[t] }));
+  }, [allowedTypes, detail]);
   const [draft, setDraft] = useState<QuestionDraft>(() => {
     if (detail) return draftFromDetail(detail);
-    const type = initialType ?? allowedTypes?.[0] ?? 'SINGLE_CHOICE';
+    const type = initialType && ACTIVE_QUESTION_TYPES.includes(initialType) ? initialType : (allowedTypes?.[0] ?? 'SINGLE_CHOICE');
     const base = emptyDraft(type);
-    const levels = initialLevel !== undefined ? clampLevels(type, initialLevel, initialLevel) : {};
+    const rangeOfType = QUESTION_TYPE_LEVELS[type];
+    const minLevel = Math.max(2, rangeOfType.min);
+    const maxLevel = Math.max(minLevel, rangeOfType.max);
+    const levels = initialLevel !== undefined ? clampLevels(type, Math.max(2, initialLevel), Math.max(2, initialLevel)) : clampLevels(type, minLevel, maxLevel);
     return {
       ...base,
       ...levels,
@@ -157,11 +164,16 @@ function QuestionForm({
   const [previewLevel, setPreviewLevel] = useState<number>(draft.levelMin);
   const [busy, setBusy] = useState<'save' | 'approve' | 'reject' | 'delete' | 'duplicate' | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmSample, setConfirmSample] = useState(false);
+  const [sampleApplied, setSampleApplied] = useState(false);
 
   const access = detail?.access ?? null;
   const readOnly = detail !== null && (access?.isReadOnly === true || !access?.canEdit);
   const typeLocked = detail !== null && detail.source === 'AI';
   const range = QUESTION_TYPE_LEVELS[draft.questionType];
+  // Chỉ cho chọn từ cấp 2 trở lên (giữ nguyên nếu là câu cũ cấp 1 đã lưu).
+  const minAllowedLevel = detail && detail.levelMin < 2 ? range.min : Math.max(2, range.min);
+  const maxAllowedLevel = Math.max(minAllowedLevel, range.max);
   const level = Math.min(Math.max(previewLevel, draft.levelMin), draft.levelMax);
 
   const edit = (next: QuestionDraft) => {
@@ -170,6 +182,12 @@ function QuestionForm({
     setDirty(true);
     setServerErrors({});
     setFormError(null);
+  };
+
+  const fillSample = () => {
+    setConfirmSample(false);
+    setSampleApplied(true);
+    edit(applyQuestionSample(draft));
   };
 
   // Bản xem trước của máy chủ kèm ảnh và học liệu đang soạn (chưa lưu) để thấy ngay như học sinh.
@@ -282,6 +300,11 @@ function QuestionForm({
           </p>
         )}
         {readOnly && access?.message && <InlineMessage tone="info">{access.message}</InlineMessage>}
+        {sampleApplied && !readOnly && (
+          <InlineMessage tone="warning">
+            Đã điền nội dung mẫu theo dạng <strong>{QUESTION_TYPE_LABEL[draft.questionType]}</strong> (không tốn lượt AI). Thầy cô sửa lại thành câu hỏi thật trước khi lưu.
+          </InlineMessage>
+        )}
         {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
         {unplaced.length > 0 && (
           <InlineMessage tone="danger">
@@ -303,6 +326,24 @@ function QuestionForm({
             }}
           >
             <fieldset disabled={readOnly || busy !== null} className="flex flex-col gap-5">
+              {!readOnly && detail === null && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-container/60 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="type-label text-on-surface">Chưa quen cách điền dạng này?</p>
+                    <p className="mt-0.5 type-body-s text-on-surface-variant">
+                      Điền sẵn ví dụ chuẩn cho dạng <strong>{QUESTION_TYPE_LABEL[draft.questionType]}</strong> (không tốn lượt AI) để xem cách nhập từng ô.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => (hasQuestionDraftContent(draft) ? setConfirmSample(true) : fillSample())}
+                  >
+                    <Icon name="file-text" size={16} />
+                    Điền câu hỏi mẫu
+                  </Button>
+                </div>
+              )}
               <div className="grid gap-4 dsvsm:grid-cols-2">
                 <SelectField
                   label="Dạng câu"
@@ -320,7 +361,15 @@ function QuestionForm({
                   onChange={(e) => {
                     const nextType = e.target.value as QuestionType;
                     const changed = changeDraftType(draft, nextType);
-                    edit(initialLevel !== undefined ? { ...changed, ...clampLevels(nextType, initialLevel, initialLevel) } : changed);
+                    const nextRange = QUESTION_TYPE_LEVELS[nextType];
+                    const nextMin = Math.max(2, nextRange.min);
+                    const nextMax = Math.max(nextMin, nextRange.max);
+                    setSampleApplied(false);
+                    edit(
+                      initialLevel !== undefined
+                        ? { ...changed, ...clampLevels(nextType, Math.max(2, initialLevel), Math.max(2, initialLevel)) }
+                        : { ...changed, ...clampLevels(nextType, nextMin, nextMax) },
+                    );
                   }}
                 />
                 <SelectField
@@ -333,15 +382,15 @@ function QuestionForm({
                 <SelectField
                   label="Từ cấp"
                   value={String(draft.levelMin)}
-                  options={levelOptions(range.min, range.max)}
-                  hint={`Dạng này dùng được ở cấp ${range.min === range.max ? range.min : `${range.min}-${range.max}`}.`}
+                  options={levelOptions(minAllowedLevel, maxAllowedLevel)}
+                  hint={`Dạng này dùng được ở cấp ${minAllowedLevel === maxAllowedLevel ? minAllowedLevel : `${minAllowedLevel}-${maxAllowedLevel}`}.`}
                   error={fieldError(errors, 'levelMin')}
                   onChange={(e) => edit({ ...draft, ...clampLevels(draft.questionType, Number(e.target.value), Math.max(draft.levelMax, Number(e.target.value))) })}
                 />
                 <SelectField
                   label="Đến cấp"
                   value={String(draft.levelMax)}
-                  options={levelOptions(range.min, range.max)}
+                  options={levelOptions(minAllowedLevel, maxAllowedLevel)}
                   error={fieldError(errors, 'levelMax')}
                   onChange={(e) => edit({ ...draft, ...clampLevels(draft.questionType, Math.min(draft.levelMin, Number(e.target.value)), Number(e.target.value)) })}
                 />
@@ -462,6 +511,15 @@ function QuestionForm({
 
       <ConfirmDialog open={deleting} title="Xóa câu hỏi" confirmLabel="Xóa" tone="danger" confirming={busy === 'delete'} onConfirm={() => void act('delete')} onClose={() => setDeleting(false)}>
         {MESSAGES.confirm('xóa câu hỏi', detail?.content ?? '')} Xóa là xóa mềm; câu đã nằm trong bài kiểm tra không xóa được.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmSample}
+        title="Điền câu hỏi mẫu?"
+        confirmLabel="Điền mẫu"
+        onConfirm={fillSample}
+        onClose={() => setConfirmSample(false)}
+      >
+        Nội dung mẫu của dạng <strong>{QUESTION_TYPE_LABEL[draft.questionType]}</strong> sẽ thay thế lời câu, đáp án và giải thích thầy cô đang gõ (không tốn lượt AI). Di sản và học liệu đã chọn vẫn được giữ nguyên.
       </ConfirmDialog>
     </Modal>
   );

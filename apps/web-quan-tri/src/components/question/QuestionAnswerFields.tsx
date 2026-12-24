@@ -217,7 +217,10 @@ function Matching({ draft, errors, disabled, onChange }: AnswerFieldsProps) {
 function Ordering({ draft, errors, disabled, onChange }: AnswerFieldsProps) {
   const max = draft.levelMin <= 1 ? 4 : 6;
   return (
-    <Section title="Các mục theo thứ tự đúng" hint={`3-${max} mục${max === 4 ? ' (câu dùng được ở cấp 1 tối đa 4 mục)' : ''}. Nhập theo thứ tự đúng; học sinh sẽ thấy các mục đã xáo.`}>
+    <Section
+      title="Các mục theo thứ tự đúng (đáp án đúng)"
+      hint={`3-${max} mục. Thứ tự 1 → 2 → 3... thầy cô nhập ở đây chính là đáp án đúng (dùng mũi tên ↑↓ để đổi vị trí). Khi học sinh làm bài, hệ thống tự xáo trộn các mục để các em xếp lại.`}
+    >
       {draft.steps.map((step, i) => (
         <div key={i} className="flex items-end gap-3">
           <span className="flex h-11 w-8 items-center type-mono-label" aria-hidden="true">
