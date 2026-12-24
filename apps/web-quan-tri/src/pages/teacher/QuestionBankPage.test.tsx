@@ -276,4 +276,21 @@ describe('Biểu mẫu câu hỏi', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Duyệt' }));
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/teacher/questions/5/approve')).toBe(true));
   });
+
+  it('nút Điền câu hỏi mẫu: điền đúng định dạng dạng Điền từ và hiện lời nhắc sửa trước khi lưu', async () => {
+    signInAs('TEACHER');
+    api([questionRowOf(1)]);
+    const user = userEvent.setup();
+    renderApp('/giao-vien/cau-hoi?tab=cua-toi');
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo câu hỏi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tạo câu hỏi' });
+    await user.selectOptions(within(dialog).getByLabelText('Dạng câu'), 'FILL_BLANK');
+    await user.click(within(dialog).getByRole('button', { name: 'Điền câu hỏi mẫu' }));
+
+    expect(within(dialog).getByLabelText(/Lời câu/)).toHaveValue(
+      '[Mẫu] Văn Miếu - Quốc Tử Giám là di sản nổi bật nằm tại ___ và được xây dựng vào ___.',
+    );
+    expect(within(dialog).getByText(/Đã điền nội dung mẫu theo dạng/)).toBeInTheDocument();
+  });
 });

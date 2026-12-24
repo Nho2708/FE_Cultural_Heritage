@@ -24,6 +24,7 @@ import { queryKeys } from '../../lib/api/queryKeys';
 import { AnswerFields } from './QuestionAnswerFields';
 import { HeritageSelect, QuestionMultimediaFields } from './QuestionPickers';
 import { QuestionPreviewCard, ReviewStatusBadge } from './QuestionBits';
+import { applyQuestionSample, hasQuestionDraftContent } from './questionSample';
 
 // Biểu mẫu câu hỏi theo dạng (hộp thoại lớn): dùng chung cho tạo thủ công, sửa, duyệt câu AI và xem chỉ đọc. Cấu trúc đáp án đổi
 // theo dạng; mỗi lần gõ (chờ nửa giây) gọi kiểm hợp lệ của máy chủ để hiện lỗi theo ô và dựng "xem trước như học sinh" theo cấp.
@@ -163,6 +164,8 @@ function QuestionForm({
   const [previewLevel, setPreviewLevel] = useState<number>(draft.levelMin);
   const [busy, setBusy] = useState<'save' | 'approve' | 'reject' | 'delete' | 'duplicate' | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmSample, setConfirmSample] = useState(false);
+  const [sampleApplied, setSampleApplied] = useState(false);
 
   const access = detail?.access ?? null;
   const readOnly = detail !== null && (access?.isReadOnly === true || !access?.canEdit);
@@ -179,6 +182,12 @@ function QuestionForm({
     setDirty(true);
     setServerErrors({});
     setFormError(null);
+  };
+
+  const fillSample = () => {
+    setConfirmSample(false);
+    setSampleApplied(true);
+    edit(applyQuestionSample(draft));
   };
 
   // Bản xem trước của máy chủ kèm ảnh và học liệu đang soạn (chưa lưu) để thấy ngay như học sinh.
@@ -291,6 +300,11 @@ function QuestionForm({
           </p>
         )}
         {readOnly && access?.message && <InlineMessage tone="info">{access.message}</InlineMessage>}
+        {sampleApplied && !readOnly && (
+          <InlineMessage tone="warning">
+            Đã điền nội dung mẫu theo dạng <strong>{QUESTION_TYPE_LABEL[draft.questionType]}</strong> (không tốn lượt AI). Thầy cô sửa lại thành câu hỏi thật trước khi lưu.
+          </InlineMessage>
+        )}
         {formError && <InlineMessage tone="danger">{formError}</InlineMessage>}
         {unplaced.length > 0 && (
           <InlineMessage tone="danger">
@@ -312,6 +326,24 @@ function QuestionForm({
             }}
           >
             <fieldset disabled={readOnly || busy !== null} className="flex flex-col gap-5">
+              {!readOnly && detail === null && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-container/60 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="type-label text-on-surface">Chưa quen cách điền dạng này?</p>
+                    <p className="mt-0.5 type-body-s text-on-surface-variant">
+                      Điền sẵn ví dụ chuẩn cho dạng <strong>{QUESTION_TYPE_LABEL[draft.questionType]}</strong> (không tốn lượt AI) để xem cách nhập từng ô.
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => (hasQuestionDraftContent(draft) ? setConfirmSample(true) : fillSample())}
+                  >
+                    <Icon name="file-text" size={16} />
+                    Điền câu hỏi mẫu
+                  </Button>
+                </div>
+              )}
               <div className="grid gap-4 dsvsm:grid-cols-2">
                 <SelectField
                   label="Dạng câu"
@@ -332,6 +364,7 @@ function QuestionForm({
                     const nextRange = QUESTION_TYPE_LEVELS[nextType];
                     const nextMin = Math.max(2, nextRange.min);
                     const nextMax = Math.max(nextMin, nextRange.max);
+                    setSampleApplied(false);
                     edit(
                       initialLevel !== undefined
                         ? { ...changed, ...clampLevels(nextType, Math.max(2, initialLevel), Math.max(2, initialLevel)) }
@@ -478,6 +511,15 @@ function QuestionForm({
 
       <ConfirmDialog open={deleting} title="Xóa câu hỏi" confirmLabel="Xóa" tone="danger" confirming={busy === 'delete'} onConfirm={() => void act('delete')} onClose={() => setDeleting(false)}>
         {MESSAGES.confirm('xóa câu hỏi', detail?.content ?? '')} Xóa là xóa mềm; câu đã nằm trong bài kiểm tra không xóa được.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmSample}
+        title="Điền câu hỏi mẫu?"
+        confirmLabel="Điền mẫu"
+        onConfirm={fillSample}
+        onClose={() => setConfirmSample(false)}
+      >
+        Nội dung mẫu của dạng <strong>{QUESTION_TYPE_LABEL[draft.questionType]}</strong> sẽ thay thế lời câu, đáp án và giải thích thầy cô đang gõ (không tốn lượt AI). Di sản và học liệu đã chọn vẫn được giữ nguyên.
       </ConfirmDialog>
     </Modal>
   );
