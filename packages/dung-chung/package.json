@@ -50,6 +50,6 @@
   },
   "peerDependencies": {
     "react": "^19.3.0",
-    "react-router": "^8.4.0"
+    "react-router": "^8.5.3"
   }
 }
