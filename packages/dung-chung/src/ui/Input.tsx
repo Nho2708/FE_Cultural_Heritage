@@ -11,17 +11,22 @@ interface FieldProps {
   hint?: ReactNode;
   error?: string | null;
   className?: string;
+  /** Hiện dấu * sau nhãn. Dấu vẽ bằng CSS nên tên của ô (nhãn) không đổi. */
+  required?: boolean;
   children: (ids: { inputId: string; describedBy: string | undefined; invalid: boolean }) => ReactNode;
 }
 
-export function Field({ label, hint, error, className, children }: FieldProps) {
+export function Field({ label, hint, error, className, required, children }: FieldProps) {
   const inputId = useId();
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <label htmlFor={inputId} className="type-label text-on-surface-variant">
+      <label
+        htmlFor={inputId}
+        className={cn('type-label text-on-surface-variant', required && "after:ml-0.5 after:text-danger after:content-['*']")}
+      >
         {label}
       </label>
       {children({ inputId, describedBy, invalid: !!error })}
@@ -62,7 +67,7 @@ type InputProps = Omit<ComponentProps<'input'>, 'id'> & {
 
 export function TextField({ label, hint, error, containerClassName, className, ...rest }: InputProps) {
   return (
-    <Field label={label} hint={hint} error={error} className={containerClassName}>
+    <Field label={label} hint={hint} error={error} className={containerClassName} required={rest.required}>
       {({ inputId, describedBy, invalid }) => (
         <input
           id={inputId}

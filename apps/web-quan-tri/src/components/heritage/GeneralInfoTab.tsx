@@ -102,6 +102,7 @@ export function GeneralInfoTab({
         <TextField
           label="Tên"
           name="name"
+          required
           autoComplete="off"
           value={values.name}
           disabled={disabled}
