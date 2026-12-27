@@ -38,7 +38,7 @@ import { adminReferencesApi } from '../../lib/api/endpoints';
 
 // Tab Nguồn tham chiếu: bảng nguồn của di sản, sửa ngay trong bảng. Tiêu đề ghép theo mẫu của nhóm "Tên tài liệu — Cơ
 // quan hoặc tác giả, truy cập dd/mm/yyyy"; bài lấy từ Cục Di sản văn hóa ghi rõ "Cục Di sản văn hóa". Loại nguồn: văn bản nhà
-// nước, website (bắt buộc có đường dẫn), sách. Cần ít nhất một nguồn để xuất bản; nguồn cuối của di sản đang xuất bản không xóa được.
+// nước, website (bắt buộc có đường dẫn), sách. Cần ít nhất một nguồn để xuất bản; di sản đang xuất bản phải ẩn trước khi sửa nguồn.
 
 interface ReferencesTabProps {
   heritage: HeritageDetail;

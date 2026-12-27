@@ -73,6 +73,13 @@ describe('Thẩm định di sản', () => {
     expect(screen.getByRole('button', { name: 'Xuất bản' })).toBeDisabled();
   });
 
+  it('người đã ghi một lượt được báo rõ lượt còn lại phải do quản trị khác ghi', async () => {
+    setup(reviewOf({ canReview: false, alreadyReviewed: true }));
+    expect(await screen.findByText(/Lượt còn lại phải do quản trị khác ghi/)).toBeInTheDocument();
+    expect(screen.queryByText(/Bạn là người nộp/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Duyệt' })).not.toBeInTheDocument();
+  });
+
   it('quay lại tab sau khi sửa phần khác thì đọc lại phần còn thiếu', async () => {
     const calls = setup(reviewOf({ status: null, problems: ['tọa độ'] }));
     const user = userEvent.setup();

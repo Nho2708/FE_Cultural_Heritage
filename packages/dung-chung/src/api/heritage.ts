@@ -33,13 +33,14 @@ export interface HeritageReviewEntry {
   reviewedAt: string;
 }
 
-/** Hồ sơ thẩm định của di sản. `canReview` sai khi người đang xem là người nộp. */
+/** Hồ sơ thẩm định của di sản. `canReview` sai khi người đang xem là người nộp hoặc đã ghi một lượt của phiên bản này (`alreadyReviewed`). */
 export interface HeritageReview {
   status: HeritageReviewStatus | null;
   version: number;
   submittedByName: string | null;
   submittedAt: string | null;
   canReview: boolean;
+  alreadyReviewed?: boolean;
   /** Điều còn thiếu để nộp. */
   problems: string[];
   /** Tên các sự kiện chưa thẩm định xong; còn thì chưa duyệt chuyên môn được. */

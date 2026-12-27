@@ -27,7 +27,7 @@ import { queryKeys } from '../../lib/api/queryKeys';
 import { HeritageReviewBadge } from './HeritageReviewBadge';
 import type { EditorTab } from './heritageForm';
 
-// Tab Thẩm định của Biên tập di sản: nộp hồ sơ, hai lượt thẩm định (chuyên môn, bản quyền) do người khác người nộp ghi, rồi chọn cấp học
+// Tab Thẩm định của Biên tập di sản: nộp hồ sơ, hai lượt thẩm định (chuyên môn, bản quyền) do hai quản trị khác nhau và khác người nộp ghi, rồi chọn cấp học
 // được dùng di sản để dạy. Máy chủ giữ mọi luật; giao diện chỉ khóa nút và nói rõ lý do.
 
 const KINDS: ReadonlyArray<{ kind: HeritageReviewKind; label: string; checks: string; openTab: EditorTab; openLabel: string }> = [
@@ -241,7 +241,13 @@ export function ReviewTab({ heritage, onChanged, onOpenTab }: { heritage: Herita
             {review.lessonsUsing > 0 && ` ${review.lessonsUsing} bài học đang dùng di sản này vẫn giữ nguyên, giáo viên chưa chọn mới được.`}
           </InlineMessage>
         )}
-        {waiting && !review.canReview && <InlineMessage tone="info">Bạn là người nộp nên không thẩm định được hồ sơ này. Hãy nhờ một quản trị khác.</InlineMessage>}
+        {waiting && !review.canReview && (
+          <InlineMessage tone="info">
+            {review.alreadyReviewed
+              ? 'Bạn đã ghi một lượt của hồ sơ này. Lượt còn lại phải do quản trị khác ghi.'
+              : 'Bạn là người nộp nên không thẩm định được hồ sơ này. Hãy nhờ một quản trị khác.'}
+          </InlineMessage>
+        )}
       </section>
 
       <div className="grid gap-6 dsvlg:grid-cols-2">

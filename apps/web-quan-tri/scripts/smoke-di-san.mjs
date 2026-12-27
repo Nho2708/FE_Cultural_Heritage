@@ -263,6 +263,12 @@ try {
   await click('Hiện lại');
   await page.getByText('Đã xuất bản', { exact: true }).first().waitFor();
   check('Hiện lại → Đã xuất bản', true);
+  await page.getByRole('tab', { name: 'Thông tin chung' }).click();
+  await page.getByLabel('Mô tả ngắn').fill('Mô tả sửa khi đang xuất bản.');
+  await click('Lưu');
+  await page.getByText(/^Không thể sửa di sản\. Di sản đang xuất bản\./).first().waitFor();
+  check('Sửa nội dung khi đang xuất bản bị chặn, báo phải ẩn trước', true);
+  await page.reload();
 
   // ---- Danh sách: tìm, ẩn, xóa
   await page.goto(`${BASE}/quan-tri/di-san?tu-khoa=${encodeURIComponent(name)}`);
@@ -281,7 +287,7 @@ try {
 
   // ---- Sửa một di sản đợt 1 (nội dung thật)
   await page.goto(`${BASE}/quan-tri/di-san?tu-khoa=thang+long`);
-  await page.getByRole('table', { name: 'Danh sách di sản' }).getByRole('link').first().click();
+  await page.getByRole('table', { name: 'Danh sách di sản' }).getByRole('link', { name: /Hoàng thành Thăng Long/ }).first().click();
   await page.waitForURL(/\/quan-tri\/di-san\/\d+$/);
   await page.getByLabel('Nội dung tóm lược').waitFor();
   const words = (await page.getByLabel('Nội dung tóm lược').inputValue()).split(/\s+/).length;

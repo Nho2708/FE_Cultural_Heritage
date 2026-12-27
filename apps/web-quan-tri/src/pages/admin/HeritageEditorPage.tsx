@@ -52,7 +52,7 @@ import { queryKeys } from '../../lib/api/queryKeys';
 //   /quan-tri/di-san/:diSan  bảy tab (Thông tin chung, Ảnh và media, Dòng thời gian, Nguồn tham chiếu, Bản dịch và tóm tắt, Mô hình 3D, Thẩm định; tab nằm trên URL
 //                          ?tab=). "Lưu nháp" / "Lưu", "Xuất bản", "Ẩn", "Hiện lại" tùy trạng thái. Xuất bản và hiện lại
 //                          chỉ thành công khi đủ điều kiện; thiếu thì báo phần còn thiếu, không đổi gì. Di sản đang xuất
-//                          bản vẫn sửa được nhưng sửa xong phải còn đủ điều kiện.
+//                          bản phải ẩn trước khi sửa nội dung, sửa xong thẩm định lại rồi mới hiện lại được.
 
 const TAB_PREFIX = 'di-san';
 const backLink = <TextLink to={pathOf('heritages')}>← Danh sách di sản</TextLink>;
@@ -287,7 +287,8 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
         ? { tone: 'info', message: 'Di sản đã xuất bản nhưng chưa có bản dịch. Hãy bấm "Dịch và tóm tắt bằng AI" để khách xem được di sản bằng năm ngôn ngữ.' }
         : null;
   // Đủ điều kiện nội dung nhưng chưa đạt thẩm định: xuất bản sẽ bị máy chủ từ chối, nên chỉ đường tới tab Thẩm định trước.
-  const needsReview = heritage !== null && !banner && status === 'DRAFT' && heritage.reviewStatus !== undefined && heritage.reviewStatus !== 'VERIFIED';
+  const needsReview = heritage !== null && !banner && heritage.reviewStatus !== undefined &&
+    (status === 'DRAFT' ? heritage.reviewStatus !== 'VERIFIED' : status === 'ARCHIVED' && heritage.reviewStatus !== null && heritage.reviewStatus !== 'VERIFIED');
   const busy = saving || acting;
   const title = heritage?.name?.trim() || (creating ? 'Tạo di sản' : 'Di sản');
 
@@ -368,7 +369,15 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
             </Button>
           }
         >
-          Di sản cần đạt thẩm định chuyên môn và bản quyền trước khi xuất bản.
+          {status === 'ARCHIVED'
+            ? 'Nội dung đã đổi. Di sản cần đạt thẩm định lại trước khi hiện lại.'
+            : 'Di sản cần đạt thẩm định chuyên môn và bản quyền trước khi xuất bản.'}
+        </InlineMessage>
+      )}
+
+      {status === 'PUBLISHED' && tab !== 'tham-dinh' && tab !== 'ban-dich' && tab !== 'mo-hinh-3d' && (
+        <InlineMessage tone="info">
+          Di sản đang xuất bản. Muốn sửa nội dung, hãy bấm "Ẩn", sửa rồi nộp thẩm định lại; đạt thẩm định thì hiện lại được.
         </InlineMessage>
       )}
 

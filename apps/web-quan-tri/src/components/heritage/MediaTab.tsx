@@ -147,8 +147,8 @@ export function MediaTab({ heritage, onChanged }: MediaTabProps) {
                     size="icon"
                     variant="ghost"
                     aria-label={`Xóa ${name}`}
-                    disabled={busy || (published && media.isThumbnail)}
-                    title={published && media.isThumbnail ? 'Di sản đang xuất bản cần có ảnh đại diện.' : undefined}
+                    disabled={busy || published}
+                    title={published ? 'Di sản đang xuất bản. Hãy ẩn di sản trước khi xóa ảnh.' : undefined}
                     onClick={() => setDeleting(media)}
                   >
                     <Icon name="trash" size={20} />

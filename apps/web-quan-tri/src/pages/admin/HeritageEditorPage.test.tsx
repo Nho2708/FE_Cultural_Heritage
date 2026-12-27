@@ -287,22 +287,33 @@ describe('Biên tập di sản — sửa, xuất bản, ẩn', () => {
     expect(screen.queryByRole('button', { name: 'Xuất bản' })).not.toBeInTheDocument();
   });
 
-  it('sửa di sản đang xuất bản làm mất điều kiện: máy chủ từ chối, báo phần thiếu và không lưu', async () => {
+  it('sửa nội dung di sản đang xuất bản: nhắc phải ẩn trước, máy chủ từ chối thì hiện lý do và giữ chữ đang nhập', async () => {
     signInAs('ADMIN');
-    const message = 'Chưa đủ điều kiện lưu di sản đang xuất bản. Còn thiếu: mô tả ngắn.';
+    const message = 'Không thể sửa di sản. Di sản đang xuất bản. Hãy ẩn di sản, sửa nội dung rồi nộp thẩm định lại trước khi hiện lại.';
     api({ detail: heritageDetailOf({ status: 'PUBLISHED' }) }, (call) =>
-      call.path === '/admin/heritages/1' && call.method === 'PUT'
-        ? envelope(422, { errorCode: 'NOT_READY', message, errors: { shortDescription: 'Còn thiếu mô tả ngắn.' } })
-        : undefined,
+      call.path === '/admin/heritages/1' && call.method === 'PUT' ? envelope(422, { errorCode: 'BLOCKED', message }) : undefined,
     );
     const user = userEvent.setup();
     renderApp('/quan-tri/di-san/1');
 
-    await user.clear(await screen.findByLabelText('Mô tả ngắn'));
+    const summary = await screen.findByLabelText('Mô tả ngắn');
+    expect(screen.getByText(/Muốn sửa nội dung, hãy bấm "Ẩn"/)).toBeInTheDocument();
+    await user.clear(summary);
+    await user.type(summary, 'Mô tả mới');
     await user.click(screen.getByRole('button', { name: 'Lưu' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(screen.getByText('Còn thiếu mô tả ngắn.')).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(summary).toHaveValue('Mô tả mới');
+  });
+
+  it('di sản đã ẩn mà nội dung đã đổi: khóa Hiện lại và chỉ sang tab Thẩm định', async () => {
+    signInAs('ADMIN');
+    api({ detail: heritageDetailOf({ status: 'ARCHIVED', reviewStatus: 'OUTDATED' }) });
+    renderApp('/quan-tri/di-san/1');
+
+    expect(await screen.findByText('Nội dung đã đổi. Di sản cần đạt thẩm định lại trước khi hiện lại.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hiện lại' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mở tab Thẩm định' })).toBeInTheDocument();
   });
 
   it('ẩn di sản đang xuất bản qua hộp xác nhận: trạng thái thành Đã ẩn, nút thành Hiện lại', async () => {
@@ -671,7 +682,7 @@ describe('Biên tập di sản — tab Ảnh và media', () => {
     expect(await screen.findByText('Xóa ảnh thành công.')).toBeInTheDocument();
   });
 
-  it('di sản đang xuất bản không xóa được ảnh đại diện', async () => {
+  it('di sản đang xuất bản không xóa được ảnh', async () => {
     signInAs('ADMIN');
     api({ detail: heritageDetailOf({ status: 'PUBLISHED', media: [heritageMediaOf(1, { isThumbnail: true })] }) });
     renderApp('/quan-tri/di-san/1?tab=anh');
@@ -929,9 +940,9 @@ describe('Biên tập di sản — tab Nguồn tham chiếu', () => {
     });
   });
 
-  it('xóa nguồn cuối của di sản đang xuất bản bị máy chủ chặn: hiện lý do', async () => {
+  it('xóa nguồn của di sản đang xuất bản bị máy chủ chặn: hiện lý do', async () => {
     signInAs('ADMIN');
-    const blocked = 'Không thể xóa nguồn tham chiếu. Di sản đang xuất bản cần ít nhất một nguồn.';
+    const blocked = 'Không thể xóa nguồn tham chiếu. Di sản đang xuất bản. Hãy ẩn di sản, sửa nội dung rồi nộp thẩm định lại trước khi hiện lại.';
     api({ detail: heritageDetailOf({ status: 'PUBLISHED', references: [heritageReferenceOf(1)] }) }, (call) =>
       call.method === 'DELETE' ? envelope(422, { errorCode: 'BLOCKED', message: blocked }) : undefined,
     );
