@@ -25,6 +25,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { thamDinhDiSan } from '../../../scripts/tham-dinh-di-san.mjs';
 
 const API = (process.env.API_URL ?? 'http://localhost:5180/api/v1').replace(/\/+$/, '');
 const ADMIN_WEB = (process.env.ADMIN_WEB ?? 'http://localhost:5273').replace(/\/+$/, '');
@@ -141,6 +142,7 @@ const drafts = (await call('GET', '/admin/heritages?status=DRAFT&pageSize=100', 
 let heritageId = 0;
 for (const heritage of drafts) {
   try {
+    await thamDinhDiSan(API, admin, heritage.id);
     await call('POST', `/admin/heritages/${heritage.id}/publish`, { token: admin });
     heritageId = heritage.id;
     break;

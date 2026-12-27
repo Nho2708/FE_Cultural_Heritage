@@ -16,6 +16,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { thamDinhDiSan } from '../../../scripts/tham-dinh-di-san.mjs';
 
 const API = (process.env.API_URL ?? 'http://localhost:5180/api/v1').replace(/\/+$/, '');
 const BASE = (process.env.BASE_URL ?? 'http://localhost:5274').replace(/\/+$/, '');
@@ -75,6 +76,7 @@ async function seed() {
   let heritageId = null;
   for (const item of drafts.filter((i) => i.timelineCount > 0)) {
     try {
+      await thamDinhDiSan(API, admin, item.id);
       await api('POST', `/admin/heritages/${item.id}/publish`, undefined, admin);
       heritageId = item.id;
       break;
