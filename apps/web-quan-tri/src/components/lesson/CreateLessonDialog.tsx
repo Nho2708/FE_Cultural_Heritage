@@ -121,7 +121,8 @@ function TopicHeritageList({
     <div>
       <h3 className="type-h4 text-on-surface">Di sản của chủ đề "{topic.title}"</h3>
       <div className="mt-3 dsvmd:max-w-sm">
-        <TextField label="Tìm trong các di sản của chủ đề" type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+        <TextField label="Tìm trong các di sản của chủ đề"
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)} />
       </div>
       <div className="mt-4">
         {list.isPending ? (
@@ -146,9 +147,12 @@ function TopicHeritageList({
 }
 
 function HeritageGrid({
+  level,
   selected,
   onToggle,
 }: {
+  /** Cấp học của bài: chỉ hiện di sản được cấp phép giảng dạy cho cấp này. */
+  level: number | undefined;
   selected: Map<number, HeritageCard>;
   onToggle: (card: HeritageCard) => void;
 }) {
@@ -161,6 +165,7 @@ function HeritageGrid({
     keyword: trimmed.length >= 2 ? trimmed : undefined,
     provinceId: provinceId === '' ? undefined : Number(provinceId),
     heritageType: (type || undefined) as HeritageType | undefined,
+    teachingLevel: level,
   };
 
   const catalog = useQuery({
@@ -186,6 +191,8 @@ function HeritageGrid({
       <div className="mt-3 grid gap-3 dsvmd:grid-cols-[1.4fr_1fr_1fr]">
         <TextField
           label="Tìm di sản theo tên"
+          // Danh sách tự lọc khi gõ: Enter ở ô tìm không được gửi biểu mẫu đang chứa nó.
+          onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
           type="search"
           value={keyword}
           onChange={(e) => reset(() => setKeyword(e.target.value))}
@@ -397,7 +404,7 @@ export function CreateLessonDialog({ forClass, initialHeritages, initialTitle, o
             {topic && !topic.localProvince ? (
               <TopicHeritageList key={topic.id} topic={topic} selected={selected} onToggle={toggle} />
             ) : (
-              <HeritageGrid selected={selected} onToggle={toggle} />
+              <HeritageGrid level={chosen?.schoolLevel} selected={selected} onToggle={toggle} />
             )}
             {errors.heritageIds && (
               <p role="alert" className="type-body-s text-danger">

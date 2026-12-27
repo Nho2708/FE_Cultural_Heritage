@@ -13,8 +13,8 @@ trường, quản lý trường, nhật ký thao tác — trên API của backen
 
 ## 1. Route và màn hình
 
-Nguồn duy nhất: `apps/web-quan-tri/src/access/screens.ts` — đủ **56 màn hình** của web quản trị (xác thực và tài khoản 3,
-giáo viên 24, quản trị trường 11, quản trị hệ thống 18; 16 hộp thoại không có URL), đúng tên, route và cột vai trò của
+Nguồn duy nhất: `apps/web-quan-tri/src/access/screens.ts` — đủ **57 màn hình** của web quản trị (xác thực và tài khoản 3,
+giáo viên 24, quản trị trường 11, quản trị hệ thống 19; 16 hộp thoại không có URL), đúng tên, route và cột vai trò của
 ma trận phân quyền. Khóa màn hình đặt theo nghĩa (`login`, `schoolTeachers`, `auditLog`…). Màn hình chưa dựng hiện
 `PendingScreen` ("Đang xây dựng") với đúng guard; khi dựng chỉ thay phần tử trong `BUILT` của `src/app/router.tsx`.
 

@@ -449,6 +449,24 @@ describe('Biên tập di sản — tab Mô hình 3D', () => {
       expect(body).not.toHaveProperty('sceneConfigJson');
     });
 
+    it('mô hình Three.js chưa có hồ sơ: khóa nút Hiện và chỉ sang lập hồ sơ; tệp .glb của tác giả khác vẫn hiện được', async () => {
+      signInAs('ADMIN');
+      api({
+        models: [
+          heritageModelOf(1, { title: 'Tháp chùa', status: 'DRAFT', statusLabel: 'Nháp', fileFormat: 'THREEJS', fileUrl: 'threejs://pagoda-tower', sceneConfigJson: SCENE }),
+          heritageModelOf(2, { title: 'Mô hình tải từ ngoài', status: 'DRAFT', statusLabel: 'Nháp' }),
+        ],
+      });
+      renderApp(PATH);
+
+      const own = (await screen.findByText('Tháp chùa')).closest('li')!;
+      const button = within(own).getByRole('button', { name: 'Hiện' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription(/chỉ hiện sau khi hồ sơ dựng 3D được duyệt/);
+      const other = screen.getByText('Mô hình tải từ ngoài').closest('li')!;
+      expect(within(other).getByRole('button', { name: 'Hiện' })).toBeEnabled();
+    });
+
     it('ghi "Dựng từ hồ sơ …" kèm liên kết sang chi tiết hồ sơ', async () => {
       signInAs('ADMIN');
       api({ models: [heritageModelOf(1, { dossier: dossier('MODELING') }), heritageModelOf(2, { title: 'Mô hình tải từ ngoài' })] });

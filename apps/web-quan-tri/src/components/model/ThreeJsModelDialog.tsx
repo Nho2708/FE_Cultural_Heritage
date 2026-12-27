@@ -8,7 +8,7 @@ import {
   type ProceduralModelConfig,
   type TemplateId,
 } from '@dsvhvn/dung-chung/procedural3d';
-import { Button, CheckboxField, Icon, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
+import { Button, Icon, InlineMessage, Modal, TextField } from '@dsvhvn/dung-chung/ui';
 import { splitApiError } from '@dsvhvn/dung-chung';
 import { adminModelsApi } from '../../lib/api/endpoints';
 
@@ -19,8 +19,6 @@ interface ThreeJsModelDialogProps {
   heritageName: string;
   heritageSlug: string | null;
   model: HeritageModel | null;
-  hasVisible: boolean;
-  heritagePublished: boolean;
   /**
    * Có thì mô hình lưu làm kết quả của hồ sơ dựng 3D (luôn là bản nháp, chỉ hiện khi hồ sơ được xuất bản) thay vì lưu thẳng vào tab Mô hình 3D.
    */
@@ -32,7 +30,7 @@ interface ThreeJsModelDialogProps {
 type CreditField = 'title' | 'author' | 'license' | 'licenseUrl' | 'sourceUrl';
 const CREDIT_FIELDS: readonly CreditField[] = ['title', 'author', 'license', 'licenseUrl', 'sourceUrl'];
 
-const PREVIEW_HINT = 'Kéo để xoay 360°, cuộn chuột để phóng to/thu nhỏ. Kiểm tra kỹ mô hình trước khi bật Hiển thị cho học sinh.';
+const PREVIEW_HINT = 'Kéo để xoay 360°, cuộn chuột để phóng to/thu nhỏ. Kiểm tra kỹ mô hình trước khi gửi duyệt.';
 
 function initialConfigFor(model: HeritageModel | null, heritageSlug: string | null, heritageName: string, fallbackTemplate: TemplateId): ProceduralModelConfig {
   if (model?.sceneConfigJson) {
@@ -52,8 +50,6 @@ export function ThreeJsModelDialog({
   heritageName,
   heritageSlug,
   model,
-  hasVisible,
-  heritagePublished,
   saveToDossier,
   onSaved,
   onClose,
@@ -68,7 +64,6 @@ export function ThreeJsModelDialog({
   const [licenseUrl, setLicenseUrl] = useState(() => model?.licenseUrl ?? '');
   const [sourceUrl, setSourceUrl] = useState(() => model?.sourceUrl ?? '');
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<CreditField, string>>>({});
-  const [show, setShow] = useState(false);
   const [rawJson, setRawJson] = useState(() => JSON.stringify(initialConfigFor(model, heritageSlug, heritageName, fallbackTemplate), null, 2));
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -158,7 +153,6 @@ export function ThreeJsModelDialog({
 
     setSaving(true);
     try {
-      const wantShow = show && !hasVisible;
       const { message } = saveToDossier
         ? await saveToDossier({ ...credit, sceneConfigJson })
         : editing
@@ -175,7 +169,8 @@ export function ThreeJsModelDialog({
             fileUrl: null,
             posterUrl: null,
             sortOrder: null,
-            show: wantShow,
+            // Mô hình nhóm tự dựng chỉ hiện qua hồ sơ dựng 3D đã duyệt, nên ở đây luôn lưu nháp.
+            show: false,
             fileFormat: 'THREEJS',
             sceneConfigJson,
           });
@@ -193,7 +188,7 @@ export function ThreeJsModelDialog({
     <Modal
       open
       title={editing ? 'Sửa mô hình 3D Three.js' : saveToDossier ? 'Dựng mô hình 3D bằng Three.js' : 'AI dựng mô hình 3D (Three.js)'}
-      description={`Di sản: ${heritageName}. ${saveToDossier ? 'Chọn khuôn mẫu kiến trúc hoặc bấm' : 'Bấm'} AI tự dựng 3D để tạo mô hình riêng theo tên, mô tả và ảnh di sản rồi xem trước trực tiếp trước khi ${saveToDossier ? 'lưu làm kết quả của hồ sơ' : 'lưu nháp hoặc xuất bản'}.`}
+      description={`Di sản: ${heritageName}. ${saveToDossier ? 'Chọn khuôn mẫu kiến trúc hoặc bấm' : 'Bấm'} AI tự dựng 3D để tạo mô hình riêng theo tên, mô tả và ảnh di sản rồi xem trước trực tiếp trước khi ${saveToDossier ? 'lưu làm kết quả của hồ sơ' : 'lưu nháp'}.`}
       size="full"
       busy={saving}
       onClose={onClose}
@@ -380,19 +375,9 @@ export function ThreeJsModelDialog({
           </details>
 
           {!editing && !saveToDossier && (
-            <CheckboxField
-              label="Hiện luôn cho khách và học sinh"
-              checked={show && !hasVisible}
-              disabled={saving || hasVisible}
-              hint={
-                hasVisible
-                  ? 'Di sản đã có một mô hình đang hiển thị, nên mô hình mới sẽ lưu dạng Nháp.'
-                  : heritagePublished
-                    ? 'Bỏ chọn để lưu Nháp (xem trước rồi bấm Hiện sau).'
-                    : 'Di sản đang ở trạng thái Nháp/Ẩn; mô hình sẽ hiện khi di sản được xuất bản.'
-              }
-              onChange={(e) => setShow(e.target.checked)}
-            />
+            <InlineMessage tone="info">
+              Mô hình lưu ở trạng thái Nháp. Để khách và học sinh thấy, hãy lập hồ sơ ở màn hình Dựng mô hình 3D, gắn mô hình này làm kết quả rồi gửi người thẩm định duyệt.
+            </InlineMessage>
           )}
 
           <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
@@ -400,7 +385,7 @@ export function ThreeJsModelDialog({
               Hủy
             </Button>
             <Button type="submit" disabled={saving || Boolean(jsonError)}>
-              {saving ? 'Đang lưu…' : saveToDossier ? 'Lưu làm kết quả' : editing ? 'Lưu thay đổi' : show && !hasVisible ? 'Lưu & Xuất bản' : 'Lưu bản nháp'}
+              {saving ? 'Đang lưu…' : saveToDossier ? 'Lưu làm kết quả' : editing ? 'Lưu thay đổi' : 'Lưu bản nháp'}
             </Button>
           </div>
         </div>

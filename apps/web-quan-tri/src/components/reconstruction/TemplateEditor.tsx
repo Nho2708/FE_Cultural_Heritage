@@ -52,8 +52,6 @@ export function TemplateEditor({ detail, disabled, onSaved }: TemplateEditorProp
           heritageName={detail.heritageName ?? ''}
           heritageSlug={detail.heritageSlug}
           model={model}
-          hasVisible={false}
-          heritagePublished={false}
           saveToDossier={async (input) => {
             const result = await adminReconstructionsApi.setTemplate(detail.id, input);
             onSaved(result.data, result.message, MESSAGES.success('Lưu mô hình khuôn mẫu'));

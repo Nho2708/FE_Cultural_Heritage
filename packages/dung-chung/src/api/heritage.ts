@@ -13,6 +13,52 @@ export type RecognitionLevel = 'UNESCO' | 'NATIONAL_SPECIAL' | 'NATIONAL' | 'PRO
 /** `content_status`: nháp, đã xuất bản, đã ẩn. */
 export type ContentStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
+/** `heritages.review_status`: hồ sơ thẩm định; null là chưa nộp lần nào. */
+export type HeritageReviewStatus = 'SUBMITTED' | 'NEEDS_REVISION' | 'REJECTED' | 'VERIFIED' | 'OUTDATED';
+
+/** `heritage_reviews.kind`: thẩm định chuyên môn, thẩm định bản quyền. */
+export type HeritageReviewKind = 'EXPERT' | 'COPYRIGHT';
+
+/** `heritage_reviews.decision`. */
+export type HeritageReviewDecision = 'APPROVED' | 'NEEDS_REVISION' | 'REJECTED';
+
+export interface HeritageReviewEntry {
+  id: number;
+  version: number;
+  kind: HeritageReviewKind;
+  decision: HeritageReviewDecision;
+  reason: string | null;
+  reviewerName: string | null;
+  reviewerUnit: string;
+  reviewedAt: string;
+}
+
+/** Hồ sơ thẩm định của di sản. `canReview` sai khi người đang xem là người nộp. */
+export interface HeritageReview {
+  status: HeritageReviewStatus | null;
+  version: number;
+  submittedByName: string | null;
+  submittedAt: string | null;
+  canReview: boolean;
+  /** Điều còn thiếu để nộp. */
+  problems: string[];
+  /** Tên các sự kiện chưa thẩm định xong; còn thì chưa duyệt chuyên môn được. */
+  pendingEvents: string[];
+  eventCount: number;
+  entries: HeritageReviewEntry[];
+  /** Cấp học (1, 2, 3) được dùng di sản để dạy. */
+  teachingLevels: number[];
+  /** Số bài học đang dùng di sản. */
+  lessonsUsing: number;
+}
+
+export interface HeritageReviewInput {
+  kind: HeritageReviewKind;
+  decision: HeritageReviewDecision;
+  reason: string | null;
+  reviewerUnit: string;
+}
+
 /** `media.media_type`: ảnh, video, âm thanh (lưu đường dẫn, không tải tệp lên). */
 export type MediaType = 'IMAGE' | 'VIDEO' | 'AUDIO';
 
@@ -45,6 +91,8 @@ export interface HeritageSummary {
   translationState?: TranslationState;
   /** Di sản có mô hình 3D đang hiển thị (cột và bộ lọc ở Quản lý di sản). */
   hasModel?: boolean;
+  reviewStatus?: HeritageReviewStatus | null;
+  submittedAt?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -154,6 +202,8 @@ export interface HeritageDetail {
   updatedAt: string | null;
   readiness: PublishReadiness;
   translationState?: TranslationState;
+  /** Hồ sơ thẩm định; vắng khi máy chủ cũ. */
+  reviewStatus?: HeritageReviewStatus | null;
   timelines: HeritageTimeline[];
   media: HeritageMedia[];
   references: HeritageReference[];

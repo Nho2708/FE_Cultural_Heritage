@@ -105,6 +105,18 @@ describe('Tạo bài học — chủ đề chương trình', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/teacher/lessons')?.body).toEqual({ gradeSubjectId: 7, title: 'Hoàng thành Thăng Long', heritageIds: [21, 23] }));
   });
 
+  it('Enter ở ô tìm di sản không tạo bài khi chưa bấm Tạo bài học', async () => {
+    signInAs('TEACHER');
+    const calls = api({ 7: GRADE_FOUR_TOPICS });
+    const { user, dialog } = await openHeritageStep(SEVEN);
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Vịnh Hạ Long' }));
+    await user.type(within(dialog).getByLabelText('Tìm di sản theo tên'), 'hội an{Enter}');
+    await user.selectOptions(within(dialog).getByLabelText(`Chủ đề chương trình (${SEVEN})`), 'Thăng Long - Hà Nội · 5 di sản');
+    await user.type(await within(dialog).findByLabelText('Tìm trong các di sản của chủ đề'), 'văn miếu{Enter}');
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/teacher/lessons')).toBe(false);
+    expect(within(dialog).getByText('Đã chọn 1 di sản')).toBeInTheDocument();
+  });
+
   it('chủ đề "Địa phương em": nhắc chọn tỉnh của trường và giữ danh sách thường, có ô Tỉnh', async () => {
     signInAs('TEACHER');
     const calls = api({ 7: GRADE_FOUR_TOPICS });

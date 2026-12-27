@@ -19,6 +19,8 @@ interface MultiHeritagePickerProps {
   buttonLabel?: string;
   hint?: string;
   emptyLabel?: string;
+  /** Chỉ hiện di sản được cấp phép giảng dạy cho cấp học này. */
+  level?: number;
   selected: HeritageChoice[];
   max?: number;
   disabled?: boolean;
@@ -31,6 +33,7 @@ export function MultiHeritagePicker({
   buttonLabel = 'Chọn nhiều di sản',
   hint,
   emptyLabel = 'Chưa chọn di sản nào.',
+  level,
   selected,
   max,
   disabled = false,
@@ -41,9 +44,9 @@ export function MultiHeritagePicker({
   const trimmed = keyword.trim();
 
   const list = useQuery({
-    queryKey: queryKeys.publishedHeritages({ keyword: trimmed, multiPicker: true }),
+    queryKey: queryKeys.publishedHeritages({ keyword: trimmed, multiPicker: true, teachingLevel: level }),
     queryFn: ({ signal }) =>
-      publishedHeritagesApi.search({ keyword: trimmed.length >= 2 ? trimmed : undefined }, { page: 1, pageSize: 30 }, { signal }),
+      publishedHeritagesApi.search({ keyword: trimmed.length >= 2 ? trimmed : undefined, teachingLevel: level }, { page: 1, pageSize: 30 }, { signal }),
     enabled: open,
   });
 
@@ -110,6 +113,8 @@ export function MultiHeritagePicker({
             >
               <TextField
                 label="Tìm di sản theo tên"
+                // Danh sách tự lọc khi gõ: Enter ở ô tìm không được gửi biểu mẫu đang chứa nó.
+                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                 type="search"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
