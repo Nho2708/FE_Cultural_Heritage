@@ -8,6 +8,7 @@
 //
 // Biến môi trường:
 //   BASE_URL           mặc định http://localhost:5173
+//   API_URL            mặc định http://localhost:5080/api/v1 (dùng để thẩm định bằng tài khoản REVIEWER_LOGIN)
 //   ADMIN_PASSWORD     BẮT BUỘC — mật khẩu seed của ADMIN
 //   ADMIN_LOGIN        mặc định admin.nho
 //   BROWSER_CHANNEL    msedge (mặc định) | chrome
@@ -16,8 +17,10 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { thamDinhDiSan } from '../../../scripts/tham-dinh-di-san.mjs';
 
 const BASE = (process.env.BASE_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
+const API = (process.env.API_URL ?? 'http://localhost:5080/api/v1').replace(/\/+$/, '');
 const ADMIN_LOGIN = process.env.ADMIN_LOGIN ?? 'admin.nho';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 if (!ADMIN_PASSWORD) {
@@ -54,6 +57,18 @@ const toast = (text) => page.getByRole('status').filter({ hasText: text }).first
 
 /** Nội dung tóm lược đủ số từ tối thiểu để xuất bản. */
 const content = Array.from({ length: 60 }, (_, i) => `Câu số ${i + 1} tóm lược lại từ nguồn Cục Di sản văn hóa về ngôi đền.`).join(' ');
+
+/** Nộp, thẩm định đạt bằng tài khoản quản trị khác rồi tải lại trang biên tập. */
+async function review(heritageId) {
+  const response = await fetch(`${API}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ emailOrUsername: ADMIN_LOGIN, password: ADMIN_PASSWORD }),
+  });
+  await thamDinhDiSan(API, (await response.json()).data.accessToken, heritageId);
+  await page.reload();
+  await page.getByText('Đã đạt thẩm định', { exact: true }).first().waitFor();
+}
 
 try {
   // ---- Đăng nhập
@@ -127,7 +142,12 @@ try {
   const alert = page.getByRole('alert').first();
   await alert.waitFor();
   const alertText = (await alert.textContent()) ?? '';
-  check('Xuất bản khi thiếu ảnh đại diện và nguồn → báo phần còn thiếu, trạng thái vẫn Nháp', alertText.includes('Chưa đủ điều kiện') && alertText.includes('nguồn tham chiếu') && (await page.getByText('Nháp', { exact: true }).first().isVisible()), alertText);
+  check('Xuất bản khi thiếu ảnh đại diện và nguồn → báo phần còn thiếu', alertText.includes('Chưa đủ điều kiện') && alertText.includes('nguồn tham chiếu'), alertText);
+  await page.getByRole('tab', { name: 'Thẩm định' }).click();
+  const missing = page.getByText(/Chưa nộp được\. Còn thiếu:/).first();
+  await missing.waitFor();
+  const missingText = (await missing.textContent()) ?? '';
+  check('Nộp thẩm định khi thiếu ảnh đại diện và nguồn → báo phần còn thiếu, trạng thái vẫn Nháp', missingText.includes('nguồn tham chiếu') && (await page.getByText('Nháp', { exact: true }).first().isVisible()), missingText);
   await shot('03-chua-du-dieu-kien');
 
   // ---- Ảnh và media
@@ -226,7 +246,8 @@ try {
   check('Nguồn lưu với tiêu đề theo mẫu "Tên — Cơ quan, truy cập dd/mm/yyyy"', await page.getByText('Đền thử nghiệm — Cục Di sản văn hóa, truy cập 26/09/2026').isVisible());
   await shot('06-nguon-tham-chieu');
 
-  // ---- Xuất bản, ẩn, hiện lại
+  // ---- Thẩm định (tài khoản khác, qua API), xuất bản, ẩn, hiện lại
+  await review(id);
   await click('Xuất bản');
   await toast('Xuất bản di sản thành công.');
   await page.getByText('Đã xuất bản', { exact: true }).first().waitFor();
@@ -242,6 +263,12 @@ try {
   await click('Hiện lại');
   await page.getByText('Đã xuất bản', { exact: true }).first().waitFor();
   check('Hiện lại → Đã xuất bản', true);
+  await page.getByRole('tab', { name: 'Thông tin chung' }).click();
+  await page.getByLabel('Mô tả ngắn').fill('Mô tả sửa khi đang xuất bản.');
+  await click('Lưu');
+  await page.getByText(/^Không thể sửa di sản\. Di sản đang xuất bản\./).first().waitFor();
+  check('Sửa nội dung khi đang xuất bản bị chặn, báo phải ẩn trước', true);
+  await page.reload();
 
   // ---- Danh sách: tìm, ẩn, xóa
   await page.goto(`${BASE}/quan-tri/di-san?tu-khoa=${encodeURIComponent(name)}`);
@@ -260,7 +287,7 @@ try {
 
   // ---- Sửa một di sản đợt 1 (nội dung thật)
   await page.goto(`${BASE}/quan-tri/di-san?tu-khoa=thang+long`);
-  await page.getByRole('table', { name: 'Danh sách di sản' }).getByRole('link').first().click();
+  await page.getByRole('table', { name: 'Danh sách di sản' }).getByRole('link', { name: /Hoàng thành Thăng Long/ }).first().click();
   await page.waitForURL(/\/quan-tri\/di-san\/\d+$/);
   await page.getByLabel('Nội dung tóm lược').waitFor();
   const words = (await page.getByLabel('Nội dung tóm lược').inputValue()).split(/\s+/).length;
@@ -273,6 +300,7 @@ try {
   await page.getByText(/\d+ nguồn tham chiếu\./).waitFor();
   check('Di sản đợt 1 có nguồn tham chiếu', (await page.locator('table tbody tr').count()) > 0);
   await shot('09-di-san-dot-1');
+  await review(path().split('/').pop());
   await click('Xuất bản');
   await toast('Xuất bản di sản thành công.').catch(() => {});
   const published = await page.getByText('Đã xuất bản', { exact: true }).first().isVisible().catch(() => false);

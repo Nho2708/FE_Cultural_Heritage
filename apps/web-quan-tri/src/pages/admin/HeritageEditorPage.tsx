@@ -37,6 +37,8 @@ import { HeritageStatusBadge } from '../../components/heritage/HeritageStatusBad
 import { TopicLabels } from '../../components/lesson/TopicLabels';
 import { MediaTab } from '../../components/heritage/MediaTab';
 import { ModelTab } from '../../components/model/ModelTab';
+import { HeritageReviewBadge } from '../../components/heritage/HeritageReviewBadge';
+import { ReviewTab } from '../../components/heritage/ReviewTab';
 import { ReferencesTab } from '../../components/heritage/ReferencesTab';
 import { TimelineTab } from '../../components/heritage/TimelineTab';
 import { TranslationsTab } from '../../components/translation/TranslationsTab';
@@ -47,10 +49,10 @@ import { queryKeys } from '../../lib/api/queryKeys';
 // Biên tập di sản — quản trị hệ thống. Hai trạng thái:
 //   /quan-tri/di-san/moi   tạo mới: chỉ tab Thông tin chung; "Lưu nháp" tạo di sản ở trạng thái Nháp (chỉ tên bắt buộc)
 //                          rồi chuyển sang trang sửa để thêm ảnh, giai đoạn, nguồn.
-//   /quan-tri/di-san/:diSan  sáu tab (Thông tin chung, Ảnh và media, Dòng thời gian, Nguồn tham chiếu, Bản dịch và tóm tắt, Mô hình 3D; tab nằm trên URL
+//   /quan-tri/di-san/:diSan  bảy tab (Thông tin chung, Ảnh và media, Dòng thời gian, Nguồn tham chiếu, Bản dịch và tóm tắt, Mô hình 3D, Thẩm định; tab nằm trên URL
 //                          ?tab=). "Lưu nháp" / "Lưu", "Xuất bản", "Ẩn", "Hiện lại" tùy trạng thái. Xuất bản và hiện lại
 //                          chỉ thành công khi đủ điều kiện; thiếu thì báo phần còn thiếu, không đổi gì. Di sản đang xuất
-//                          bản vẫn sửa được nhưng sửa xong phải còn đủ điều kiện.
+//                          bản phải ẩn trước khi sửa nội dung, sửa xong thẩm định lại rồi mới hiện lại được.
 
 const TAB_PREFIX = 'di-san';
 const backLink = <TextLink to={pathOf('heritages')}>← Danh sách di sản</TextLink>;
@@ -284,6 +286,9 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
       : heritage && status === 'PUBLISHED' && heritage.translationState === 'NONE'
         ? { tone: 'info', message: 'Di sản đã xuất bản nhưng chưa có bản dịch. Hãy bấm "Dịch và tóm tắt bằng AI" để khách xem được di sản bằng năm ngôn ngữ.' }
         : null;
+  // Đủ điều kiện nội dung nhưng chưa đạt thẩm định: xuất bản sẽ bị máy chủ từ chối, nên chỉ đường tới tab Thẩm định trước.
+  const needsReview = heritage !== null && !banner && heritage.reviewStatus !== undefined &&
+    (status === 'DRAFT' ? heritage.reviewStatus !== 'VERIFIED' : status === 'ARCHIVED' && heritage.reviewStatus !== null && heritage.reviewStatus !== 'VERIFIED');
   const busy = saving || acting;
   const title = heritage?.name?.trim() || (creating ? 'Tạo di sản' : 'Di sản');
 
@@ -291,6 +296,7 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
   const description = (
     <span className="flex flex-wrap items-center gap-3">
       {heritage && <HeritageStatusBadge status={status} />}
+      {heritage && heritage.reviewStatus !== undefined && <HeritageReviewBadge status={heritage.reviewStatus} />}
       <span>
         {creating
           ? 'Di sản mới được lưu ở trạng thái Nháp; chỉ cần có tên.'
@@ -328,7 +334,7 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
               </Button>
             )}
             {heritage && status !== 'PUBLISHED' && (
-              <Button onClick={() => void publish()} loading={acting} disabled={saving}>
+              <Button onClick={() => void publish()} loading={acting} disabled={saving || needsReview}>
                 {status === 'ARCHIVED' ? 'Hiện lại' : 'Xuất bản'}
               </Button>
             )}
@@ -352,6 +358,27 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
       )}
       {heritage && status === 'PUBLISHED' && readiness && readiness.warnings.length > 0 && tab === 'thong-tin' && (
         <InlineMessage tone="info">{readiness.warnings.join(' ')}</InlineMessage>
+      )}
+
+      {needsReview && tab !== 'tham-dinh' && (
+        <InlineMessage
+          tone="info"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setTab('tham-dinh')}>
+              Mở tab {TAB_LABEL['tham-dinh']}
+            </Button>
+          }
+        >
+          {status === 'ARCHIVED'
+            ? 'Nội dung đã đổi. Di sản cần đạt thẩm định lại trước khi hiện lại.'
+            : 'Di sản cần đạt thẩm định chuyên môn và bản quyền trước khi xuất bản.'}
+        </InlineMessage>
+      )}
+
+      {status === 'PUBLISHED' && tab !== 'tham-dinh' && tab !== 'ban-dich' && tab !== 'mo-hinh-3d' && (
+        <InlineMessage tone="info">
+          Di sản đang xuất bản. Muốn sửa nội dung, hãy bấm "Ẩn", sửa rồi nộp thẩm định lại; đạt thẩm định thì hiện lại được.
+        </InlineMessage>
       )}
 
       {translationNudge && tab !== 'ban-dich' && (
@@ -423,6 +450,8 @@ function Workspace({ heritage }: { heritage: HeritageDetail | null }) {
             <TranslationsTab heritage={heritage} />
           ) : tab === 'mo-hinh-3d' ? (
             <ModelTab heritage={heritage} />
+          ) : tab === 'tham-dinh' ? (
+            <ReviewTab heritage={heritage} onChanged={refreshDetail} onOpenTab={setTab} />
           ) : (
             <ReferencesTab heritage={heritage} onChanged={refreshDetail} />
           )}

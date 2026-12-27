@@ -25,6 +25,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { thamDinhDiSan } from '../../../scripts/tham-dinh-di-san.mjs';
 
 const API = (process.env.API_URL ?? 'http://localhost:5180/api/v1').replace(/\/+$/, '');
 const ADMIN_WEB = (process.env.ADMIN_WEB ?? 'http://localhost:5273').replace(/\/+$/, '');
@@ -141,6 +142,7 @@ const drafts = (await call('GET', '/admin/heritages?status=DRAFT&pageSize=100', 
 let heritageId = 0;
 for (const heritage of drafts) {
   try {
+    await thamDinhDiSan(API, admin, heritage.id);
     await call('POST', `/admin/heritages/${heritage.id}/publish`, { token: admin });
     heritageId = heritage.id;
     break;
@@ -149,12 +151,16 @@ for (const heritage of drafts) {
   }
 }
 if (!heritageId) throw new Error('Không xuất bản được di sản có dòng thời gian (cần di sản đợt 1 trong CSDL tạm).');
+// Di sản đang xuất bản không sửa nội dung được: ẩn, thêm ảnh, thẩm định lại rồi hiện lại.
+await call('POST', `/admin/heritages/${heritageId}/archive`, { token: admin });
 for (let i = 1; i <= 3; i++) {
   await call('POST', `/admin/heritages/${heritageId}/media`, {
     token: admin,
     body: { mediaType: 'IMAGE', url: `https://upload.wikimedia.org/smoke-kt-${stamp}-${i}.jpg`, caption: `Ảnh thêm số ${i}`, author: 'Nguyễn Văn An', license: 'CC BY-SA 4.0', source: 'Wikimedia Commons' },
   });
 }
+await thamDinhDiSan(API, admin, heritageId);
+await call('POST', `/admin/heritages/${heritageId}/restore`, { token: admin });
 
 await call('POST', '/admin/organizations', {
   token: admin,

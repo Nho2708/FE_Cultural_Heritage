@@ -183,7 +183,7 @@ export default function QuizzesPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 dsvmd:flex-row dsvmd:items-end">
+      <div className="flex flex-col gap-3 dsvmd:flex-row dsvmd:flex-wrap dsvmd:items-end">
         <SelectField
           label="Trạng thái"
           value={STATUS_SLUG.toSlug(status)}
@@ -215,7 +215,9 @@ export default function QuizzesPage() {
           onChange={(e) => update({ lop: e.target.value })}
           containerClassName="dsvmd:w-48"
         />
-        <SearchForm key={keyword} label="Tìm theo tên" placeholder="Tên bài kiểm tra" value={keyword} onSearch={(v) => update({ 'tu-khoa': v })} />
+        <div className="flex min-w-0 flex-1 dsvmd:min-w-72">
+          <SearchForm key={keyword} label="Tìm theo tên" placeholder="Tên bài kiểm tra" value={keyword} onSearch={(v) => update({ 'tu-khoa': v })} />
+        </div>
       </div>
 
       {list.isPending ? (

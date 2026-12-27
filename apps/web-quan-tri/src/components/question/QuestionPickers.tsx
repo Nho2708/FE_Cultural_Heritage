@@ -51,6 +51,8 @@ export function HeritageSelect({ heritageId, heritageName, error, disabled, labe
             <Modal open title="Chọn di sản" size="panel" onClose={() => setOpen(false)}>
               <TextField
                 label="Tìm di sản theo tên"
+                // Danh sách tự lọc khi gõ: Enter ở ô tìm không được gửi biểu mẫu đang chứa nó.
+                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                 type="search"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}

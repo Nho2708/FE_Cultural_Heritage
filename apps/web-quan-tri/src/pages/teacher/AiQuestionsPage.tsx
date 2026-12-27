@@ -202,6 +202,7 @@ export default function AiQuestionsPage() {
             emptyLabel="Đang dùng phạm vi di sản ở ô Di sản phía trên."
             hint="Khi chọn một hoặc nhiều di sản ở đây, AI sẽ sinh câu hỏi cho tất cả các di sản đã chọn (tối đa 10 di sản)."
             max={10}
+            level={level}
             selected={multiHeritages}
             onChange={(next) => {
               setMultiHeritages(next);

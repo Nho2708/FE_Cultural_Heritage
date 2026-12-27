@@ -190,7 +190,7 @@ export default function LessonsPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 dsvmd:flex-row dsvmd:items-end">
+      <div className="flex flex-col gap-3 dsvmd:flex-row dsvmd:flex-wrap dsvmd:items-end">
         <GradeSubjectSelect
           name="mon"
           value={subjectParam ? Number(subjectParam) : null}
@@ -226,7 +226,9 @@ export default function LessonsPage() {
           onChange={(e) => update({ 'do-kho': e.target.value })}
           containerClassName="dsvmd:w-44"
         />
-        <SearchForm key={keyword} label="Tìm theo tiêu đề" placeholder="Tiêu đề bài học" value={keyword} onSearch={(v) => update({ 'tu-khoa': v })} />
+        <div className="flex min-w-0 flex-1 dsvmd:min-w-72">
+          <SearchForm key={keyword} label="Tìm theo tiêu đề" placeholder="Tiêu đề bài học" value={keyword} onSearch={(v) => update({ 'tu-khoa': v })} />
+        </div>
       </div>
 
       {list.isPending ? (

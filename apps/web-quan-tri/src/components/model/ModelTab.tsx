@@ -137,7 +137,7 @@ export function ModelTab({ heritage }: ModelTabProps) {
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : models.length === 0 ? (
         <EmptyState icon="box" title="Di sản chưa có mô hình 3D.">
-          Tải lên tệp .glb giấy phép mở kèm ghi công đầy đủ, hoặc bấm Dựng bằng Three.js để AI tự dựng. Mô hình chỉ tới khách khi bạn bật hiển thị và di sản đã xuất bản.
+          Tải lên tệp .glb giấy phép mở kèm ghi công đầy đủ, hoặc bấm Dựng bằng Three.js để AI tự dựng. Mô hình nhóm tự dựng phải qua hồ sơ dựng 3D đã duyệt; mô hình chỉ tới khách khi đang hiển thị và di sản đã xuất bản.
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -146,7 +146,9 @@ export function ModelTab({ heritage }: ModelTabProps) {
             const isVisible = model.status === 'PUBLISHED';
             const waiting = model.dossier?.status === 'REVIEWING';
             const approved = model.dossier?.status === 'PUBLISHED';
-            const lockId = waiting || approved ? `khoa-mo-hinh-${model.id}` : undefined;
+            // Mô hình nhóm tự dựng chưa gắn hồ sơ nào: máy chủ không cho hiện thẳng.
+            const needsDossier = !model.dossier && model.status !== 'PUBLISHED' && (model.fileFormat === 'THREEJS' || /^(mô hình )?nhóm tự dựng/i.test(model.license));
+            const lockId = waiting || approved || needsDossier ? `khoa-mo-hinh-${model.id}` : undefined;
             return (
               <li key={model.id} className="flex flex-col gap-4 rounded-md border border-border bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -173,7 +175,9 @@ export function ModelTab({ heritage }: ModelTabProps) {
                         <p id={lockId} className="type-body-s text-on-surface-variant">
                           {waiting
                             ? 'Mô hình đang chờ duyệt trong hồ sơ dựng 3D. Trả lại hồ sơ rồi mới sửa.'
-                            : 'Nội dung 3D đã được duyệt: chỉ sửa được thông tin và ghi công. Muốn đổi mô hình, hãy lập hồ sơ dựng 3D mới.'}
+                            : needsDossier
+                              ? 'Mô hình nhóm tự dựng chỉ hiện sau khi hồ sơ dựng 3D được duyệt. Hãy lập hồ sơ ở màn hình Dựng mô hình 3D rồi gắn mô hình này làm kết quả.'
+                              : 'Nội dung 3D đã được duyệt: chỉ sửa được thông tin và ghi công. Muốn đổi mô hình, hãy lập hồ sơ dựng 3D mới.'}
                         </p>
                       )}
                       <p className="type-mono-label text-on-surface-muted">
@@ -201,8 +205,8 @@ export function ModelTab({ heritage }: ModelTabProps) {
                     ) : (
                       <Button
                         size="sm"
-                        disabled={busy || waiting || visible !== undefined}
-                        aria-describedby={waiting ? lockId : undefined}
+                        disabled={busy || waiting || needsDossier || visible !== undefined}
+                        aria-describedby={waiting || needsDossier ? lockId : undefined}
                         title={visible ? 'Di sản đã có một mô hình đang hiển thị. Hãy ẩn mô hình đó trước.' : undefined}
                         onClick={() => void run(() => adminModelsApi.show(model.id), MESSAGES.success('Hiện mô hình 3D'))}
                       >
@@ -302,8 +306,6 @@ export function ModelTab({ heritage }: ModelTabProps) {
           heritageName={heritage.name ?? ''}
           heritageSlug={heritage.slug}
           model={dialog.model}
-          hasVisible={visible !== undefined && visible.id !== dialog.model?.id}
-          heritagePublished={published}
           onSaved={saved(MESSAGES.success(dialog.model ? 'Lưu mô hình 3D' : 'Thêm mô hình 3D'))}
           onClose={() => setDialog(null)}
         />

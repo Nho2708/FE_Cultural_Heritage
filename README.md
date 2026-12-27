@@ -54,8 +54,8 @@ Hai cổng là cố định (`strictPort`). Backend phải cho phép cả hai or
 (`http://localhost:5173`, `http://localhost:5174`); liên kết đặt mật khẩu trong thư (`App:FrontendBaseUrl` +
 `App:SetPasswordPath` = `/dat-mat-khau`) trỏ về web quản trị.
 
-Tài khoản: không có trang đăng ký. Backend seed 4 tài khoản quản trị hệ thống (`admin.nho`, `admin.lam`, `admin.trieu`,
-`admin.huy`; mật khẩu trong User Secrets `Seed:AdminPassword` của backend). Quản trị hệ thống tạo trường kèm quản trị
+Tài khoản: không có trang đăng ký. Backend seed 6 tài khoản quản trị hệ thống (`admin.nho`, `admin.lam`, `admin.trieu`,
+`admin.huy`, `admin.thamdinh`, `admin.banquyen`; mật khẩu trong User Secrets `Seed:AdminPassword` của backend). Quản trị hệ thống tạo trường kèm quản trị
 trường đầu tiên ở `/quan-tri/truong/moi`; quản trị trường tạo giáo viên ở `/truong/giao-vien`. Ở môi trường dev, thư đặt
 mật khẩu được ghi ra log của API. Tài khoản học sinh do giáo viên tạo khi thêm học sinh vào lớp (chưa có trong bản này).
 

@@ -17,6 +17,9 @@ import type {
   HeritageModel,
   HeritageModelInput,
   HeritageReference,
+  HeritageReview,
+  HeritageReviewInput,
+  HeritageReviewStatus,
   HeritageSummary,
   HeritageTimeline,
   HeritageType,
@@ -201,6 +204,7 @@ export interface HeritageListQuery extends PageQuery {
   translationState?: TranslationState | '';
   /** true: chỉ di sản có mô hình 3D đang hiển thị; false: chỉ di sản chưa có; bỏ trống: tất cả. */
   hasModel?: boolean;
+  reviewStatus?: HeritageReviewStatus | '';
 }
 
 const order = (ids: readonly number[]) => ({ method: 'PUT', body: { ids } }) as const;
@@ -235,6 +239,14 @@ export const adminHeritagesApi = {
   archive: (id: number) => apiRequest<HeritageDetail>(`/admin/heritages/${id}/archive`, { method: 'POST' }),
 
   restore: (id: number) => apiRequest<HeritageDetail>(`/admin/heritages/${id}/restore`, { method: 'POST' }),
+
+  /** Thẩm định nội dung và cấp phép giảng dạy (tab Thẩm định). */
+  review: (id: number) => apiRequest<HeritageReview>(`/admin/heritages/${id}/review`),
+  submitReview: (id: number) => apiRequest<HeritageReview>(`/admin/heritages/${id}/review/submit`, { method: 'POST' }),
+  decideReview: (id: number, body: HeritageReviewInput) =>
+    apiRequest<HeritageReview>(`/admin/heritages/${id}/review/decisions`, { method: 'POST', body }),
+  setTeachingLevels: (id: number, levels: number[]) =>
+    apiRequest<HeritageReview>(`/admin/heritages/${id}/teaching-levels`, { method: 'PUT', body: { levels } }),
 
   /** Xin mã xem trước bản nháp (hết hạn sau ít phút). Di sản đã xuất bản không cấp (422): mở trang công khai. */
   issuePreview: (id: number) => apiRequest<HeritagePreviewLink>(`/admin/heritages/${id}/preview`, { method: 'POST' }),

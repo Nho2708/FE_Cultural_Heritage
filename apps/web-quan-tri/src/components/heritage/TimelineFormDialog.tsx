@@ -447,7 +447,8 @@ function EventForm({
           <p className="type-body-s text-on-surface-variant">
             {eventImageUrl
               ? 'Tạo mô hình 3D bằng AI & Three.js ưu tiên theo ảnh minh họa của sự kiện (kèm tên, mô tả và gợi ý bên dưới).'
-              : 'Sự kiện chưa có ảnh minh họa riêng; AI sẽ dùng ảnh đại diện của di sản (kèm tên, mô tả sự kiện và gợi ý bên dưới).'}
+              : 'Sự kiện chưa có ảnh minh họa riêng; AI sẽ dùng ảnh đại diện của di sản (kèm tên, mô tả sự kiện và gợi ý bên dưới).'}{' '}
+            Khách chỉ thấy mô hình khi sự kiện đã được thẩm định "Đã xác nhận".
           </p>
           <div className="flex flex-col gap-2 dsvsm:flex-row">
             <input

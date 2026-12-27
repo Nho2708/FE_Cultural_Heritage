@@ -94,6 +94,8 @@ export interface DiscoveryFilter {
   heritageType?: HeritageType;
   recognitionLevel?: RecognitionLevel;
   period?: HeritagePeriod;
+  /** Chỉ di sản được cấp phép giảng dạy cho cấp học này (1, 2, 3); dùng ở ô chọn di sản của giáo viên. */
+  teachingLevel?: number;
 }
 
 export interface HeritageCard {
@@ -298,6 +300,7 @@ function filterQuery(filter: DiscoveryFilter) {
     heritageType: filter.heritageType,
     recognitionLevel: filter.recognitionLevel,
     period: filter.period,
+    teachingLevel: filter.teachingLevel,
   };
 }
 

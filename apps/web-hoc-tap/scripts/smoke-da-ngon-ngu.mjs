@@ -23,6 +23,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { thamDinhDiSan } from '../../../scripts/tham-dinh-di-san.mjs';
 
 const API = (process.env.API_URL ?? 'http://localhost:5080/api/v1').replace(/\/+$/, '');
 const ADMIN_WEB = (process.env.ADMIN_WEB ?? 'http://localhost:5173').replace(/\/+$/, '');
@@ -83,6 +84,7 @@ const published = [];
 for (const heritage of drafts) {
   if (published.length >= 3) break;
   try {
+    await thamDinhDiSan(API, admin, heritage.id);
     await call('POST', `/admin/heritages/${heritage.id}/publish`, { token: admin });
     published.push(await call('GET', `/admin/heritages/${heritage.id}`, { token: admin }));
   } catch {

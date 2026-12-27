@@ -1,4 +1,4 @@
-import type { ContentStatus, HeritageType, MediaType, RecognitionLevel, ReferenceSourceType } from './api/heritage';
+import type { ContentStatus, HeritageReviewStatus, HeritageType, MediaType, RecognitionLevel, ReferenceSourceType } from './api/heritage';
 import type { TranslationKind, TranslationState, TranslationStatus } from './api/translations';
 
 // Nhãn giao diện chỉ tiếng Việt cho các enum của kho di sản. CSDL và API giữ giá trị enum viết HOA.
@@ -25,6 +25,16 @@ export const HERITAGE_STATUS_LABEL: Record<ContentStatus, string> = {
   PUBLISHED: 'Đã xuất bản',
   ARCHIVED: 'Đã ẩn',
 };
+
+/** Trạng thái hồ sơ thẩm định của di sản; chưa nộp lần nào thì là `HERITAGE_NOT_SUBMITTED_LABEL`. */
+export const HERITAGE_REVIEW_STATUS_LABEL: Record<HeritageReviewStatus, string> = {
+  SUBMITTED: 'Chờ thẩm định',
+  NEEDS_REVISION: 'Cần sửa',
+  REJECTED: 'Bị từ chối',
+  VERIFIED: 'Đã đạt thẩm định',
+  OUTDATED: 'Cần thẩm định lại',
+};
+export const HERITAGE_NOT_SUBMITTED_LABEL = 'Chưa nộp thẩm định';
 
 /** Tình trạng bản dịch của cả di sản (cột và bộ lọc ở Quản lý di sản, dải nhắc sau khi xuất bản). */
 export const TRANSLATION_STATE_LABEL: Record<TranslationState, string> = {
