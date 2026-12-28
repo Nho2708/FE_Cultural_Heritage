@@ -48,11 +48,13 @@ function api(teachers: Account[], quota: TeacherQuota, extra?: (call: FetchCall)
 describe('Giáo viên của trường', () => {
   it('bảng giáo viên kèm bộ đếm "x / tối đa giáo viên" và trạng thái tiếng Việt', async () => {
     signInAs('ORG_ADMIN');
-    api([accountOf(1, { fullName: 'Nguyễn Văn An' }), accountOf(2, { status: 'LOCKED' })], FREE);
+    api([accountOf(1, { fullName: 'Nguyễn Văn An', classCount: 3 }), accountOf(2, { status: 'LOCKED' })], FREE);
     renderApp('/truong/giao-vien');
 
     const table = await screen.findByRole('table', { name: 'Giáo viên của trường' });
     expect(within(table).getByText('Nguyễn Văn An')).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Số lớp' })).toBeInTheDocument();
+    expect(within(table).getByRole('cell', { name: '3' })).toBeInTheDocument();
     expect(within(table).getByText('Hoạt động')).toBeInTheDocument();
     expect(within(table).getByText('Bị khóa')).toBeInTheDocument();
     expect(within(table).getByRole('button', { name: 'Mở khóa' })).toBeInTheDocument();

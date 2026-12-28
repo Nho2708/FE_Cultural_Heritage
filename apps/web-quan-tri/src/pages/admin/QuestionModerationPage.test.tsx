@@ -72,6 +72,20 @@ describe('Kiểm duyệt ngân hàng câu hỏi', () => {
     });
   });
 
+  it('bấm tên người tạo để chỉ xem câu của người đó, có nút bỏ lọc', async () => {
+    signInAs('ADMIN');
+    const calls = api(qualityPageOf([qualityRowOf(1)]));
+    const user = userEvent.setup();
+    const { router } = renderApp('/quan-tri/cau-hoi');
+
+    const creator = (await screen.findAllByRole('button', { name: /^Chỉ xem câu của / }))[0]!;
+    await user.click(creator);
+    await waitFor(() => expect(lastList(calls)).toContain('createdBy=1'));
+    await user.click(await screen.findByRole('button', { name: /^Bỏ lọc người tạo/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Bỏ lọc người tạo/ })).not.toBeInTheDocument());
+    expect(router.state.location.search).toBe('');
+  });
+
   it('bấm thẻ Cần xem lại lọc chỉ câu cần xem lại', async () => {
     signInAs('ADMIN');
     const calls = api(qualityPageOf([qualityRowOf(1)]));

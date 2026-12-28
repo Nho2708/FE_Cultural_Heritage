@@ -2,6 +2,7 @@ import { DIFFICULTIES, DIFFICULTY_LABEL, MESSAGES, QUESTION_TYPE_LABEL, typesByL
 import { errorMessage, type QuestionBatch, type QuestionDetail, type QuestionDifficulty, type QuestionType } from '@dsvhvn/dung-chung/api';
 import {
   Button,
+  ButtonLink,
   CheckboxField,
   EmptyState,
   ErrorState,
@@ -245,6 +246,9 @@ export default function AiQuestionsPage() {
               <Icon name="check" size={16} />
               Duyệt tất cả câu còn lại ({pending.length})
             </Button>
+            <ButtonLink variant="secondary" to={`${pathOf('questionBank')}?tab=${pending.length > 0 ? 'cho-duyet' : 'cua-toi'}`}>
+              Xong, mở ngân hàng câu hỏi
+            </ButtonLink>
           </div>
           {items.length === 0 ? (
             <EmptyState icon="file-text" title="AI chưa trả được câu nào." />

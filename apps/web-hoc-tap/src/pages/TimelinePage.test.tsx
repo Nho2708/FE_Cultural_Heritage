@@ -30,7 +30,7 @@ describe('Dòng thời gian di sản — chọn di sản', () => {
     await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
 
     await waitFor(() => expect(router.state.location.search).toBe('?tu-khoa=quan+ho'));
-    await waitFor(() => expect(calls.some((call) => call.path.includes('keyword=quan+ho') && call.path.includes('pageSize=100'))).toBe(true));
+    await waitFor(() => expect(calls.some((call) => call.path.includes('keyword=quan+ho') && call.path.includes('hasTimeline=true') && call.path.includes('pageSize=100'))).toBe(true));
   });
 
   it('không có di sản nào khớp thì báo', async () => {

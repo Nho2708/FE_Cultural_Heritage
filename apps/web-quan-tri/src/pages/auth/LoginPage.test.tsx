@@ -36,10 +36,11 @@ describe('màn hình Đăng nhập', () => {
     mockApi();
     renderApp('/dang-nhap');
 
-    expect(await screen.findByRole('link', { name: 'Chính sách quyền riêng tư' })).toHaveAttribute(
-      'href',
-      `${LEARNING_WEB_URL}/chinh-sach-quyen-rieng-tu`,
-    );
+    const link = await screen.findByRole('link', { name: /Chính sách quyền riêng tư/ });
+    expect(link).toHaveAttribute('href', `${LEARNING_WEB_URL}/chinh-sach-quyen-rieng-tu`);
+    // Mở thẻ mới để không mất những gì đang nhập ở biểu mẫu đăng nhập.
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('đăng nhập bằng tên đăng nhập, lưu access token và vào trang mặc định của vai trò', async () => {

@@ -268,6 +268,8 @@ export interface StudentMastery {
   level: MasteryLevel;
   label: string;
   stars: number;
+  /** Đường dẫn trang di sản; null khi di sản không còn xuất bản. */
+  slug?: string | null;
 }
 
 export interface StudentEarnedBadge {

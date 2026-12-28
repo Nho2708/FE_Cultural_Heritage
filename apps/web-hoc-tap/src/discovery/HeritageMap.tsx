@@ -127,6 +127,8 @@ export default function HeritageMap({
     });
     return () => {
       cancelled = true;
+      // Gỡ bản đồ làm popup đóng theo; khách đang sang trang khác chứ không bỏ chọn ghim nên không báo lên.
+      created?.off('popupclose');
       created?.remove();
       markerMap.clear();
       shownSlug.current = null;

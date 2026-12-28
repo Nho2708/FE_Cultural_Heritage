@@ -92,10 +92,13 @@ describe('Sinh và duyệt câu hỏi bằng AI', () => {
     await user.click(within(list).getByRole('button', { name: 'Duyệt câu "Câu AI thứ nhất?"' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/teacher/questions/31/approve')).toBe(true));
     expect(await within(list).findByRole('button', { name: 'Duyệt tất cả câu còn lại (2)' })).toBeEnabled();
+    const done = within(list).getByRole('link', { name: 'Xong, mở ngân hàng câu hỏi' });
+    expect(done).toHaveAttribute('href', '/giao-vien/cau-hoi?tab=cho-duyet');
 
     await user.click(within(list).getByRole('button', { name: 'Duyệt tất cả câu còn lại (2)' }));
     await waitFor(() => expect(calls.find((c) => c.path === '/teacher/questions/approve')?.body).toEqual({ questionIds: [32, 33] }));
     expect(await within(list).findByRole('button', { name: 'Duyệt tất cả câu còn lại (0)' })).toBeDisabled();
+    expect(done).toHaveAttribute('href', '/giao-vien/cau-hoi?tab=cua-toi');
   });
 
   it('loại một câu gọi máy chủ và câu chuyển sang Bị loại', async () => {

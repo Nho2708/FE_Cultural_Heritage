@@ -59,7 +59,7 @@ describe('Tiến độ của em — cấp 2 và 3', () => {
   it('tab Thành thạo: tỉ lệ đúng theo di sản kèm nhãn mức thành thạo', async () => {
     const progress = progressOf(3, {
       mastery: [
-        { heritageId: 1, name: 'Quần thể di tích Cố đô Huế', answered: 9, correct: 7, percent: 77.8, level: 'FAIR', label: 'Khá', stars: 2 },
+        { heritageId: 1, name: 'Quần thể di tích Cố đô Huế', answered: 9, correct: 7, percent: 77.8, level: 'FAIR', label: 'Khá', stars: 2, slug: 'quan-the-di-tich-co-do-hue' },
         { heritageId: 2, name: 'Nhã nhạc', answered: 4, correct: 1, percent: 25, level: 'NEEDS_REVIEW', label: 'Cần ôn', stars: 1 },
       ],
     });
@@ -69,6 +69,8 @@ describe('Tiến độ của em — cấp 2 và 3', () => {
     expect(screen.getByText('Khá')).toBeInTheDocument();
     expect(screen.getByText('Cần ôn')).toBeInTheDocument();
     expect(screen.getByText('25% · 1/4 câu')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quần thể di tích Cố đô Huế' })).toHaveAttribute('href', '/di-san/quan-the-di-tich-co-do-hue');
+    expect(screen.queryByRole('link', { name: 'Nhã nhạc' })).toBeNull();
   });
 
   it('tab Huy hiệu: huy hiệu đã đạt có ngày, huy hiệu chưa đạt có khóa và điều kiện', async () => {

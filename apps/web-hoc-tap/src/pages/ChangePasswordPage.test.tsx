@@ -42,6 +42,18 @@ describe('Đổi mật khẩu — bắt buộc', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('máy dùng chung: có nút Đăng xuất để rời màn hình bắt buộc, không gọi API đổi mật khẩu', async () => {
+    signInAs(studentOf(7, { mustChangePassword: true }));
+    const calls = mockApi();
+    const user = userEvent.setup();
+    const { router } = renderApp('/doi-mat-khau');
+
+    await user.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(sessionStore.getSession()).toBeNull();
+    expect(calls.some((c) => c.path === STUDENT_ENDPOINTS.password)).toBe(false);
+  });
+
   it('đổi xong: gửi mật khẩu mới, nhận token mới, tắt cờ buộc đổi, vào trang đang chờ mở với bộ giao diện cấp 1', async () => {
     signInAs(studentOf(2, { mustChangePassword: true }));
     const calls = mockApi((call) =>

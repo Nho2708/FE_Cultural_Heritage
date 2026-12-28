@@ -50,8 +50,9 @@ export function AuthLayout({ photo, title, subtitle, children }: AuthLayoutProps
           {subtitle && <p className="mt-2 type-body-m text-on-surface-variant">{subtitle}</p>}
           <div className="mt-8">{children}</div>
           <p className="mt-8 type-body-s text-on-surface-variant">
-            <a href={`${LEARNING_WEB_URL}/chinh-sach-quyen-rieng-tu`} className="text-link underline underline-offset-4">
+            <a href={`${LEARNING_WEB_URL}/chinh-sach-quyen-rieng-tu`} target="_blank" rel="noopener noreferrer" className="text-link underline underline-offset-4">
               Chính sách quyền riêng tư
+              <span className="sr-only"> (mở trong thẻ mới)</span>
             </a>
           </p>
         </div>

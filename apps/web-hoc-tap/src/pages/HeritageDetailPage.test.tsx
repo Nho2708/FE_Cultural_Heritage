@@ -50,6 +50,18 @@ describe('Chi tiết di sản', () => {
     expect(screen.getByRole('link', { name: 'Xem trên bản đồ' })).toHaveAttribute('href', '/ban-do?chon=quan-the-di-tich-co-do-hue');
   });
 
+  it('nhãn loại, cấp xếp hạng và tỉnh mở tìm kiếm với bộ lọc đặt sẵn; năm công nhận chỉ là chữ', async () => {
+    detailApi();
+    renderApp(`/di-san/${HUE.slug}`);
+
+    const heading = await screen.findByRole('heading', { level: 1 });
+    const hero = within(heading.closest('section')!);
+    expect(hero.getByRole('link', { name: 'Vật thể' })).toHaveAttribute('href', '/di-san?loai=TANGIBLE');
+    expect(hero.getByRole('link', { name: /UNESCO/ })).toHaveAttribute('href', '/di-san?cap=UNESCO');
+    expect(hero.getByRole('link', { name: 'Thành phố Huế' }).getAttribute('href')).toMatch(/^\/di-san\?tinh=\d+$/);
+    expect(hero.queryByRole('link', { name: /công nhận/i })).not.toBeInTheDocument();
+  });
+
   it('di sản không có tọa độ thì không có bản đồ nhỏ', async () => {
     detailApi(detailOf({ latitude: null, longitude: null }));
     renderApp(`/di-san/${HUE.slug}`);

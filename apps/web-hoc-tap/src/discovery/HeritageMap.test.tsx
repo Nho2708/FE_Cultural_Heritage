@@ -60,6 +60,16 @@ describe('Bản đồ Leaflet', () => {
     expect(document.querySelector('.dsv-pin--selected')).not.toBeNull();
   });
 
+  it('rời trang khi popup đang mở thì không báo bỏ chọn (nếu báo, tham số của trang vừa mở như ?chi-duong=1 bị xóa)', async () => {
+    const onSelect = vi.fn<(slug: string | null) => void>();
+    const { unmount } = render(
+      <HeritageMap pins={[HUE]} selectedSlug={HUE.slug} onSelect={onSelect} fitKey="1" fitToPins renderPopup={(pin) => <p>{`Thẻ ${pin.name}`}</p>} />,
+    );
+    await screen.findByText('Thẻ Quần thể di tích Cố đô Huế');
+    unmount();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('vị trí của khách ("Gần bạn") vẽ một chấm có tên và bị gỡ khi không còn vị trí', async () => {
     const props = { pins: [HUE], selectedSlug: null, onSelect: vi.fn<(slug: string | null) => void>(), fitKey: '1', fitToPins: false, renderPopup: () => null };
     const { rerender, container } = render(<HeritageMap {...props} userPosition={null} userLabel="Gần bạn" />);

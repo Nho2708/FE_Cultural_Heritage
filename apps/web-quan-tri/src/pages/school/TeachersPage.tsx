@@ -153,6 +153,7 @@ export default function TeachersPage() {
                 <Th>Tên đăng nhập</Th>
                 <Th>Email</Th>
                 <Th>Trạng thái</Th>
+                <Th className="text-right">Số lớp</Th>
                 <Th>Đăng nhập gần nhất</Th>
                 <Th className="text-right">Thao tác</Th>
               </tr>
@@ -166,6 +167,7 @@ export default function TeachersPage() {
                   <Td>
                     <AccountStatusBadge status={teacher.status} />
                   </Td>
+                  <Td className="text-right type-mono-label">{teacher.classCount ?? <Blank />}</Td>
                   <Td className="type-mono-label whitespace-nowrap">
                     {teacher.lastLoginAt ? formatDateTime(teacher.lastLoginAt) : <Blank />}
                   </Td>

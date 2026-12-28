@@ -25,7 +25,7 @@ import { schoolLevelOfGrade } from '@dsvhvn/dung-chung/theme';
 // Đổi mật khẩu của học sinh — hai chế độ trên cùng một màn hình:
 //   Bắt buộc (lần đầu đăng nhập, hoặc sau khi giáo viên đặt lại): lời chào và thanh báo đặt mật khẩu mới, mật khẩu mới
 //   + nhập lại, không hỏi mật khẩu hiện tại (token chỉ có được bằng cách vừa đăng nhập với mật khẩu tạm), không có
-//   thanh điều hướng, không có nút bỏ qua.
+//   thanh điều hướng, không có nút bỏ qua; chỉ có "Đăng xuất" để rời máy dùng chung.
 //   Tự đổi (từ menu tài khoản): thêm ô mật khẩu hiện tại, có nút hủy.
 // Quy tắc mật khẩu hiện dạng danh sách đánh dấu khi đạt; mật khẩu mới phải khác mật khẩu cũ (máy chủ kiểm và báo dưới ô).
 // Học sinh lớp cấp 1 (khối 1-5) theo quy tắc đơn giản: chỉ cần dài 6-64 ký tự (thầy cô phát mật khẩu 6 chữ số, em dùng luôn).
@@ -58,7 +58,7 @@ function RuleChecklist({ password, simple }: { password: string; simple: boolean
 }
 
 export function ChangePasswordPage() {
-  const { user, passwordChanged } = useAuth();
+  const { user, passwordChanged, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -73,6 +73,11 @@ export function ChangePasswordPage() {
   // Cấp của lớp em: máy chủ trả trong hồ sơ; phiên cũ chưa có thì suy từ khối lớp.
   const level = user.schoolLevel ?? schoolLevelOfGrade(user.class?.grade);
   const simple = level === 1;
+  const signOut = () => {
+    logout();
+    toast.success(MESSAGES.success('Đăng xuất'));
+    navigate('/', { replace: true });
+  };
   const next = safeReturnPath(params.get(RETURN_PARAM)) ?? pathOf('learnHome');
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -158,6 +163,11 @@ export function ChangePasswordPage() {
             <Button type="submit" size="lg" loading={saving} fullWidth={forced}>
               {forced ? 'Đặt mật khẩu và bắt đầu học' : 'Đổi mật khẩu'}
             </Button>
+            {forced && (
+              <Button variant="secondary" size="lg" fullWidth disabled={saving} onClick={signOut}>
+                Đăng xuất
+              </Button>
+            )}
             {!forced && (
               <ButtonLink to={pathOf('learnHome')} variant="secondary" size="lg">
                 Hủy
