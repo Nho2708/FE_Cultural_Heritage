@@ -47,6 +47,7 @@ import { QuizQuestionList } from '../../components/quiz/QuizQuestionList';
 import { QuizStatusBadge, SubmissionProgress, SwitchRow } from '../../components/quiz/QuizBits';
 import { QuizSessionsTable } from '../../components/quiz/QuizSessionsTable';
 import { queryKeys } from '../../lib/api/queryKeys';
+import { lessonsApi } from '../../lib/api/lessonEndpoints';
 import { quizzesApi } from '../../lib/api/quizEndpoints';
 import { quizClassNames } from '../../components/quiz/quizClasses';
 import { NotFoundPage } from '../errors/ErrorPages';
@@ -116,6 +117,8 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
   const toast = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const quota = useQuery({ queryKey: queryKeys.aiQuota, queryFn: () => lessonsApi.aiQuota().then((r) => r.data) });
+  const planLocked = quota.data?.hasEffectivePlan === false;
   const formRef = useRef<HTMLFormElement>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -345,7 +348,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
               </Button>
             )}
             {draftStatus && (
-              <Button onClick={() => void onPublishClick()} disabled={saving || busy !== null}>
+              <Button onClick={() => void onPublishClick()} disabled={saving || busy !== null || planLocked}>
                 Phát hành
               </Button>
             )}
@@ -366,7 +369,7 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
               Mã bài kiểm tra
             </Button>
           )}
-          <Button variant="secondary" onClick={() => void duplicate()} loading={busy === 'duplicate'} disabled={!quiz.access.canDuplicate || busy !== null}>
+          <Button variant="secondary" onClick={() => void duplicate()} loading={busy === 'duplicate'} disabled={!quiz.access.canDuplicate || busy !== null || planLocked}>
             <Icon name="copy" size={16} />
             Nhân bản
           </Button>
@@ -383,6 +386,12 @@ function QuizEditor({ quiz }: { quiz: QuizDetail }) {
         </div>
       )}
 
+      {planLocked && (
+        <InlineMessage tone="warning">
+          Trường chưa có gói dịch vụ còn hiệu lực. Thầy cô chưa thể phát hành hoặc nhân bản bài kiểm tra; vẫn sửa bản nháp, đóng bài và xem kết quả
+          được. Vui lòng liên hệ quản trị trường để gia hạn.
+        </InlineMessage>
+      )}
       {publishedNote && <InlineMessage tone="success">{publishedNote}</InlineMessage>}
       {published && (
         <InlineMessage tone="success">

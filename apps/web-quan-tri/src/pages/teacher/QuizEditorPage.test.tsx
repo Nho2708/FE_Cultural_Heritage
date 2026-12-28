@@ -494,6 +494,16 @@ describe('Phát hành và đóng', () => {
     expect(screen.queryByRole('dialog', { name: 'Phát hành bài kiểm tra?' })).not.toBeInTheDocument();
   });
 
+  it('trường hết gói: thanh báo và nút Phát hành bị khóa, vẫn sửa bản nháp được', async () => {
+    signInAs('TEACHER');
+    api(draft(), (call) => (call.path === '/teacher/lessons/ai-quota' ? envelope(200, { data: { hasEffectivePlan: false, planName: null, used: 0, max: null, remaining: null, periodStart: null, periodEnd: null } }) : undefined));
+    renderApp('/giao-vien/kiem-tra/9');
+
+    expect(await screen.findByText(/Trường chưa có gói dịch vụ còn hiệu lực\. Thầy cô chưa thể phát hành/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Phát hành' })).toBeDisabled();
+    expect(screen.getByLabelText('Tên bài kiểm tra *')).toBeEnabled();
+  });
+
   it('máy chủ từ chối phát hành (422): hiện lý do máy chủ trên trang', async () => {
     signInAs('TEACHER');
     api(draft(), (call) =>
