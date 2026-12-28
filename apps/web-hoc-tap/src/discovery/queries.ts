@@ -81,10 +81,10 @@ export function useHeritageTimeline(slug: string | undefined) {
   });
 }
 
-/** Mọi di sản (tối đa 100 mỗi trang) cho ô chọn di sản của Dòng thời gian; `keyword` tìm nhanh theo tên. */
+/** Di sản đã có dòng thời gian (tối đa 100 mỗi trang) cho ô chọn di sản của Dòng thời gian; `keyword` tìm nhanh theo tên. */
 export function usePickerHeritages(keyword: string) {
   const lang = useLanguage();
-  const filter: DiscoveryFilter = keyword ? { keyword } : {};
+  const filter: DiscoveryFilter = keyword ? { keyword, hasTimeline: true } : { hasTimeline: true };
   const enabled = !keywordInvalid(keyword);
   return useQuery({
     queryKey: ['discovery', 'picker', lang, keyword],

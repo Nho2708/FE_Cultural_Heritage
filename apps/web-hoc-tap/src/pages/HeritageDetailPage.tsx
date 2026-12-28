@@ -1,4 +1,4 @@
-import type { PublicHeritageDetail, PublicMedia } from '@dsvhvn/dung-chung/api';
+import type { DiscoveryFilter, PublicHeritageDetail, PublicMedia } from '@dsvhvn/dung-chung/api';
 import { ButtonLink, Icon } from '@dsvhvn/dung-chung/ui';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -9,6 +9,7 @@ import { SummaryDialog, type SummaryTab } from '../components/SummaryDialog';
 import { DirectionsPanel } from '../directions/DirectionsPanel';
 import { useDirections } from '../directions/useDirections';
 import { citationsOf, creditLine, parseContent, parseInline, safeUrl, sourceSummary } from '../discovery/format';
+import { paramsFromFilter, toSearch } from '../discovery/filters';
 import { HeritageLoadError } from '../discovery/HeritageNotFound';
 import { RecommendationsSection } from '../guest/RecommendationsSection';
 import { DIRECTIONS_PARAM, mapPathOf, timelinePath } from '../discovery/paths';
@@ -27,22 +28,34 @@ const LocationMap = lazy(() => import('../discovery/LocationMap'));
 
 const CHIP = 'inline-flex items-center rounded-full bg-surface px-3.5 py-1.5 type-body-s text-on-background';
 
-function Chips({ detail }: { detail: PublicHeritageDetail }) {
+const CHIP_LINK = `${CHIP} transition-colors hover:bg-surface-container-low hover:underline`;
+
+/** Nhãn dưới tên di sản. Loại, cấp xếp hạng và tỉnh mở trang tìm kiếm với bộ lọc tương ứng đặt sẵn; năm công nhận và trang xem trước chỉ là chữ. */
+function Chips({ detail, preview }: { detail: PublicHeritageDetail; preview: boolean }) {
   const { language, t } = useI18n();
   const level = detail.recognitionLevel && detail.recognitionLevel !== 'NONE' ? RECOGNITION_LEVEL_NAME[language][detail.recognitionLevel] : null;
-  const chips = [
-    detail.heritageType ? HERITAGE_TYPE_NAME[language][detail.heritageType] : null,
-    level,
-    detail.recognizedYear ? t.detail.recognizedYear(detail.recognizedYear) : null,
-    provinceName(detail.province?.name, language),
-  ].filter((chip): chip is string => Boolean(chip));
+  const searchPath = (filter: DiscoveryFilter) => `${pathOf('search')}${toSearch(paramsFromFilter(filter))}`;
+  const chips: Array<{ text: string | null; to?: string }> = [
+    { text: detail.heritageType ? HERITAGE_TYPE_NAME[language][detail.heritageType] : null, to: searchPath({ heritageType: detail.heritageType ?? undefined }) },
+    { text: level, to: searchPath({ recognitionLevel: detail.recognitionLevel ?? undefined }) },
+    { text: detail.recognizedYear ? t.detail.recognizedYear(detail.recognizedYear) : null },
+    { text: provinceName(detail.province?.name, language) || null, to: searchPath({ provinceId: detail.province?.id }) },
+  ];
   return (
     <ul className="flex flex-wrap gap-2">
-      {chips.map((chip) => (
-        <li key={chip} className={CHIP}>
-          {chip}
-        </li>
-      ))}
+      {chips
+        .filter((chip) => chip.text)
+        .map(({ text, to }) => (
+          <li key={text} className={to && !preview ? undefined : CHIP}>
+            {to && !preview ? (
+              <Link to={to} className={CHIP_LINK}>
+                {text}
+              </Link>
+            ) : (
+              text
+            )}
+          </li>
+        ))}
     </ul>
   );
 }
@@ -130,7 +143,7 @@ function Hero({ detail, previewCode }: { detail: PublicHeritageDetail; previewCo
         <h1 id="ten-di-san" className="type-display-xl">
           {detail.name}
         </h1>
-        <Chips detail={detail} />
+        <Chips detail={detail} preview={previewCode !== undefined} />
         <HeroActions detail={detail} previewCode={previewCode} />
         {credit && <p className="type-label text-on-image-variant">{credit}</p>}
       </div>

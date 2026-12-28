@@ -192,6 +192,8 @@ export interface QuestionQualityFilter {
   difficultyLevel?: QuestionDifficulty | '';
   heritageId?: number | '';
   organizationId?: number | '';
+  /** Mã tài khoản người tạo câu. */
+  createdBy?: number | '';
   keyword?: string;
   page?: number;
   pageSize?: number;
@@ -254,6 +256,7 @@ export function createAdminQuestionsApi(client: ApiClient) {
           difficultyLevel: filter.difficultyLevel || undefined,
           heritageId: filter.heritageId === '' ? undefined : filter.heritageId,
           organizationId: filter.organizationId === '' ? undefined : filter.organizationId,
+          createdBy: filter.createdBy === '' ? undefined : filter.createdBy,
           keyword: filter.keyword || undefined,
           page: filter.page,
           pageSize: filter.pageSize,

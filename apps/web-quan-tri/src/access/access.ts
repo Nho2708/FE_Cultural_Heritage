@@ -40,13 +40,13 @@ export function screenForPath(pathname: string): Screen | undefined {
 
 /**
  * Trang vào mặc định theo vai trò, dùng sau khi đăng nhập và cho nút "Về trang làm việc của tôi".
- * Giáo viên → Hồ sơ cá nhân cho tới khi màn hình Lớp học được dựng; quản trị trường → Tổng quan trường và quản trị
+ * Giáo viên → Lớp học; quản trị trường → Tổng quan trường và quản trị
  * hệ thống → Tổng quan và doanh thu.
  */
 export function roleHome(role: StaffRole): string {
   switch (role) {
     case 'TEACHER':
-      return pathOf('profile');
+      return pathOf('classes');
     case 'ORG_ADMIN':
       return pathOf('schoolOverview');
     case 'ADMIN':

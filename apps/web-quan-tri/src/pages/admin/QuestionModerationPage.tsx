@@ -101,6 +101,8 @@ export default function QuestionModerationPage() {
   const keyword = params.get('tu-khoa') ?? '';
   const heritageParam = params.get('di-san') ?? '';
   const heritageName = params.get('ten-di-san') ?? '';
+  const creatorParam = params.get('nguoi-tao') ?? '';
+  const creatorName = params.get('ten-nguoi-tao') ?? '';
 
   const filter = {
     status,
@@ -111,6 +113,7 @@ export default function QuestionModerationPage() {
     difficultyLevel,
     heritageId: heritageParam ? Number(heritageParam) : ('' as const),
     organizationId: organization ? Number(organization) : ('' as const),
+    createdBy: creatorParam ? Number(creatorParam) : ('' as const),
     keyword,
     page,
     pageSize: PAGE_SIZE,
@@ -128,10 +131,10 @@ export default function QuestionModerationPage() {
 
   const [dialog, setDialog] = useState<DialogState>(null);
   const rows = list.data?.items ?? [];
-  const filtered = Boolean(questionType || level || difficultyLevel || status || lowQualityOnly || organization || keyword || heritageParam);
+  const filtered = Boolean(questionType || level || difficultyLevel || status || lowQualityOnly || organization || keyword || heritageParam || creatorParam);
   const schoolOptions = [{ value: '', label: 'Tất cả trường' }, ...(schools.data?.items ?? []).map((s) => ({ value: String(s.id), label: s.name }))];
   const clearAll = () =>
-    update({ dang: null, cap: null, 'do-kho': null, 'trang-thai': null, 'can-xem-lai': null, truong: null, 'tu-khoa': null, 'di-san': null, 'ten-di-san': null });
+    update({ dang: null, cap: null, 'do-kho': null, 'trang-thai': null, 'can-xem-lai': null, truong: null, 'tu-khoa': null, 'di-san': null, 'ten-di-san': null, 'nguoi-tao': null, 'ten-nguoi-tao': null });
 
   return (
     <AreaPage>
@@ -197,6 +200,12 @@ export default function QuestionModerationPage() {
               Bỏ lọc di sản
             </Button>
           )}
+          {creatorParam && (
+            <Button variant="ghost" size="sm" onClick={() => update({ 'nguoi-tao': null, 'ten-nguoi-tao': null })}>
+              <Icon name="x" size={16} />
+              {`Bỏ lọc người tạo${creatorName ? `: ${creatorName}` : ''}`}
+            </Button>
+          )}
         </div>
         <SearchForm key={keyword} label="Tìm trong lời câu" placeholder="Ví dụ: Kinh thành Huế" value={keyword} onSearch={(v) => update({ 'tu-khoa': v })} />
       </div>
@@ -258,7 +267,15 @@ export default function QuestionModerationPage() {
                       )}
                     </Td>
                     <Td>
-                      <span className="block">{q.creatorName}</span>
+                      {/* Bấm tên để chỉ xem câu của người này; bỏ lọc bằng nút ở thanh bộ lọc. */}
+                      <button
+                        type="button"
+                        aria-label={`Chỉ xem câu của ${q.creatorName ?? 'người tạo này'}`}
+                        className="block text-left text-link hover:underline"
+                        onClick={() => update({ 'nguoi-tao': String(q.createdBy), 'ten-nguoi-tao': q.creatorName ?? null })}
+                      >
+                        {q.creatorName}
+                      </button>
                       <span className="block type-body-s text-on-surface-variant">{q.organizationName}</span>
                     </Td>
                     <Td className="whitespace-nowrap">

@@ -96,6 +96,8 @@ export interface DiscoveryFilter {
   period?: HeritagePeriod;
   /** Chỉ di sản được cấp phép giảng dạy cho cấp học này (1, 2, 3); dùng ở ô chọn di sản của giáo viên. */
   teachingLevel?: number;
+  /** Chỉ di sản đã có dòng thời gian; dùng ở ô chọn di sản của trang Dòng thời gian. */
+  hasTimeline?: boolean;
 }
 
 export interface HeritageCard {
@@ -301,6 +303,7 @@ function filterQuery(filter: DiscoveryFilter) {
     recognitionLevel: filter.recognitionLevel,
     period: filter.period,
     teachingLevel: filter.teachingLevel,
+    hasTimeline: filter.hasTimeline === undefined ? undefined : String(filter.hasTimeline),
   };
 }
 

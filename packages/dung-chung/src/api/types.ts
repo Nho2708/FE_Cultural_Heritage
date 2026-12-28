@@ -130,6 +130,8 @@ export interface Account {
   status: UserStatus | null;
   lastLoginAt: string | null;
   createdAt: string | null;
+  /** Số lớp thầy cô chủ nhiệm hoặc dạy môn; chỉ có ở danh sách giáo viên của trường. */
+  classCount?: number | null;
 }
 
 /** Biểu mẫu tài khoản: vai trò cố định theo nơi mở (giáo viên hoặc quản trị trường). Người lớn bắt buộc có email. */
@@ -174,6 +176,8 @@ export interface OrganizationSummary {
   subscriptionEndDate: string | null;
   hasEffectivePlan: boolean;
   teacherCount: number;
+  /** Số học sinh chưa xóa của trường. */
+  studentCount?: number;
   status: OrganizationState;
   createdAt: string | null;
   deactivatedAt: string | null;

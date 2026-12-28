@@ -29,8 +29,9 @@
   --dsv-inline-gap: 16px;
 }
 
+/* clip chứ không hidden: hidden biến body thành khung cuộn riêng nên mọi phần dính (mục lục bài học) trôi theo trang. */
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 

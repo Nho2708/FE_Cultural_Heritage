@@ -126,6 +126,7 @@ export default function SchoolsPage() {
                 <Th>Gói hiện tại</Th>
                 <Th>Trạng thái gói</Th>
                 <Th className="text-right">Giáo viên</Th>
+                <Th className="text-right">Học sinh</Th>
                 <Th>Ngày tạo</Th>
                 <Th>Trạng thái</Th>
                 <Th className="text-right">Thao tác</Th>
@@ -149,6 +150,7 @@ export default function SchoolsPage() {
                     )}
                   </Td>
                   <Td className="text-right type-mono-label">{org.teacherCount}</Td>
+                  <Td className="text-right type-mono-label">{org.studentCount ?? <Blank />}</Td>
                   <Td className="type-mono-label whitespace-nowrap">{formatDate(org.createdAt)}</Td>
                   <Td>
                     <OrganizationStateBadge state={org.status} />

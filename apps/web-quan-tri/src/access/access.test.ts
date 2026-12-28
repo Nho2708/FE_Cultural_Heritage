@@ -91,8 +91,8 @@ describe('bảng màn hình và ma trận phân quyền của web quản trị',
 });
 
 describe('trang vào theo vai trò và điều hướng sau đăng nhập', () => {
-  it('trang mặc định: giáo viên → Hồ sơ cá nhân, quản trị trường → Tổng quan trường, quản trị hệ thống → Tổng quan và doanh thu', () => {
-    expect(roleHome('TEACHER')).toBe('/tai-khoan');
+  it('trang mặc định: giáo viên → Lớp học, quản trị trường → Tổng quan trường, quản trị hệ thống → Tổng quan và doanh thu', () => {
+    expect(roleHome('TEACHER')).toBe('/giao-vien/lop');
     expect(roleHome('ORG_ADMIN')).toBe('/truong');
     expect(roleHome('ADMIN')).toBe('/quan-tri');
     expect(postLoginTarget('ADMIN', null)).toBe('/quan-tri');
@@ -112,7 +112,7 @@ describe('trang vào theo vai trò và điều hướng sau đăng nhập', () =
   });
 
   it('bỏ qua trang bị chặn khi vai trò không mở được, trang chỉ cho khách, hoặc đường dẫn không an toàn', () => {
-    expect(postLoginTarget('TEACHER', '/quan-tri/truong')).toBe('/tai-khoan');
+    expect(postLoginTarget('TEACHER', '/quan-tri/truong')).toBe('/giao-vien/lop');
     expect(postLoginTarget('ORG_ADMIN', '/giao-vien/lop')).toBe('/truong');
     expect(postLoginTarget('ADMIN', '/dang-nhap')).toBe('/quan-tri');
     expect(postLoginTarget('ADMIN', '//evil.example/steal')).toBe('/quan-tri');
