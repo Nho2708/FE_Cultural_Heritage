@@ -199,7 +199,8 @@ describe('Nghe chuyện: đọc từng câu và tô sáng câu đang đọc', ()
   it('tô sáng câu đang đọc, đọc xong câu thì sang câu sau, hết đoạn thì thôi tô', async () => {
     show(lessonOf(), linksOf());
     await screen.findByRole('article', { name: 'Câu chuyện' });
-    expect(spoken()).toEqual(['Giữa hồ nước có một ngôi chùa nhỏ.']);
+    // Đọc tự động bắt đầu trong effect, có thể sau khi khung câu chuyện đã hiện.
+    await waitFor(() => expect(spoken()).toEqual(['Giữa hồ nước có một ngôi chùa nhỏ.']));
     await waitFor(() => expect(screen.getByText('Giữa hồ nước có một ngôi chùa nhỏ.').getAttribute('aria-current')).toBe('true'));
     expect(screen.getByText('Chùa đứng trên một cây cột đá.').getAttribute('aria-current')).toBeNull();
     expect(screen.getByRole('button', { name: 'Dừng đọc' })).toBeTruthy();
