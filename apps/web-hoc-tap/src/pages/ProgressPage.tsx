@@ -4,8 +4,9 @@ import type { StudentAttemptRow, StudentProgress } from '@dsvhvn/dung-chung/api'
 import { Badge, ButtonLink, ErrorState, Icon, LoadingState, Pagination, TabPanel, Tabs, type IconName } from '@dsvhvn/dung-chung/ui';
 import { Illustration, LevelOneButtonLink, LevelOneStars } from '@dsvhvn/dung-chung/lesson';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { pathOf } from '../access/screens';
+import { heritagePath } from '../discovery/paths';
 import { classFacts, useClassroom, whoAmI } from '../learn-home/classroom';
 import { PlanLessons } from '../learn-home/PlanLessons';
 import { useStudentHome } from '../learn-home/useStudentHome';
@@ -241,7 +242,13 @@ function MasteryTab({ progress }: { progress: StudentProgress }) {
           return (
             <li key={m.heritageId}>
               <p className="flex flex-wrap items-baseline justify-between gap-3">
-                <span className="type-label text-on-surface">{m.name}</span>
+                {m.slug ? (
+                  <Link to={heritagePath(m.slug)} className="type-label text-primary underline-offset-4 hover:underline">
+                    {m.name}
+                  </Link>
+                ) : (
+                  <span className="type-label text-on-surface">{m.name}</span>
+                )}
                 <span className="flex items-center gap-3 type-body-s text-on-surface-variant">
                   <span className="tabular-nums">
                     {formatPercent(m.percent)} · {m.correct}/{m.answered} câu
